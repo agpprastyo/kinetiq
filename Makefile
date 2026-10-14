@@ -30,8 +30,18 @@ test:
 	@cd apps/auth && bun test
 	@cd apps/api && go test -v ./...
 
+test-coverage:
+	@echo "Checking test coverage..."
+	@bash scripts/check-coverage.sh
+
 lint:
-	@echo "Running linter..."
+	@echo "Running linters..."
+	@cd apps/api && go vet ./...
+	@cd apps/api && test -z "$$(gofmt -l .)" || (echo "Unformatted Go files found:" && gofmt -l . && exit 1)
+	@echo "Go lint passed."
+	@echo "Running Auth TypeScript typecheck..."
+	@cd apps/auth && bunx tsc --noEmit
+	@echo "TypeScript typecheck passed."
 
 clean:
 	docker compose down -v

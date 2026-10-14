@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -e
+
+echo "=== [Git Hook] Running Pre-Push Quality & Coverage Checks ==="
+
+# 1. Run all tests across monorepo
+make test
+
+# 2. Enforce test coverage threshold
+make test-coverage
+
+echo "=== [Git Hook] Pre-Push Checks Passed. Ready to push! ==="

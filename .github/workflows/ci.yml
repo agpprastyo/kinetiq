@@ -1,0 +1,83 @@
+name: Quality CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  check-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: streampulse
+          POSTGRES_PASSWORD: streampulse
+          POSTGRES_DB: streampulse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: |
+          cd apps/auth && bun install
+          go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
+          go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+          go install github.com/swaggo/swag/cmd/swag@latest
+
+      - name: Run Database Migrations
+        env:
+          DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
+        run: |
+          cd apps/auth && bunx @better-auth/cli migrate -y
+          export PATH=$PATH:$(go env GOPATH)/bin
+          migrate -path migrations/app -database "$DATABASE_URL" up
+
+      - name: Run Linters & Typecheck
+        run: make lint
+
+      - name: Run Test Suite
+        env:
+          DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
+          REDIS_URL: redis://localhost:6379/0
+          AUTH_INTERNAL_SECRET: test-internal-secret
+        run: make test
+
+      - name: Enforce Test Coverage Threshold
+        env:
+          DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
+          REDIS_URL: redis://localhost:6379/0
+          AUTH_INTERNAL_SECRET: test-internal-secret
+        run: make test-coverage

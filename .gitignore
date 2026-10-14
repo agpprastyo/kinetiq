@@ -15,4 +15,6 @@ apps/api/streampulse-api
 
 # Logs & OS artifacts
 *.log
+coverage.out
+*.out
 .DS_Store

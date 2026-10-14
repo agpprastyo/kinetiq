@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -e
+
+echo "=== [Git Hook] Running Pre-Commit Checks ==="
+
+# 1. Run linters & typecheck
+make lint
+
+# 2. Check for staged secrets or .env files
+if git diff --cached --name-only | grep -E '(\.env$|\.pem$|\.key$)'; then
+    echo "ERROR: Attempting to commit sensitive environment or key file!"
+    exit 1
+fi
+
+echo "=== [Git Hook] Pre-Commit Passed ==="
