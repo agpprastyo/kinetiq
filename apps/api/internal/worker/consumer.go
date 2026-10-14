@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -23,6 +25,7 @@ type Config struct {
 	ConsumerName string
 	BatchSize    int64
 	BlockTimeout time.Duration
+	MinIdleTime  time.Duration
 	MaxRetries   int32
 }
 
@@ -33,6 +36,7 @@ func DefaultConfig() Config {
 		ConsumerName: fmt.Sprintf("worker-%d", time.Now().UnixNano()),
 		BatchSize:    50,
 		BlockTimeout: 2 * time.Second,
+		MinIdleTime:  30 * time.Second,
 		MaxRetries:   5,
 	}
 }
@@ -61,6 +65,9 @@ func NewConsumerWorker(pool *pgxpool.Pool, redisClient *redis.Client, logger *sl
 	if cfg.MaxRetries <= 0 {
 		cfg.MaxRetries = 5
 	}
+	if cfg.MinIdleTime < 0 {
+		cfg.MinIdleTime = 30 * time.Second
+	}
 
 	w := &ConsumerWorker{
 		pool:    pool,
@@ -86,6 +93,45 @@ func (w *ConsumerWorker) ensureGroup(ctx context.Context) error {
 		return err
 	}
 	return nil
+}
+
+// RecoverPendingMessages claims messages left pending by crashed or timed out consumers
+func (w *ConsumerWorker) RecoverPendingMessages(ctx context.Context) (int, error) {
+	claimed, _, err := w.redis.XAutoClaim(ctx, &redis.XAutoClaimArgs{
+		Stream:   w.cfg.StreamKey,
+		Group:    w.cfg.GroupName,
+		Consumer: w.cfg.ConsumerName,
+		MinIdle:  w.cfg.MinIdleTime,
+		Start:    "0-0",
+		Count:    w.cfg.BatchSize,
+	}).Result()
+
+	if err != nil {
+		if errors.Is(err, redis.Nil) {
+			return 0, nil
+		}
+		return 0, err
+	}
+
+	if len(claimed) == 0 {
+		return 0, nil
+	}
+
+	processedCount := 0
+	for _, msg := range claimed {
+		if err := w.processMessage(ctx, msg); err != nil {
+			if w.logger != nil {
+				w.logger.ErrorContext(ctx, "failed to process recovered pending message",
+					slog.String("message_id", msg.ID),
+					slog.String("error", err.Error()),
+				)
+			}
+			continue
+		}
+		processedCount++
+	}
+
+	return processedCount, nil
 }
 
 // ProcessBatch reads a batch of messages from the consumer group and persists them
@@ -120,7 +166,6 @@ func (w *ConsumerWorker) ProcessBatch(ctx context.Context) (int, error) {
 					slog.String("error", err.Error()),
 				)
 			}
-			// In production, continue or handle transient retry
 			continue
 		}
 		processedCount++
@@ -132,13 +177,13 @@ func (w *ConsumerWorker) ProcessBatch(ctx context.Context) (int, error) {
 func (w *ConsumerWorker) processMessage(ctx context.Context, msg redis.XMessage) error {
 	rawPayload, ok := msg.Values["data"].(string)
 	if !ok {
-		return w.handleDeadLetter(ctx, msg, "missing or invalid data field in stream message", []byte(fmt.Sprintf("%v", msg.Values)))
+		return w.handleDeadLetter(ctx, msg, "missing or invalid data field in stream message", []byte(fmt.Sprintf("%v", msg.Values)), 1, nil, "")
 	}
 
 	var envelope ingestion.QueueMessage
 	if err := json.Unmarshal([]byte(rawPayload), &envelope); err != nil {
 		// Poison message: cannot parse envelope JSON -> route to dead letter storage
-		return w.handleDeadLetter(ctx, msg, fmt.Sprintf("invalid JSON envelope: %v", err), []byte(rawPayload))
+		return w.handleDeadLetter(ctx, msg, fmt.Sprintf("invalid JSON envelope: %v", err), []byte(rawPayload), 1, nil, "")
 	}
 
 	propsBytes, err := json.Marshal(envelope.Properties)
@@ -151,18 +196,46 @@ func (w *ConsumerWorker) processMessage(ctx context.Context, msg redis.XMessage)
 		distinctID = pgtype.Text{String: envelope.DistinctID, Valid: true}
 	}
 
-	// Persist to database with ON CONFLICT DO NOTHING for idempotency
-	err = w.queries.InsertEvent(ctx, db.InsertEventParams{
-		ProjectID:  pgtype.UUID{Bytes: envelope.ProjectID, Valid: true},
-		EventID:    envelope.EventID,
-		EventName:  envelope.EventName,
-		OccurredAt: pgtype.Timestamptz{Time: envelope.OccurredAt, Valid: true},
-		ReceivedAt: pgtype.Timestamptz{Time: envelope.ReceivedAt, Valid: true},
-		DistinctID: distinctID,
-		Properties: propsBytes,
-	})
-	if err != nil {
-		return fmt.Errorf("failed to persist event to database: %w", err)
+	// Retry loop with exponential backoff & jitter for transient DB errors
+	var persistErr error
+	for attempt := int32(1); attempt <= w.cfg.MaxRetries; attempt++ {
+		persistErr = w.queries.InsertEvent(ctx, db.InsertEventParams{
+			ProjectID:  pgtype.UUID{Bytes: envelope.ProjectID, Valid: true},
+			EventID:    envelope.EventID,
+			EventName:  envelope.EventName,
+			OccurredAt: pgtype.Timestamptz{Time: envelope.OccurredAt, Valid: true},
+			ReceivedAt: pgtype.Timestamptz{Time: envelope.ReceivedAt, Valid: true},
+			DistinctID: distinctID,
+			Properties: propsBytes,
+		})
+		if persistErr == nil {
+			break
+		}
+
+		if w.logger != nil {
+			w.logger.WarnContext(ctx, "transient error inserting event, retrying with backoff",
+				slog.String("event_id", envelope.EventID),
+				slog.Int("attempt", int(attempt)),
+				slog.String("error", persistErr.Error()),
+			)
+		}
+
+		// Exponential backoff: base 50ms * 2^(attempt-1) + jitter
+		backoff := time.Duration(50*(1<<uint(attempt-1)))*time.Millisecond + time.Duration(rand.Intn(20))*time.Millisecond
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(backoff):
+		}
+	}
+
+	if persistErr != nil {
+		// Exhausted retries -> route to dead letter
+		deadLetterErr := w.handleDeadLetter(ctx, msg, fmt.Sprintf("database persistence failed after %d retries: %v", w.cfg.MaxRetries, persistErr), []byte(rawPayload), w.cfg.MaxRetries, &envelope.ProjectID, envelope.EventID)
+		if deadLetterErr != nil {
+			return fmt.Errorf("failed to dead-letter message: %w (original error: %v)", deadLetterErr, persistErr)
+		}
+		return nil
 	}
 
 	// Acknowledge after successful commit
@@ -173,11 +246,12 @@ func (w *ConsumerWorker) processMessage(ctx context.Context, msg redis.XMessage)
 	return nil
 }
 
-func (w *ConsumerWorker) handleDeadLetter(ctx context.Context, msg redis.XMessage, reason string, payload []byte) error {
+func (w *ConsumerWorker) handleDeadLetter(ctx context.Context, msg redis.XMessage, reason string, payload []byte, attempts int32, projectID *uuid.UUID, eventID string) error {
 	if w.logger != nil {
 		w.logger.WarnContext(ctx, "routing message to dead-letter storage",
 			slog.String("message_id", msg.ID),
 			slog.String("reason", reason),
+			slog.Int("attempts", int(attempts)),
 		)
 	}
 
@@ -185,7 +259,6 @@ func (w *ConsumerWorker) handleDeadLetter(ctx context.Context, msg redis.XMessag
 	jsonPayload := payload
 	var js json.RawMessage
 	if err := json.Unmarshal(payload, &js); err != nil {
-		// Wrap string or invalid bytes as a JSON string
 		wrapped, err := json.Marshal(map[string]string{
 			"raw": string(payload),
 		})
@@ -196,23 +269,45 @@ func (w *ConsumerWorker) handleDeadLetter(ctx context.Context, msg redis.XMessag
 		}
 	}
 
+	pgProjectID := pgtype.UUID{Valid: false}
+	if projectID != nil {
+		pgProjectID = pgtype.UUID{Bytes: *projectID, Valid: true}
+	}
+	pgEventID := pgtype.Text{Valid: false}
+	if eventID != "" {
+		pgEventID = pgtype.Text{String: eventID, Valid: true}
+	}
+
 	_, err := w.queries.InsertDeadLetter(ctx, db.InsertDeadLetterParams{
-		ProjectID: pgtype.UUID{Valid: false},
-		EventID:   pgtype.Text{Valid: false},
+		ProjectID: pgProjectID,
+		EventID:   pgEventID,
 		Reason:    reason,
 		Payload:   jsonPayload,
-		Attempts:  1,
+		Attempts:  attempts,
 		FailedAt:  pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
 	})
 	if err != nil {
-		return fmt.Errorf("failed to insert dead letter: %w", err)
+		// If project_id foreign key constraint failed, fall back to NULL project_id
+		if strings.Contains(err.Error(), "foreign key") || strings.Contains(err.Error(), "23503") {
+			_, err = w.queries.InsertDeadLetter(ctx, db.InsertDeadLetterParams{
+				ProjectID: pgtype.UUID{Valid: false},
+				EventID:   pgEventID,
+				Reason:    reason,
+				Payload:   jsonPayload,
+				Attempts:  attempts,
+				FailedAt:  pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
+			})
+		}
+		if err != nil {
+			return fmt.Errorf("failed to insert dead letter: %w", err)
+		}
 	}
 
 	// Acknowledge the poisoned message so stream doesn't block
 	return w.redis.XAck(ctx, w.cfg.StreamKey, w.cfg.GroupName, msg.ID).Err()
 }
 
-// Start runs the worker loop until context is canceled
+// Start runs the worker loop until context is canceled, recovering pending messages periodically
 func (w *ConsumerWorker) Start(ctx context.Context) {
 	if w.logger != nil {
 		w.logger.Info("starting stream worker consumer loop",
@@ -222,6 +317,9 @@ func (w *ConsumerWorker) Start(ctx context.Context) {
 		)
 	}
 
+	recoveryTicker := time.NewTicker(30 * time.Second)
+	defer recoveryTicker.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -229,6 +327,12 @@ func (w *ConsumerWorker) Start(ctx context.Context) {
 				w.logger.Info("shutting down stream worker loop")
 			}
 			return
+		case <-recoveryTicker.C:
+			if _, err := w.RecoverPendingMessages(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				if w.logger != nil {
+					w.logger.Error("error recovering pending messages", slog.String("error", err.Error()))
+				}
+			}
 		default:
 			_, err := w.ProcessBatch(ctx)
 			if err != nil && !errors.Is(err, context.Canceled) {

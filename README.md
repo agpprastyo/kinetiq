@@ -77,3 +77,60 @@ Pengguna dapat mendaftar/login, membuat project, memperoleh project API
 key, mengirim event dari contoh client/cURL, melihat event masuk ke
 dashboard, memeriksa ringkasan volume/top events/funnel sederhana, dan
 menjalankan semua layanan dengan Docker Compose.
+
+---
+
+## Event Ingestion & Worker Guide
+
+### 1. Ingestion Endpoint & Format
+
+Endpoint menerima HTTP POST dengan header `Authorization: Bearer <API_KEY>` dan format payload JSON tunggal atau batch (hingga 100 event).
+
+#### Contoh Ingestion Event Tunggal (cURL)
+```bash
+curl -X POST http://localhost:8080/api/v1/ingest \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer sp_live_your_api_key_here" \
+  -d '{
+    "event_id": "evt_01J7K3X19AB4Z",
+    "event_name": "button_click",
+    "distinct_id": "user_42",
+    "properties": {
+      "page": "/pricing",
+      "plan": "pro"
+    }
+  }'
+```
+
+#### Contoh Ingestion Batch Events (cURL)
+```bash
+curl -X POST http://localhost:8080/api/v1/ingest \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer sp_live_your_api_key_here" \
+  -d '{
+    "events": [
+      {
+        "event_id": "evt_batch_01",
+        "event_name": "sign_up",
+        "distinct_id": "user_99"
+      },
+      {
+        "event_id": "evt_batch_02",
+        "event_name": "checkout",
+        "distinct_id": "user_99",
+        "properties": {
+          "amount": 250000
+        }
+      }
+    ]
+  }'
+```
+
+### 2. Menjalankan Worker Consumer
+Worker bertugas mengonsumsi stream `events:stream` dari Redis, menyimpannya secara idempotent ke PostgreSQL (`ON CONFLICT DO NOTHING`), me-recover pending messages saat restart, dan me-route poison message ke dead-letter storage.
+
+```bash
+cd apps/api
+go run cmd/worker/main.go
+```
+
