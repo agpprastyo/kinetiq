@@ -1,6 +1,8 @@
 package project
 
 import (
+	"log/slog"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
@@ -22,12 +24,14 @@ type ProjectResponse struct {
 type Handler struct {
 	service   Service
 	validator *validator.CustomValidator
+	logger    *slog.Logger
 }
 
-func NewHandler(service Service, v *validator.CustomValidator) *Handler {
+func NewHandler(service Service, v *validator.CustomValidator, logger *slog.Logger) *Handler {
 	return &Handler{
 		service:   service,
 		validator: v,
+		logger:    logger,
 	}
 }
 

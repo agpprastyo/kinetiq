@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
 	"github.com/google/uuid"
@@ -15,20 +16,40 @@ type Service interface {
 }
 
 type ProjectService struct {
-	repo Repository
+	repo   Repository
+	logger *slog.Logger
 }
 
-func NewProjectService(repo Repository) *ProjectService {
-	return &ProjectService{repo: repo}
+func NewProjectService(repo Repository, logger *slog.Logger) *ProjectService {
+	return &ProjectService{
+		repo:   repo,
+		logger: logger,
+	}
 }
 
 func (s *ProjectService) Create(ctx context.Context, ownerUserID, name string) (*Project, error) {
 	trimmedName := strings.TrimSpace(name)
 	if trimmedName == "" {
+		if s.logger != nil {
+			s.logger.WarnContext(ctx, "project creation rejected: empty name", slog.String("owner_user_id", ownerUserID))
+		}
 		return nil, errors.New("project name cannot be empty")
 	}
 	if len(trimmedName) > 100 {
+		if s.logger != nil {
+			s.logger.WarnContext(ctx, "project creation rejected: name exceeds 100 characters",
+				slog.String("owner_user_id", ownerUserID),
+				slog.Int("length", len(trimmedName)),
+			)
+		}
 		return nil, errors.New("project name exceeds maximum length of 100 characters")
+	}
+
+	if s.logger != nil {
+		s.logger.InfoContext(ctx, "creating new project in domain service",
+			slog.String("owner_user_id", ownerUserID),
+			slog.String("project_name", trimmedName),
+		)
 	}
 
 	return s.repo.CreateProject(ctx, ownerUserID, trimmedName)

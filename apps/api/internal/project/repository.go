@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -35,12 +36,14 @@ type Repository interface {
 type SQLCRepository struct {
 	pool    *pgxpool.Pool
 	queries *db.Queries
+	logger  *slog.Logger
 }
 
-func NewSQLCRepository(pool *pgxpool.Pool) *SQLCRepository {
+func NewSQLCRepository(pool *pgxpool.Pool, logger *slog.Logger) *SQLCRepository {
 	return &SQLCRepository{
 		pool:    pool,
 		queries: db.New(pool),
+		logger:  logger,
 	}
 }
 
@@ -78,6 +81,13 @@ func toPgUUID(id uuid.UUID) pgtype.UUID {
 }
 
 func (r *SQLCRepository) CreateProject(ctx context.Context, ownerUserID, name string) (*Project, error) {
+	if r.logger != nil {
+		r.logger.DebugContext(ctx, "executing SQL transaction to create project and api key",
+			slog.String("owner_user_id", ownerUserID),
+			slog.String("project_name", name),
+		)
+	}
+
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -94,6 +104,9 @@ func (r *SQLCRepository) CreateProject(ctx context.Context, ownerUserID, name st
 		Status:      "active",
 	})
 	if err != nil {
+		if r.logger != nil {
+			r.logger.ErrorContext(ctx, "failed to insert project row", slog.String("error", err.Error()))
+		}
 		return nil, err
 	}
 
@@ -110,11 +123,21 @@ func (r *SQLCRepository) CreateProject(ctx context.Context, ownerUserID, name st
 		KeyHash:   keyHash,
 	})
 	if err != nil {
+		if r.logger != nil {
+			r.logger.ErrorContext(ctx, "failed to insert api key", slog.String("error", err.Error()))
+		}
 		return nil, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
+	}
+
+	if r.logger != nil {
+		r.logger.InfoContext(ctx, "successfully persisted new project",
+			slog.String("project_id", projectID.String()),
+			slog.String("key_prefix", prefix),
+		)
 	}
 
 	return &Project{
@@ -129,8 +152,15 @@ func (r *SQLCRepository) CreateProject(ctx context.Context, ownerUserID, name st
 }
 
 func (r *SQLCRepository) ListProjects(ctx context.Context, ownerUserID string) ([]Project, error) {
+	if r.logger != nil {
+		r.logger.DebugContext(ctx, "querying projects by owner", slog.String("owner_user_id", ownerUserID))
+	}
+
 	rows, err := r.queries.ListProjectsByOwner(ctx, ownerUserID)
 	if err != nil {
+		if r.logger != nil {
+			r.logger.ErrorContext(ctx, "failed to list projects", slog.String("error", err.Error()))
+		}
 		return nil, err
 	}
 
@@ -149,6 +179,13 @@ func (r *SQLCRepository) ListProjects(ctx context.Context, ownerUserID string) (
 }
 
 func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error) {
+	if r.logger != nil {
+		r.logger.DebugContext(ctx, "querying project by id and owner",
+			slog.String("project_id", projectID.String()),
+			slog.String("owner_user_id", ownerUserID),
+		)
+	}
+
 	row, err := r.queries.GetProjectByIDAndOwner(ctx, db.GetProjectByIDAndOwnerParams{
 		ID:          toPgUUID(projectID),
 		OwnerUserID: ownerUserID,
@@ -156,6 +193,9 @@ func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, pro
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, nil // Not found
+		}
+		if r.logger != nil {
+			r.logger.ErrorContext(ctx, "error querying project", slog.String("error", err.Error()))
 		}
 		return nil, err
 	}

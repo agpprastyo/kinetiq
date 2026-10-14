@@ -2,17 +2,20 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
 	"streampulse/internal/auth"
+	"streampulse/internal/observability"
 	"streampulse/internal/project"
 	"streampulse/internal/validator"
 )
 
 type Container struct {
+	Logger         *slog.Logger
 	DBPool         *pgxpool.Pool
 	RedisClient    *redis.Client
 	AuthClient     auth.Client
@@ -52,13 +55,15 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	}
 	rdb := redis.NewClient(redisOpts)
 
+	logger := observability.NewLogger()
 	v := validator.New()
 	authClient := auth.NewHTTPClient(authBaseURL, authSecret)
-	projectRepo := project.NewSQLCRepository(pool)
-	projectService := project.NewProjectService(projectRepo)
-	projectHandler := project.NewHandler(projectService, v)
+	projectRepo := project.NewSQLCRepository(pool, logger)
+	projectService := project.NewProjectService(projectRepo, logger)
+	projectHandler := project.NewHandler(projectService, v, logger)
 
 	return &Container{
+		Logger:         logger,
 		DBPool:         pool,
 		RedisClient:    rdb,
 		AuthClient:     authClient,

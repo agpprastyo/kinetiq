@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
-	"os"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -23,10 +22,7 @@ const (
 var Logger *slog.Logger
 
 func InitLogger() {
-	opts := &slog.HandlerOptions{
-		Level: slog.LevelDebug,
-	}
-	Logger = slog.New(slog.NewJSONHandler(os.Stdout, opts))
+	Logger = NewLogger()
 	slog.SetDefault(Logger)
 }
 

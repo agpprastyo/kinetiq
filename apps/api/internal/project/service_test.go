@@ -18,7 +18,7 @@ type mockRepo struct {
 
 func TestProjectService_Unit(t *testing.T) {
 	t.Run("Create rejects empty or whitespace-only names", func(t *testing.T) {
-		service := project.NewProjectService(nil)
+		service := project.NewProjectService(nil, nil)
 		_, err := service.Create(context.Background(), "user-1", "   ")
 		if err == nil {
 			t.Errorf("expected error for empty name, got nil")
@@ -26,7 +26,7 @@ func TestProjectService_Unit(t *testing.T) {
 	})
 
 	t.Run("Create rejects names exceeding 100 characters", func(t *testing.T) {
-		service := project.NewProjectService(nil)
+		service := project.NewProjectService(nil, nil)
 		longName := strings.Repeat("a", 101)
 		_, err := service.Create(context.Background(), "user-1", longName)
 		if err == nil {
