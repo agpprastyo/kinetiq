@@ -43,6 +43,27 @@ test-coverage:
 test-clean-install:
 	@bash scripts/verify-clean-install.sh
 
+loadtest-seed:
+	@bash loadtest/setup-seed.sh
+
+loadtest-smoke:
+	@VUS=10 DURATION=30s bash loadtest/run-k6.sh ingest
+
+loadtest:
+	@bash loadtest/run-k6.sh ingest
+	@bash loadtest/run-k6.sh analytics
+	@bash loadtest/run-k6.sh mixed
+
+benchmark: loadtest-seed
+	@echo "Running Ingestion Benchmark (10 VUs smoke)..."
+	@VUS=10 DURATION=30s bash loadtest/run-k6.sh ingest
+	@echo "Running Analytics Benchmark (Warm Cache)..."
+	@MODE=warm VUS=10 DURATION=30s bash loadtest/run-k6.sh analytics
+	@echo "Running Analytics Benchmark (Cold Cache)..."
+	@MODE=cold VUS=10 DURATION=30s bash loadtest/run-k6.sh analytics
+	@echo "Running Mixed Traffic Benchmark (10 VUs)..."
+	@VUS=10 DURATION=30s bash loadtest/run-k6.sh mixed
+
 lint:
 	@echo "Running linters..."
 	@cd apps/api && go vet ./...
@@ -57,3 +78,4 @@ lint:
 
 clean:
 	docker compose down -v
+
