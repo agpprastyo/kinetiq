@@ -55,10 +55,11 @@ jobs:
         env:
           DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
         run: |
-          cd apps/auth && bun install && bunx @better-auth/cli migrate -y
+          cd apps/auth && bun install
+          PGPASSWORD=streampulse psql -h localhost -U streampulse -d streampulse -f $GITHUB_WORKSPACE/migrations/auth/0000_red_rumiko_fujikawa.sql
           go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
           export PATH=$PATH:$(go env GOPATH)/bin
-          migrate -path migrations/app -database "$DATABASE_URL" up
+          migrate -path "$GITHUB_WORKSPACE/migrations/app" -database "$DATABASE_URL" up
 
       - name: Run Coverage Gate
         env:
