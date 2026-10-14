@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -35,9 +36,61 @@ func SetupWithContainer(c *Container) *fiber.App {
 	// Swagger UI route
 	app.Get("/swagger/*", swagger.HandlerDefault)
 
+	// Health & Metrics Endpoints
+	app.Get("/healthz", func(ctx *fiber.Ctx) error {
+		return ctx.Status(fiber.StatusOK).JSON(fiber.Map{
+			"status": "alive",
+		})
+	})
+
+	app.Get("/readyz", func(ctx *fiber.Ctx) error {
+		cctx, cancel := context.WithTimeout(ctx.UserContext(), 2*time.Second)
+		defer cancel()
+
+		// 1. Check PostgreSQL connection
+		if err := c.DBPool.Ping(cctx); err != nil {
+			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
+				"status": "unavailable",
+				"error":  "database unavailable: " + err.Error(),
+			})
+		}
+
+		// 2. Check Redis connection
+		if err := c.RedisClient.Ping(cctx).Err(); err != nil {
+			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
+				"status": "unavailable",
+				"error":  "redis unavailable: " + err.Error(),
+			})
+		}
+
+		return ctx.Status(fiber.StatusOK).JSON(fiber.Map{
+			"status": "ready",
+			"services": fiber.Map{
+				"postgres": "connected",
+				"redis":    "connected",
+			},
+		})
+	})
+
+	app.Get("/metrics", observability.MetricsHandler())
+
 	api := app.Group("/api/v1")
 	api.Get("/health", func(ctx *fiber.Ctx) error {
 		return ctx.JSON(fiber.Map{"status": "ok"})
+	})
+	api.Get("/healthz", func(ctx *fiber.Ctx) error {
+		return ctx.JSON(fiber.Map{"status": "alive"})
+	})
+	api.Get("/readyz", func(ctx *fiber.Ctx) error {
+		cctx, cancel := context.WithTimeout(ctx.UserContext(), 2*time.Second)
+		defer cancel()
+		if err := c.DBPool.Ping(cctx); err != nil {
+			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "unavailable", "error": err.Error()})
+		}
+		if err := c.RedisClient.Ping(cctx).Err(); err != nil {
+			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "unavailable", "error": err.Error()})
+		}
+		return ctx.JSON(fiber.Map{"status": "ready"})
 	})
 
 	// Public ingestion endpoint authenticated by Project API Key

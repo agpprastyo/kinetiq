@@ -7,6 +7,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"streampulse/internal/auth"
+	"streampulse/internal/observability"
 	"streampulse/internal/response"
 	"streampulse/internal/validator"
 )
@@ -54,12 +55,14 @@ func (h *Handler) IngestEvents(c *fiber.Ctx) error {
 	// 1. Authenticate API Key
 	authHeader := c.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
+		observability.DefaultMetrics.IngestRequestRejected("unauthorized")
 		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Missing or invalid Bearer API key")
 	}
 	rawKey := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
 
 	projectID, err := h.keyAuth.ValidateKey(ctx, rawKey)
 	if err != nil {
+		observability.DefaultMetrics.IngestRequestRejected("invalid_key")
 		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Invalid API key")
 	}
 
@@ -67,11 +70,15 @@ func (h *Handler) IngestEvents(c *fiber.Ctx) error {
 	body := c.Body()
 	events, err := NormalizeEvents(body)
 	if err != nil || len(events) == 0 {
+		observability.DefaultMetrics.IngestRequestRejected("invalid_body")
 		return response.Error(c, fiber.StatusBadRequest, "INVALID_BODY", "Invalid event JSON payload")
 	}
 
+	observability.DefaultMetrics.IngestEventsReceived(len(events))
+
 	// 3. Check batch limits
 	if h.maxBatchLen > 0 && len(events) > h.maxBatchLen {
+		observability.DefaultMetrics.IngestRequestRejected("batch_too_large")
 		return response.Error(c, fiber.StatusBadRequest, "BATCH_TOO_LARGE", "Batch size exceeds configured limit")
 	}
 
@@ -90,6 +97,7 @@ func (h *Handler) IngestEvents(c *fiber.Ctx) error {
 					slog.Int("event_index", idx),
 				)
 			}
+			observability.DefaultMetrics.IngestRequestRejected("validation_error")
 			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Validation failed on event", details...)
 		}
 	}
@@ -97,8 +105,11 @@ func (h *Handler) IngestEvents(c *fiber.Ctx) error {
 	// 5. Enqueue to Redis Stream
 	accepted, err := h.service.EnqueueEvents(ctx, projectID, events)
 	if err != nil {
+		observability.DefaultMetrics.IngestRequestRejected("queue_unavailable")
 		return response.Error(c, fiber.StatusServiceUnavailable, "QUEUE_UNAVAILABLE", "Queue service unavailable")
 	}
+
+	observability.DefaultMetrics.IngestEventsAccepted(accepted)
 
 	return response.Success(c, fiber.StatusAccepted, IngestResponseData{
 		Status:   "accepted",

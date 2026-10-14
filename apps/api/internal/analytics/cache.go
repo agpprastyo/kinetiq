@@ -11,6 +11,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+
+	"streampulse/internal/observability"
 )
 
 type CachedAnalyticsService struct {
@@ -42,10 +44,12 @@ func (c *CachedAnalyticsService) GetSummary(ctx context.Context, projectID uuid.
 		if val, err := c.redis.Get(ctx, key).Result(); err == nil {
 			var resp SummaryResponse
 			if err := json.Unmarshal([]byte(val), &resp); err == nil {
+				observability.DefaultMetrics.CacheHit()
 				return &resp, nil
 			}
 		}
 	}
+	observability.DefaultMetrics.CacheMiss()
 
 	resp, err := c.underlying.GetSummary(ctx, projectID, from, to)
 	if err != nil {
@@ -68,10 +72,12 @@ func (c *CachedAnalyticsService) GetTopEvents(ctx context.Context, projectID uui
 		if val, err := c.redis.Get(ctx, key).Result(); err == nil {
 			var resp TopEventsResponse
 			if err := json.Unmarshal([]byte(val), &resp); err == nil {
+				observability.DefaultMetrics.CacheHit()
 				return &resp, nil
 			}
 		}
 	}
+	observability.DefaultMetrics.CacheMiss()
 
 	resp, err := c.underlying.GetTopEvents(ctx, projectID, from, to, limit)
 	if err != nil {
@@ -94,10 +100,12 @@ func (c *CachedAnalyticsService) GetVolume(ctx context.Context, projectID uuid.U
 		if val, err := c.redis.Get(ctx, key).Result(); err == nil {
 			var resp VolumeResponse
 			if err := json.Unmarshal([]byte(val), &resp); err == nil {
+				observability.DefaultMetrics.CacheHit()
 				return &resp, nil
 			}
 		}
 	}
+	observability.DefaultMetrics.CacheMiss()
 
 	resp, err := c.underlying.GetVolume(ctx, projectID, from, to, interval)
 	if err != nil {
@@ -120,10 +128,12 @@ func (c *CachedAnalyticsService) GetFunnel(ctx context.Context, projectID uuid.U
 		if val, err := c.redis.Get(ctx, key).Result(); err == nil {
 			var resp FunnelResponse
 			if err := json.Unmarshal([]byte(val), &resp); err == nil {
+				observability.DefaultMetrics.CacheHit()
 				return &resp, nil
 			}
 		}
 	}
+	observability.DefaultMetrics.CacheMiss()
 
 	resp, err := c.underlying.GetFunnel(ctx, projectID, from, to, steps)
 	if err != nil {

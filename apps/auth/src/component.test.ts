@@ -17,6 +17,19 @@ describe("Auth Component & Comprehensive Scenarios", () => {
     expect(html).toContain("swagger");
   });
 
+  it("serves /healthz and /readyz endpoints with service health", async () => {
+    const healthz = await app.request("/healthz");
+    expect(healthz.status).toBe(200);
+    const hzBody = await healthz.json();
+    expect(hzBody.status).toBe("alive");
+
+    const readyz = await app.request("/readyz");
+    expect(readyz.status).toBe(200);
+    const rzBody = await readyz.json();
+    expect(rzBody.status).toBe("ready");
+    expect(rzBody.database).toBe("connected");
+  });
+
   it("handles duplicate email registration conflict", async () => {
     const uniqueEmail = `dup_${Date.now()}@example.com`;
 

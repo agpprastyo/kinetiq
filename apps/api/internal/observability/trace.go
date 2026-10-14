@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -80,15 +81,25 @@ func TraceMiddleware() fiber.Handler {
 			slog.String("ip", c.IP()),
 		)
 
+		start := time.Now()
 		err := c.Next()
+		duration := time.Since(start)
+
+		routePath := c.Route().Path
+		if routePath == "" {
+			routePath = c.Path()
+		}
+		status := c.Response().StatusCode()
+		DefaultMetrics.RecordHTTPRequest(c.Method(), routePath, status, duration)
 
 		// Log completed request
 		Logger.InfoContext(ctx, "HTTP request completed",
 			slog.String("request_id", reqID),
 			slog.String("trace_id", traceID),
-			slog.Int("status", c.Response().StatusCode()),
+			slog.Int("status", status),
 			slog.String("method", c.Method()),
-			slog.String("path", c.Path()),
+			slog.String("route", routePath),
+			slog.Duration("duration", duration),
 		)
 
 		return err

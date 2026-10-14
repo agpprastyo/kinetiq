@@ -17,6 +17,7 @@ import (
 
 	db "streampulse/db/sqlc"
 	"streampulse/internal/ingestion"
+	"streampulse/internal/observability"
 )
 
 type Config struct {
@@ -215,8 +216,11 @@ func (w *ConsumerWorker) processMessage(ctx context.Context, msg redis.XMessage)
 			Properties: propsBytes,
 		})
 		if persistErr == nil {
+			observability.DefaultMetrics.WorkerEventPersisted(1)
 			break
 		}
+
+		observability.DefaultMetrics.WorkerRetry(1)
 
 		if w.logger != nil {
 			w.logger.WarnContext(ctx, "transient error inserting event, retrying with backoff",
@@ -253,6 +257,7 @@ func (w *ConsumerWorker) processMessage(ctx context.Context, msg redis.XMessage)
 }
 
 func (w *ConsumerWorker) handleDeadLetter(ctx context.Context, msg redis.XMessage, reason string, payload []byte, attempts int32, projectID *uuid.UUID, eventID string) error {
+	observability.DefaultMetrics.WorkerDeadLetter(1)
 	if w.logger != nil {
 		w.logger.WarnContext(ctx, "routing message to dead-letter storage",
 			slog.String("message_id", msg.ID),

@@ -147,8 +147,18 @@ app.get("/swagger.json", (c) => {
 // Swagger UI mounted at /docs
 app.get("/docs", swaggerUI({ url: "/swagger.json" }));
 
-// Health check
+// Health & Readiness checks
 app.get("/health", (c) => c.json({ status: "ok" }));
+app.get("/healthz", (c) => c.json({ status: "alive" }));
+app.get("/readyz", async (c) => {
+  try {
+    const { pool } = await import("./auth");
+    await pool.query("SELECT 1");
+    return c.json({ status: "ready", database: "connected" });
+  } catch (err: any) {
+    return c.json({ status: "unavailable", error: err.message }, 503);
+  }
+});
 
 // Better Auth handler mounted at /api/auth/*
 app.on(["POST", "GET"], "/api/auth/**", (c) => {
