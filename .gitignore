@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+.bun/
+
+# Environment files
+.env
+.env.local
+
+# Binaries & build artifacts
+bin/
+dist/
+*.exe
+*.test
+apps/api/streampulse-api
+
+# Logs & OS artifacts
+*.log
+.DS_Store

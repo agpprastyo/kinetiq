@@ -1,0 +1,37 @@
+.PHONY: dev infra-up infra-down clean test lint
+
+infra-up:
+	docker compose up -d
+
+infra-down:
+	docker compose down
+
+dev: infra-up
+	@echo "Local infrastructure running. Postgres: 5432, Redis: 6379"
+
+MIGRATE_CMD = export PATH=$$PATH:$$(go env GOPATH)/bin && migrate -path migrations/app -database "postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable"
+SQLC_CMD = export PATH=$$PATH:$$(go env GOPATH)/bin && sqlc
+SWAG_CMD = export PATH=$$PATH:$$(go env GOPATH)/bin && swag
+
+migrate-up:
+	@$(MIGRATE_CMD) up
+
+migrate-down:
+	@$(MIGRATE_CMD) down 1
+
+generate:
+	@echo "Generating sqlc queries..."
+	@$(SQLC_CMD) generate
+	@echo "Generating swagger docs..."
+	@cd apps/api && $(SWAG_CMD) init -g internal/app/app.go -o docs/swagger
+
+test:
+	@echo "Running tests..."
+	@cd apps/auth && bun test
+	@cd apps/api && go test -v ./...
+
+lint:
+	@echo "Running linter..."
+
+clean:
+	docker compose down -v
