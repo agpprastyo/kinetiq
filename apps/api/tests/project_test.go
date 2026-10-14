@@ -171,4 +171,25 @@ func TestProjectSeam(t *testing.T) {
 			t.Errorf("expected status 200 for Swagger UI, got %d", resp.StatusCode)
 		}
 	})
+
+	t.Run("propagates incoming X-Request-ID and sets W3C traceparent header", func(t *testing.T) {
+		incomingReqID := "custom-fe-request-id-12345"
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+		req.Header.Set("X-Request-ID", incomingReqID)
+
+		resp, err := server.Test(req)
+		if err != nil {
+			t.Fatalf("failed to execute request: %v", err)
+		}
+
+		gotReqID := resp.Header.Get("X-Request-ID")
+		if gotReqID != incomingReqID {
+			t.Errorf("expected X-Request-ID %s, got %s", incomingReqID, gotReqID)
+		}
+
+		traceParent := resp.Header.Get("traceparent")
+		if !strings.HasPrefix(traceParent, "00-") {
+			t.Errorf("expected valid W3C traceparent header, got %s", traceParent)
+		}
+	})
 }

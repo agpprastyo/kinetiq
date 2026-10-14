@@ -65,7 +65,7 @@ func (h *Handler) CreateProject(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Validation failed", details...)
 	}
 
-	project, err := h.service.Create(c.Context(), userID, req.Name)
+	project, err := h.service.Create(c.UserContext(), userID, req.Name)
 	if err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", err.Error())
 	}
@@ -93,7 +93,7 @@ func (h *Handler) ListProjects(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
 	}
 
-	projects, err := h.service.List(c.Context(), userID)
+	projects, err := h.service.List(c.UserContext(), userID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to list projects")
 	}
@@ -124,7 +124,7 @@ func (h *Handler) GetProject(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
 	}
 
-	project, err := h.service.Get(c.Context(), userID, projectID)
+	project, err := h.service.Get(c.UserContext(), userID, projectID)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
 	}

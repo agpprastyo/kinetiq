@@ -12,6 +12,14 @@ const trustedOrigins = [
   "http://localhost:8080",
 ];
 
+app.use("*", async (c, next) => {
+  const reqId = c.req.header("x-request-id") || crypto.randomUUID();
+  const traceParent = c.req.header("traceparent") || `00-${crypto.randomUUID().replace(/-/g, "")}-0000000000000000-01`;
+  c.header("X-Request-ID", reqId);
+  c.header("traceparent", traceParent);
+  await next();
+});
+
 app.use(
   "*",
   cors({

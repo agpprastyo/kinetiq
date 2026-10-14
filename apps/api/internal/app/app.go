@@ -8,6 +8,7 @@ import (
 
 	_ "streampulse/docs/swagger"
 	"streampulse/internal/auth"
+	"streampulse/internal/observability"
 )
 
 // @title StreamPulse Analytics API
@@ -16,7 +17,11 @@ import (
 // @host localhost:8080
 // @BasePath /
 func SetupWithContainer(c *Container) *fiber.App {
+	observability.InitLogger()
 	app := fiber.New()
+
+	// Global tracing middleware (Request ID & W3C traceparent)
+	app.Use(observability.TraceMiddleware())
 
 	// Swagger UI route
 	app.Get("/swagger/*", swagger.HandlerDefault)
