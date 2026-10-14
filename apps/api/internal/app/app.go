@@ -31,6 +31,9 @@ func SetupWithContainer(c *Container) *fiber.App {
 		return ctx.JSON(fiber.Map{"status": "ok"})
 	})
 
+	// Public ingestion endpoint authenticated by Project API Key
+	api.Post("/ingest", c.IngestionHandler.IngestEvents)
+
 	// Protected browser session endpoints
 	protected := api.Group("", auth.SessionMiddleware(c.AuthClient))
 	protected.Post("/projects", c.ProjectHandler.CreateProject)

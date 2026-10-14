@@ -58,6 +58,42 @@ info:
   title: StreamPulse Analytics API
   version: "1.0"
 paths:
+  /api/v1/ingest:
+    post:
+      consumes:
+      - application/json
+      description: Accepts single event or batch, authenticates with project API key,
+        and enqueues to Redis
+      parameters:
+      - description: Project API Key (Bearer sp_live_...)
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: Ingest one or a batch of analytics events
+      tags:
+      - ingestion
   /api/v1/projects:
     get:
       description: Returns all projects owned by the currently authenticated user

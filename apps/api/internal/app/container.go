@@ -7,23 +7,28 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	db "streampulse/db/sqlc"
 	"streampulse/internal/auth"
 	"streampulse/internal/config"
+	"streampulse/internal/ingestion"
 	"streampulse/internal/observability"
 	"streampulse/internal/project"
 	"streampulse/internal/validator"
 )
 
 type Container struct {
-	Config         *config.Config
-	Logger         *slog.Logger
-	DBPool         *pgxpool.Pool
-	RedisClient    *redis.Client
-	AuthClient     auth.Client
-	Validator      *validator.CustomValidator
-	ProjectRepo    project.Repository
-	ProjectService project.Service
-	ProjectHandler *project.Handler
+	Config           *config.Config
+	Logger           *slog.Logger
+	DBPool           *pgxpool.Pool
+	RedisClient      *redis.Client
+	AuthClient       auth.Client
+	APIKeyValidator  auth.APIKeyValidator
+	Validator        *validator.CustomValidator
+	ProjectRepo      project.Repository
+	ProjectService   project.Service
+	ProjectHandler   *project.Handler
+	IngestionService ingestion.Service
+	IngestionHandler *ingestion.Handler
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -48,19 +53,28 @@ func NewContainer(ctx context.Context) (*Container, error) {
 
 	v := validator.New()
 	authClient := auth.NewHTTPClient(cfg.AuthBaseURL, cfg.AuthInternalSecret)
+	queries := db.New(pool)
+	keyValidator := auth.NewProjectKeyValidator(queries, rdb, logger)
+
 	projectRepo := project.NewSQLCRepository(pool, logger)
 	projectService := project.NewProjectService(projectRepo, logger)
 	projectHandler := project.NewHandler(projectService, v, logger)
 
+	ingestionService := ingestion.NewIngestionService(rdb, logger)
+	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, logger, cfg.IngestionMaxBatchSize)
+
 	return &Container{
-		Config:         cfg,
-		Logger:         logger,
-		DBPool:         pool,
-		RedisClient:    rdb,
-		AuthClient:     authClient,
-		Validator:      v,
-		ProjectRepo:    projectRepo,
-		ProjectService: projectService,
-		ProjectHandler: projectHandler,
+		Config:           cfg,
+		Logger:           logger,
+		DBPool:           pool,
+		RedisClient:      rdb,
+		AuthClient:       authClient,
+		APIKeyValidator:  keyValidator,
+		Validator:        v,
+		ProjectRepo:      projectRepo,
+		ProjectService:   projectService,
+		ProjectHandler:   projectHandler,
+		IngestionService: ingestionService,
+		IngestionHandler: ingestionHandler,
 	}, nil
 }
