@@ -23,6 +23,7 @@ type Config struct {
 	StreamKey    string
 	GroupName    string
 	ConsumerName string
+	StartPos     string
 	BatchSize    int64
 	BlockTimeout time.Duration
 	MinIdleTime  time.Duration
@@ -34,6 +35,7 @@ func DefaultConfig() Config {
 		StreamKey:    "events:stream",
 		GroupName:    "streampulse-workers",
 		ConsumerName: fmt.Sprintf("worker-%d", time.Now().UnixNano()),
+		StartPos:     "$",
 		BatchSize:    50,
 		BlockTimeout: 2 * time.Second,
 		MinIdleTime:  30 * time.Second,
@@ -88,7 +90,11 @@ func NewConsumerWorker(pool *pgxpool.Pool, redisClient *redis.Client, logger *sl
 }
 
 func (w *ConsumerWorker) ensureGroup(ctx context.Context) error {
-	err := w.redis.XGroupCreateMkStream(ctx, w.cfg.StreamKey, w.cfg.GroupName, "$").Err()
+	startPos := w.cfg.StartPos
+	if startPos == "" {
+		startPos = "$"
+	}
+	err := w.redis.XGroupCreateMkStream(ctx, w.cfg.StreamKey, w.cfg.GroupName, startPos).Err()
 	if err != nil && !strings.Contains(err.Error(), "BUSYGROUP") {
 		return err
 	}
