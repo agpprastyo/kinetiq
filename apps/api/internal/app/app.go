@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/swagger"
 
 	_ "streampulse/docs/swagger"
@@ -19,6 +20,14 @@ import (
 func SetupWithContainer(c *Container) *fiber.App {
 	observability.InitLogger()
 	app := fiber.New()
+
+	// CORS configuration for web dashboard
+	app.Use(cors.New(cors.Config{
+		AllowOrigins:     "http://localhost:5173, http://127.0.0.1:5173",
+		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, Cookie, X-Request-ID, traceparent",
+		AllowCredentials: true,
+		AllowMethods:     "GET, POST, HEAD, PUT, DELETE, PATCH, OPTIONS",
+	}))
 
 	// Global tracing middleware (Request ID & W3C traceparent)
 	app.Use(observability.TraceMiddleware())

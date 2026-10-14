@@ -14,19 +14,17 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Check for Code Changes
         id: filter
         run: |
-          # If on PR, check diff against target branch; if on push, check HEAD~1
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD || true)
+            CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
           else
             CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "apps/api/all")
           fi
           
-          # Check if there are changes outside markdown/docs
           CODE_CHANGED=$(echo "$CHANGED" | grep -vE '(\.md$|^docs/|^\.github/pull_request_template\.md|^\.gitignore$)' || true)
           if [ -z "$CODE_CHANGED" ]; then
             echo "has_code_changes=false" >> $GITHUB_OUTPUT
@@ -52,7 +50,9 @@ jobs:
 
       - name: Install Bun Dependencies
         if: steps.filter.outputs.has_code_changes == 'true'
-        run: cd apps/auth && bun install
+        run: |
+          cd apps/auth && bun install
+          cd ../web && bun install
 
       - name: Run Linters & Typecheck
         if: steps.filter.outputs.has_code_changes == 'true'

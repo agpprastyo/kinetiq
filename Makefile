@@ -48,6 +48,9 @@ lint:
 	@echo "Running Auth TypeScript typecheck..."
 	@cd apps/auth && bunx tsc --noEmit
 	@echo "TypeScript typecheck passed."
+	@echo "Running Web SvelteKit check & build..."
+	@cd apps/web && bun run check && bun run build
+	@echo "Web check passed."
 
 clean:
 	docker compose down -v
