@@ -1,4 +1,4 @@
-name: Quality CI
+name: Coverage Gate
 
 on:
   push:
@@ -7,7 +7,8 @@ on:
     branches: [master, main]
 
 jobs:
-  check-and-test:
+  coverage:
+    name: Enforce Test Coverage
     runs-on: ubuntu-latest
 
     services:
@@ -50,32 +51,16 @@ jobs:
         with:
           bun-version: latest
 
-      - name: Install Dependencies
-        run: |
-          cd apps/auth && bun install
-          go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
-          go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
-          go install github.com/swaggo/swag/cmd/swag@latest
-
-      - name: Run Database Migrations
+      - name: Install Dependencies & Migrate
         env:
           DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
         run: |
-          cd apps/auth && bunx @better-auth/cli migrate -y
+          cd apps/auth && bun install && bunx @better-auth/cli migrate -y
+          go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
           export PATH=$PATH:$(go env GOPATH)/bin
           migrate -path migrations/app -database "$DATABASE_URL" up
 
-      - name: Run Linters & Typecheck
-        run: make lint
-
-      - name: Run Test Suite
-        env:
-          DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
-          REDIS_URL: redis://localhost:6379/0
-          AUTH_INTERNAL_SECRET: test-internal-secret
-        run: make test
-
-      - name: Enforce Test Coverage Threshold
+      - name: Run Coverage Gate
         env:
           DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
           REDIS_URL: redis://localhost:6379/0

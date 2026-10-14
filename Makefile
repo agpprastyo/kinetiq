@@ -25,10 +25,16 @@ generate:
 	@echo "Generating swagger docs..."
 	@cd apps/api && $(SWAG_CMD) init -g internal/app/app.go -o docs/swagger
 
-test:
-	@echo "Running tests..."
+test: test-unit test-component
+
+test-unit:
+	@echo "Running Unit Tests..."
+	@cd apps/api && go test -v ./internal/...
+
+test-component:
+	@echo "Running Component & Integration Tests..."
 	@cd apps/auth && bun test
-	@cd apps/api && go test -v ./...
+	@cd apps/api && go test -v ./tests/...
 
 test-coverage:
 	@echo "Checking test coverage..."
