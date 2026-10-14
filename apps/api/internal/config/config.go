@@ -1,0 +1,56 @@
+package config
+
+import (
+	"log/slog"
+
+	"github.com/caarlos0/env/v11"
+	"github.com/joho/godotenv"
+)
+
+type Config struct {
+	AppEnv string `env:"APP_ENV" envDefault:"development"`
+	Port   string `env:"PORT" envDefault:"8080"`
+
+	DatabaseURL string `env:"DATABASE_URL" envDefault:"postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable"`
+	RedisURL    string `env:"REDIS_URL" envDefault:"redis://localhost:6379/0"`
+
+	AuthBaseURL        string `env:"AUTH_BASE_URL" envDefault:"http://localhost:3001"`
+	AuthInternalSecret string `env:"AUTH_INTERNAL_SECRET" envDefault:"test-internal-secret"`
+
+	PublicAppURL string `env:"PUBLIC_APP_URL" envDefault:"http://localhost:5173"`
+	WebOrigin    string `env:"WEB_ORIGIN" envDefault:"http://localhost:5173"`
+
+	IngestionMaxBodyBytes     int64 `env:"INGESTION_MAX_BODY_BYTES" envDefault:"262144"`
+	IngestionMaxBatchSize     int   `env:"INGESTION_MAX_BATCH_SIZE" envDefault:"100"`
+	IngestionMaxPropertyBytes int64 `env:"INGESTION_MAX_PROPERTY_BYTES" envDefault:"16384"`
+	QueueMaxRetries           int   `env:"QUEUE_MAX_RETRIES" envDefault:"5"`
+
+	LogLevel string `env:"LOG_LEVEL" envDefault:"debug"`
+}
+
+func Load() (*Config, error) {
+	// Attempt to load .env from repository root or current dir (ignore error if not present in prod/docker)
+	_ = godotenv.Load("../../.env")
+	_ = godotenv.Load(".env")
+
+	cfg := &Config{}
+	if err := env.Parse(cfg); err != nil {
+		return nil, err
+	}
+
+	return cfg, nil
+}
+
+// LogSafeConfig prints non-sensitive configuration keys for diagnostics on startup
+func (c *Config) LogSafeConfig(logger *slog.Logger) {
+	if logger == nil {
+		return
+	}
+	logger.Info("application configuration loaded",
+		slog.String("app_env", c.AppEnv),
+		slog.String("port", c.Port),
+		slog.String("auth_base_url", c.AuthBaseURL),
+		slog.Int64("max_body_bytes", c.IngestionMaxBodyBytes),
+		slog.Int("max_batch_size", c.IngestionMaxBatchSize),
+	)
+}

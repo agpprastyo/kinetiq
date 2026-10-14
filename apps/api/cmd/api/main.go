@@ -12,11 +12,6 @@ import (
 )
 
 func main() {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
-
 	container, err := app.NewContainer(context.Background())
 	if err != nil {
 		log.Fatalf("failed to initialize dependencies container: %v", err)
@@ -24,6 +19,7 @@ func main() {
 	defer container.DBPool.Close()
 	defer container.RedisClient.Close()
 
+	port := container.Config.Port
 	fiberApp := app.SetupWithContainer(container)
 
 	// Graceful shutdown channel
