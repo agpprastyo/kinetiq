@@ -39,34 +39,58 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check for Code Changes
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            CHANGED=$(git diff --name-only origin/${{ github.base_ref }}...HEAD || true)
+          else
+            CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "apps/api/all")
+          fi
+          
+          CODE_CHANGED=$(echo "$CHANGED" | grep -vE '(\.md$|^docs/|^\.github/pull_request_template\.md|^\.gitignore$)' || true)
+          if [ -z "$CODE_CHANGED" ]; then
+            echo "has_code_changes=false" >> $GITHUB_OUTPUT
+            echo "Only documentation/markdown files modified. Fast-passing."
+          else
+            echo "has_code_changes=true" >> $GITHUB_OUTPUT
+            echo "Code files modified:"
+            echo "$CODE_CHANGED"
+          fi
 
       - name: Setup Go
+        if: steps.filter.outputs.has_code_changes == 'true'
         uses: actions/setup-go@v5
         with:
           go-version: '1.23'
           cache: true
 
       - name: Setup Bun
+        if: steps.filter.outputs.has_code_changes == 'true'
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
 
       - name: Install Dependencies
+        if: steps.filter.outputs.has_code_changes == 'true'
         run: |
           cd apps/auth && bun install
           go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
 
       - name: Run Database Migrations
+        if: steps.filter.outputs.has_code_changes == 'true'
         env:
           DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
         run: |
-          # 1. Apply Drizzle Auth migration via PGPASSWORD & psql
-          PGPASSWORD=streampulse psql -h localhost -U streampulse -d streampulse -f migrations/auth/0000_red_rumiko_fujikawa.sql
-          # 2. Apply Go golang-migrate migrations
+          PGPASSWORD=streampulse psql -h localhost -U streampulse -d streampulse -f $GITHUB_WORKSPACE/migrations/auth/0000_red_rumiko_fujikawa.sql
           export PATH=$PATH:$(go env GOPATH)/bin
           migrate -path "$GITHUB_WORKSPACE/migrations/app" -database "$DATABASE_URL" up
 
       - name: Run Component Tests
+        if: steps.filter.outputs.has_code_changes == 'true'
         env:
           DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
           REDIS_URL: redis://localhost:6379/0
