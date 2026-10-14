@@ -22,6 +22,170 @@ func (q *Queries) CountEventsByProject(ctx context.Context, projectID pgtype.UUI
 	return count, err
 }
 
+const getAnalyticsSummary = `-- name: GetAnalyticsSummary :one
+SELECT 
+    COUNT(*)::bigint AS total_events,
+    COUNT(DISTINCT distinct_id)::bigint AS unique_distinct_ids
+FROM events
+WHERE project_id = $1
+  AND occurred_at >= $2
+  AND occurred_at < $3
+`
+
+type GetAnalyticsSummaryParams struct {
+	ProjectID    pgtype.UUID
+	OccurredAt   pgtype.Timestamptz
+	OccurredAt_2 pgtype.Timestamptz
+}
+
+type GetAnalyticsSummaryRow struct {
+	TotalEvents       int64
+	UniqueDistinctIds int64
+}
+
+func (q *Queries) GetAnalyticsSummary(ctx context.Context, arg GetAnalyticsSummaryParams) (GetAnalyticsSummaryRow, error) {
+	row := q.db.QueryRow(ctx, getAnalyticsSummary, arg.ProjectID, arg.OccurredAt, arg.OccurredAt_2)
+	var i GetAnalyticsSummaryRow
+	err := row.Scan(&i.TotalEvents, &i.UniqueDistinctIds)
+	return i, err
+}
+
+const getDailyVolume = `-- name: GetDailyVolume :many
+SELECT 
+    date_trunc('day', occurred_at)::timestamptz AS bucket,
+    COUNT(*)::bigint AS count
+FROM events
+WHERE project_id = $1
+  AND occurred_at >= $2
+  AND occurred_at < $3
+GROUP BY bucket
+ORDER BY bucket ASC
+`
+
+type GetDailyVolumeParams struct {
+	ProjectID    pgtype.UUID
+	OccurredAt   pgtype.Timestamptz
+	OccurredAt_2 pgtype.Timestamptz
+}
+
+type GetDailyVolumeRow struct {
+	Bucket pgtype.Timestamptz
+	Count  int64
+}
+
+func (q *Queries) GetDailyVolume(ctx context.Context, arg GetDailyVolumeParams) ([]GetDailyVolumeRow, error) {
+	rows, err := q.db.Query(ctx, getDailyVolume, arg.ProjectID, arg.OccurredAt, arg.OccurredAt_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetDailyVolumeRow
+	for rows.Next() {
+		var i GetDailyVolumeRow
+		if err := rows.Scan(&i.Bucket, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getHourlyVolume = `-- name: GetHourlyVolume :many
+SELECT 
+    date_trunc('hour', occurred_at)::timestamptz AS bucket,
+    COUNT(*)::bigint AS count
+FROM events
+WHERE project_id = $1
+  AND occurred_at >= $2
+  AND occurred_at < $3
+GROUP BY bucket
+ORDER BY bucket ASC
+`
+
+type GetHourlyVolumeParams struct {
+	ProjectID    pgtype.UUID
+	OccurredAt   pgtype.Timestamptz
+	OccurredAt_2 pgtype.Timestamptz
+}
+
+type GetHourlyVolumeRow struct {
+	Bucket pgtype.Timestamptz
+	Count  int64
+}
+
+func (q *Queries) GetHourlyVolume(ctx context.Context, arg GetHourlyVolumeParams) ([]GetHourlyVolumeRow, error) {
+	rows, err := q.db.Query(ctx, getHourlyVolume, arg.ProjectID, arg.OccurredAt, arg.OccurredAt_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetHourlyVolumeRow
+	for rows.Next() {
+		var i GetHourlyVolumeRow
+		if err := rows.Scan(&i.Bucket, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getTopEvents = `-- name: GetTopEvents :many
+SELECT 
+    event_name,
+    COUNT(*)::bigint AS count
+FROM events
+WHERE project_id = $1
+  AND occurred_at >= $2
+  AND occurred_at < $3
+GROUP BY event_name
+ORDER BY count DESC, event_name ASC
+LIMIT $4
+`
+
+type GetTopEventsParams struct {
+	ProjectID    pgtype.UUID
+	OccurredAt   pgtype.Timestamptz
+	OccurredAt_2 pgtype.Timestamptz
+	Limit        int32
+}
+
+type GetTopEventsRow struct {
+	EventName string
+	Count     int64
+}
+
+func (q *Queries) GetTopEvents(ctx context.Context, arg GetTopEventsParams) ([]GetTopEventsRow, error) {
+	rows, err := q.db.Query(ctx, getTopEvents,
+		arg.ProjectID,
+		arg.OccurredAt,
+		arg.OccurredAt_2,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetTopEventsRow
+	for rows.Next() {
+		var i GetTopEventsRow
+		if err := rows.Scan(&i.EventName, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertDeadLetter = `-- name: InsertDeadLetter :one
 INSERT INTO event_dead_letters (
     project_id, event_id, reason, payload, attempts, failed_at

@@ -1,0 +1,177 @@
+package analytics
+
+import (
+	"log/slog"
+	"strconv"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+
+	"streampulse/internal/project"
+	"streampulse/internal/response"
+)
+
+type Handler struct {
+	analyticsService Service
+	projectService   project.Service
+	logger           *slog.Logger
+}
+
+func NewHandler(analyticsService Service, projectService project.Service, logger *slog.Logger) *Handler {
+	return &Handler{
+		analyticsService: analyticsService,
+		projectService:   projectService,
+		logger:           logger,
+	}
+}
+
+type httpError struct {
+	Status  int
+	Code    string
+	Message string
+}
+
+func (e *httpError) Error() string {
+	return e.Message
+}
+
+func (h *Handler) parseRangeAndVerifyOwnership(c *fiber.Ctx) (uuid.UUID, time.Time, time.Time, *httpError) {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return uuid.Nil, time.Time{}, time.Time{}, &httpError{Status: fiber.StatusUnauthorized, Code: "UNAUTHORIZED", Message: "Unauthorized"}
+	}
+
+	projectIDStr := c.Params("projectID")
+	projectID, err := uuid.Parse(projectIDStr)
+	if err != nil {
+		return uuid.Nil, time.Time{}, time.Time{}, &httpError{Status: fiber.StatusNotFound, Code: "NOT_FOUND", Message: "Project not found"}
+	}
+
+	// Verify project ownership
+	proj, err := h.projectService.Get(c.UserContext(), userID, projectID)
+	if err != nil || proj == nil {
+		return uuid.Nil, time.Time{}, time.Time{}, &httpError{Status: fiber.StatusNotFound, Code: "NOT_FOUND", Message: "Project not found"}
+	}
+
+	fromStr := c.Query("from")
+	toStr := c.Query("to")
+	if fromStr == "" || toStr == "" {
+		return uuid.Nil, time.Time{}, time.Time{}, &httpError{Status: fiber.StatusBadRequest, Code: "INVALID_DATE_RANGE", Message: "Both 'from' and 'to' query parameters are required"}
+	}
+
+	from, err := time.Parse(time.RFC3339, fromStr)
+	if err != nil {
+		return uuid.Nil, time.Time{}, time.Time{}, &httpError{Status: fiber.StatusBadRequest, Code: "INVALID_DATE_RANGE", Message: "Invalid 'from' timestamp format. Must be RFC3339"}
+	}
+
+	to, err := time.Parse(time.RFC3339, toStr)
+	if err != nil {
+		return uuid.Nil, time.Time{}, time.Time{}, &httpError{Status: fiber.StatusBadRequest, Code: "INVALID_DATE_RANGE", Message: "Invalid 'to' timestamp format. Must be RFC3339"}
+	}
+
+	if !from.Before(to) {
+		return uuid.Nil, time.Time{}, time.Time{}, &httpError{Status: fiber.StatusBadRequest, Code: "INVALID_DATE_RANGE", Message: "'from' timestamp must be before 'to' timestamp"}
+	}
+
+	// Max range: 90 days
+	if to.Sub(from) > 90*24*time.Hour {
+		return uuid.Nil, time.Time{}, time.Time{}, &httpError{Status: fiber.StatusBadRequest, Code: "INVALID_DATE_RANGE", Message: "Date range exceeds maximum limit of 90 days"}
+	}
+
+	return projectID, from.UTC(), to.UTC(), nil
+}
+
+// GetSummary godoc
+// @Summary Analytics summary
+// @Description Total events and unique distinct IDs in date range
+// @Tags analytics
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Param from query string true "Start timestamp RFC3339"
+// @Param to query string true "End timestamp RFC3339"
+// @Router /api/v1/projects/{projectID}/analytics/summary [get]
+func (h *Handler) GetSummary(c *fiber.Ctx) error {
+	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	summary, err := h.analyticsService.GetSummary(c.UserContext(), projectID, from, to)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to get analytics summary", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+
+	return c.Status(fiber.StatusOK).JSON(summary)
+}
+
+// GetTopEvents godoc
+// @Summary Top events
+// @Description Top event names by frequency
+// @Tags analytics
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Param from query string true "Start timestamp RFC3339"
+// @Param to query string true "End timestamp RFC3339"
+// @Param limit query int false "Max results (1-50)"
+// @Router /api/v1/projects/{projectID}/analytics/top-events [get]
+func (h *Handler) GetTopEvents(c *fiber.Ctx) error {
+	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	limit := 10
+	if limitStr := c.Query("limit"); limitStr != "" {
+		parsedLimit, err := strconv.Atoi(limitStr)
+		if err != nil || parsedLimit <= 0 || parsedLimit > 50 {
+			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Limit must be an integer between 1 and 50")
+		}
+		limit = parsedLimit
+	}
+
+	topEvents, err := h.analyticsService.GetTopEvents(c.UserContext(), projectID, from, to, limit)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to get top events", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+
+	return c.Status(fiber.StatusOK).JSON(topEvents)
+}
+
+// GetVolume godoc
+// @Summary Event volume time-series
+// @Description Event volume bucketed by hour or day
+// @Tags analytics
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Param from query string true "Start timestamp RFC3339"
+// @Param to query string true "End timestamp RFC3339"
+// @Param interval query string false "Bucket interval: hour or day"
+// @Router /api/v1/projects/{projectID}/analytics/volume [get]
+func (h *Handler) GetVolume(c *fiber.Ctx) error {
+	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	interval := c.Query("interval", "hour")
+	if interval != "hour" && interval != "day" {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Interval must be either 'hour' or 'day'")
+	}
+
+	volume, err := h.analyticsService.GetVolume(c.UserContext(), projectID, from, to, interval)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to get volume", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+
+	return c.Status(fiber.StatusOK).JSON(volume)
+}

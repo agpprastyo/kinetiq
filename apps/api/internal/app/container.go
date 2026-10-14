@@ -8,6 +8,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	db "streampulse/db/sqlc"
+	"streampulse/internal/analytics"
 	"streampulse/internal/auth"
 	"streampulse/internal/config"
 	"streampulse/internal/ingestion"
@@ -29,6 +30,8 @@ type Container struct {
 	ProjectHandler   *project.Handler
 	IngestionService ingestion.Service
 	IngestionHandler *ingestion.Handler
+	AnalyticsService analytics.Service
+	AnalyticsHandler *analytics.Handler
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -63,6 +66,9 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	ingestionService := ingestion.NewIngestionService(rdb, logger)
 	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, logger, cfg.IngestionMaxBatchSize)
 
+	analyticsService := analytics.NewAnalyticsService(queries, logger)
+	analyticsHandler := analytics.NewHandler(analyticsService, projectService, logger)
+
 	return &Container{
 		Config:           cfg,
 		Logger:           logger,
@@ -76,5 +82,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		ProjectHandler:   projectHandler,
 		IngestionService: ingestionService,
 		IngestionHandler: ingestionHandler,
+		AnalyticsService: analyticsService,
+		AnalyticsHandler: analyticsHandler,
 	}, nil
 }

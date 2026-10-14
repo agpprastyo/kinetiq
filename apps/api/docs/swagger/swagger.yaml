@@ -186,4 +186,87 @@ paths:
       summary: Get project details
       tags:
       - projects
+  /api/v1/projects/{projectID}/analytics/summary:
+    get:
+      description: Total events and unique distinct IDs in date range
+      parameters:
+      - description: Project UUID
+        in: path
+        name: projectID
+        required: true
+        type: string
+      - description: Start timestamp RFC3339
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: End timestamp RFC3339
+        in: query
+        name: to
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses: {}
+      summary: Analytics summary
+      tags:
+      - analytics
+  /api/v1/projects/{projectID}/analytics/top-events:
+    get:
+      description: Top event names by frequency
+      parameters:
+      - description: Project UUID
+        in: path
+        name: projectID
+        required: true
+        type: string
+      - description: Start timestamp RFC3339
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: End timestamp RFC3339
+        in: query
+        name: to
+        required: true
+        type: string
+      - description: Max results (1-50)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses: {}
+      summary: Top events
+      tags:
+      - analytics
+  /api/v1/projects/{projectID}/analytics/volume:
+    get:
+      description: Event volume bucketed by hour or day
+      parameters:
+      - description: Project UUID
+        in: path
+        name: projectID
+        required: true
+        type: string
+      - description: Start timestamp RFC3339
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: End timestamp RFC3339
+        in: query
+        name: to
+        required: true
+        type: string
+      - description: 'Bucket interval: hour or day'
+        in: query
+        name: interval
+        type: string
+      produces:
+      - application/json
+      responses: {}
+      summary: Event volume time-series
+      tags:
+      - analytics
 swagger: "2.0"

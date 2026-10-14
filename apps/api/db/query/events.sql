@@ -16,3 +16,46 @@ RETURNING id, project_id, event_id, reason, payload, attempts, failed_at;
 
 -- name: CountEventsByProject :one
 SELECT COUNT(*) FROM events WHERE project_id = $1;
+
+-- name: GetAnalyticsSummary :one
+SELECT 
+    COUNT(*)::bigint AS total_events,
+    COUNT(DISTINCT distinct_id)::bigint AS unique_distinct_ids
+FROM events
+WHERE project_id = $1
+  AND occurred_at >= $2
+  AND occurred_at < $3;
+
+-- name: GetTopEvents :many
+SELECT 
+    event_name,
+    COUNT(*)::bigint AS count
+FROM events
+WHERE project_id = $1
+  AND occurred_at >= $2
+  AND occurred_at < $3
+GROUP BY event_name
+ORDER BY count DESC, event_name ASC
+LIMIT $4;
+
+-- name: GetHourlyVolume :many
+SELECT 
+    date_trunc('hour', occurred_at)::timestamptz AS bucket,
+    COUNT(*)::bigint AS count
+FROM events
+WHERE project_id = $1
+  AND occurred_at >= $2
+  AND occurred_at < $3
+GROUP BY bucket
+ORDER BY bucket ASC;
+
+-- name: GetDailyVolume :many
+SELECT 
+    date_trunc('day', occurred_at)::timestamptz AS bucket,
+    COUNT(*)::bigint AS count
+FROM events
+WHERE project_id = $1
+  AND occurred_at >= $2
+  AND occurred_at < $3
+GROUP BY bucket
+ORDER BY bucket ASC;
