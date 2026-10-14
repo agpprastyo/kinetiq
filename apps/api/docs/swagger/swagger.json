@@ -200,6 +200,49 @@
                 }
             }
         },
+        "/api/v1/projects/{projectID}/analytics/funnel": {
+            "get": {
+                "description": "Multi-step conversion rates and step counts",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "analytics"
+                ],
+                "summary": "Funnel analytics",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project UUID",
+                        "name": "projectID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Start timestamp RFC3339",
+                        "name": "from",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "End timestamp RFC3339",
+                        "name": "to",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Comma-separated event names (2-3 steps)",
+                        "name": "steps",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {}
+            }
+        },
         "/api/v1/projects/{projectID}/analytics/summary": {
             "get": {
                 "description": "Total events and unique distinct IDs in date range",

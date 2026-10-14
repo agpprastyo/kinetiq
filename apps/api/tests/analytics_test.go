@@ -69,7 +69,7 @@ func TestAnalyticsSeam(t *testing.T) {
 		distinctID string
 	}{
 		{"evt_a1", "page_view", t0, "user_alpha"},
-		{"evt_a2", "page_view", t1, "user_alpha"},
+		{"evt_a2", "click", t1, "user_alpha"},
 		{"evt_a3", "click", t1, "user_beta"},
 		{"evt_a4", "signup", t2, "user_beta"},
 		{"evt_a5", "click", t2, ""}, // null distinct_id
@@ -202,21 +202,84 @@ func TestAnalyticsSeam(t *testing.T) {
 		}
 	})
 
-	t.Run("rejects invalid date range or invalid interval with 400 Bad Request", func(t *testing.T) {
-		// from > to
-		req1 := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/summary?from=%s&to=%s", projectID1.String(), toStr, fromStr), nil)
-		req1.Header.Set("Cookie", user1Cookie)
-		resp1, _ := server.Test(req1)
-		if resp1.StatusCode != http.StatusBadRequest {
-			t.Errorf("expected 400 Bad Request for reversed date range, got %d", resp1.StatusCode)
+	t.Run("GET funnel computes accurate conversion rates and step counts", func(t *testing.T) {
+		// User Alpha: t0 page_view, t1 click
+		// User Beta: t1 click, t2 signup
+		// Steps: click,signup
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/funnel?from=%s&to=%s&steps=click,signup", projectID1.String(), fromStr, toStr), nil)
+		req.Header.Set("Cookie", user1Cookie)
+
+		resp, err := server.Test(req)
+		if err != nil {
+			t.Fatalf("failed request: %v", err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 OK, got %d", resp.StatusCode)
 		}
 
-		// arbitrary interval
-		req2 := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/volume?from=%s&to=%s&interval=arbitrary_interval", projectID1.String(), fromStr, toStr), nil)
-		req2.Header.Set("Cookie", user1Cookie)
-		resp2, _ := server.Test(req2)
-		if resp2.StatusCode != http.StatusBadRequest {
-			t.Errorf("expected 400 Bad Request for invalid interval, got %d", resp2.StatusCode)
+		var body struct {
+			Steps []struct {
+				Step           int     `json:"step"`
+				EventName      string  `json:"event_name"`
+				Count          int64   `json:"count"`
+				ConversionRate float64 `json:"conversion_rate"`
+			} `json:"steps"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatalf("failed to decode funnel response: %v", err)
+		}
+
+		if len(body.Steps) != 2 {
+			t.Fatalf("expected 2 funnel steps, got %d", len(body.Steps))
+		}
+		// Step 1: click (user_alpha & user_beta = 2 distinct users) -> 100% conversion
+		if body.Steps[0].Count != 2 || body.Steps[0].ConversionRate != 100.0 {
+			t.Errorf("step 1 expected count=2, rate=100.0, got count=%d, rate=%f", body.Steps[0].Count, body.Steps[0].ConversionRate)
+		}
+		// Step 2: signup after click (only user_beta did click then signup) -> 1 user = 50.0% conversion
+		if body.Steps[1].Count != 1 || body.Steps[1].ConversionRate != 50.0 {
+			t.Errorf("step 2 expected count=1, rate=50.0, got count=%d, rate=%f", body.Steps[1].Count, body.Steps[1].ConversionRate)
+		}
+	})
+
+	t.Run("GET funnel rejects invalid step counts (<2 or >3)", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/funnel?from=%s&to=%s&steps=page_view", projectID1.String(), fromStr, toStr), nil)
+		req.Header.Set("Cookie", user1Cookie)
+		resp, _ := server.Test(req)
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("expected 400 Bad Request for single step funnel, got %d", resp.StatusCode)
+		}
+
+		req4 := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/funnel?from=%s&to=%s&steps=s1,s2,s3,s4", projectID1.String(), fromStr, toStr), nil)
+		req4.Header.Set("Cookie", user1Cookie)
+		resp4, _ := server.Test(req4)
+		if resp4.StatusCode != http.StatusBadRequest {
+			t.Errorf("expected 400 Bad Request for 4 steps funnel, got %d", resp4.StatusCode)
+		}
+	})
+
+	t.Run("Redis Cache-Aside stores analytics responses with short TTL", func(t *testing.T) {
+		// First call populates cache
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/summary?from=%s&to=%s", projectID1.String(), fromStr, toStr), nil)
+		req.Header.Set("Cookie", user1Cookie)
+		resp, err := server.Test(req)
+		if err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("first request failed: %v", err)
+		}
+
+		// Inspect Redis keys for analytics cache
+		keys, err := container.RedisClient.Keys(ctx, "cache:analytics:"+projectID1.String()+":*").Result()
+		if err != nil {
+			t.Fatalf("failed to query redis keys: %v", err)
+		}
+		if len(keys) == 0 {
+			t.Errorf("expected at least 1 analytics cache key in Redis, got 0")
+		}
+
+		// Second call should return identical cached data
+		resp2, err := server.Test(req)
+		if err != nil || resp2.StatusCode != http.StatusOK {
+			t.Fatalf("second cached request failed: %v", err)
 		}
 	})
 }

@@ -33,8 +33,22 @@ type VolumeResponse struct {
 	Points   []VolumePoint `json:"points"`
 }
 
+type FunnelStepResult struct {
+	Step           int     `json:"step"`
+	EventName      string  `json:"event_name"`
+	Count          int64   `json:"count"`
+	ConversionRate float64 `json:"conversion_rate"`
+}
+
+type FunnelResponse struct {
+	From  string             `json:"from"`
+	To    string             `json:"to"`
+	Steps []FunnelStepResult `json:"steps"`
+}
+
 type Service interface {
 	GetSummary(ctx context.Context, projectID uuid.UUID, from, to time.Time) (*SummaryResponse, error)
 	GetTopEvents(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int) (*TopEventsResponse, error)
 	GetVolume(ctx context.Context, projectID uuid.UUID, from, to time.Time, interval string) (*VolumeResponse, error)
+	GetFunnel(ctx context.Context, projectID uuid.UUID, from, to time.Time, steps []string) (*FunnelResponse, error)
 }

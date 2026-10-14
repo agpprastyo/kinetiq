@@ -44,6 +44,7 @@ func SetupWithContainer(c *Container) *fiber.App {
 	protected.Get("/projects/:projectID/analytics/summary", c.AnalyticsHandler.GetSummary)
 	protected.Get("/projects/:projectID/analytics/top-events", c.AnalyticsHandler.GetTopEvents)
 	protected.Get("/projects/:projectID/analytics/volume", c.AnalyticsHandler.GetVolume)
+	protected.Get("/projects/:projectID/analytics/funnel", c.AnalyticsHandler.GetFunnel)
 
 	return app
 }

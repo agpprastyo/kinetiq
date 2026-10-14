@@ -186,6 +186,36 @@ paths:
       summary: Get project details
       tags:
       - projects
+  /api/v1/projects/{projectID}/analytics/funnel:
+    get:
+      description: Multi-step conversion rates and step counts
+      parameters:
+      - description: Project UUID
+        in: path
+        name: projectID
+        required: true
+        type: string
+      - description: Start timestamp RFC3339
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: End timestamp RFC3339
+        in: query
+        name: to
+        required: true
+        type: string
+      - description: Comma-separated event names (2-3 steps)
+        in: query
+        name: steps
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses: {}
+      summary: Funnel analytics
+      tags:
+      - analytics
   /api/v1/projects/{projectID}/analytics/summary:
     get:
       description: Total events and unique distinct IDs in date range

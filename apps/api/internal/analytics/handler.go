@@ -3,6 +3,7 @@ package analytics
 import (
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -174,4 +175,49 @@ func (h *Handler) GetVolume(c *fiber.Ctx) error {
 	}
 
 	return c.Status(fiber.StatusOK).JSON(volume)
+}
+
+// GetFunnel godoc
+// @Summary Funnel analytics
+// @Description Multi-step conversion rates and step counts
+// @Tags analytics
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Param from query string true "Start timestamp RFC3339"
+// @Param to query string true "End timestamp RFC3339"
+// @Param steps query string true "Comma-separated event names (2-3 steps)"
+// @Router /api/v1/projects/{projectID}/analytics/funnel [get]
+func (h *Handler) GetFunnel(c *fiber.Ctx) error {
+	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	stepsParam := c.Query("steps")
+	if stepsParam == "" {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Query parameter 'steps' is required")
+	}
+
+	rawSteps := strings.Split(stepsParam, ",")
+	steps := make([]string, 0, len(rawSteps))
+	for _, s := range rawSteps {
+		trimmed := strings.TrimSpace(s)
+		if trimmed != "" {
+			steps = append(steps, trimmed)
+		}
+	}
+
+	if len(steps) < 2 || len(steps) > 3 {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Funnel steps must contain between 2 and 3 comma-separated event names")
+	}
+
+	funnel, err := h.analyticsService.GetFunnel(c.UserContext(), projectID, from, to, steps)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to compute funnel", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+
+	return c.Status(fiber.StatusOK).JSON(funnel)
 }

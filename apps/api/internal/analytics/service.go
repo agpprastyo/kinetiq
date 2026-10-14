@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -112,5 +113,70 @@ func (s *AnalyticsService) GetVolume(ctx context.Context, projectID uuid.UUID, f
 	return &VolumeResponse{
 		Interval: interval,
 		Points:   points,
+	}, nil
+}
+
+func (s *AnalyticsService) GetFunnel(ctx context.Context, projectID uuid.UUID, from, to time.Time, steps []string) (*FunnelResponse, error) {
+	rows, err := s.queries.GetEventsForFunnel(ctx, db.GetEventsForFunnelParams{
+		ProjectID:    pgtype.UUID{Bytes: projectID, Valid: true},
+		OccurredAt:   pgtype.Timestamptz{Time: from, Valid: true},
+		OccurredAt_2: pgtype.Timestamptz{Time: to, Valid: true},
+		Column4:      steps,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to query events for funnel: %w", err)
+	}
+
+	// Group chronologically sorted events per distinct_id
+	userEvents := make(map[string][]string)
+	for _, r := range rows {
+		if r.DistinctID.Valid && r.DistinctID.String != "" {
+			dID := r.DistinctID.String
+			userEvents[dID] = append(userEvents[dID], r.EventName)
+		}
+	}
+
+	stepCounts := make([]int64, len(steps))
+
+	// For each distinct user, verify how far along the sequential steps they progressed
+	for _, events := range userEvents {
+		stepIdx := 0
+		for _, evt := range events {
+			if stepIdx < len(steps) && evt == steps[stepIdx] {
+				stepIdx++
+			}
+		}
+		// User completed up to stepIdx steps
+		for i := 0; i < stepIdx; i++ {
+			stepCounts[i]++
+		}
+	}
+
+	stepResults := make([]FunnelStepResult, len(steps))
+	baseCount := float64(stepCounts[0])
+
+	for i, stepName := range steps {
+		count := stepCounts[i]
+		conversionRate := 0.0
+		if i == 0 {
+			if count > 0 {
+				conversionRate = 100.0
+			}
+		} else if baseCount > 0 {
+			conversionRate = math.Round((float64(count)/baseCount)*10000.0) / 100.0
+		}
+
+		stepResults[i] = FunnelStepResult{
+			Step:           i + 1,
+			EventName:      stepName,
+			Count:          count,
+			ConversionRate: conversionRate,
+		}
+	}
+
+	return &FunnelResponse{
+		From:  from.UTC().Format(time.RFC3339),
+		To:    to.UTC().Format(time.RFC3339),
+		Steps: stepResults,
 	}, nil
 }

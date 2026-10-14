@@ -66,8 +66,9 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	ingestionService := ingestion.NewIngestionService(rdb, logger)
 	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, logger, cfg.IngestionMaxBatchSize)
 
-	analyticsService := analytics.NewAnalyticsService(queries, logger)
-	analyticsHandler := analytics.NewHandler(analyticsService, projectService, logger)
+	baseAnalyticsService := analytics.NewAnalyticsService(queries, logger)
+	cachedAnalyticsService := analytics.NewCachedAnalyticsService(baseAnalyticsService, rdb, logger)
+	analyticsHandler := analytics.NewHandler(cachedAnalyticsService, projectService, logger)
 
 	return &Container{
 		Config:           cfg,
@@ -82,7 +83,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		ProjectHandler:   projectHandler,
 		IngestionService: ingestionService,
 		IngestionHandler: ingestionHandler,
-		AnalyticsService: analyticsService,
+		AnalyticsService: cachedAnalyticsService,
 		AnalyticsHandler: analyticsHandler,
 	}, nil
 }
