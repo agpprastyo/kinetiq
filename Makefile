@@ -40,6 +40,9 @@ test-coverage:
 	@echo "Checking test coverage..."
 	@bash scripts/check-coverage.sh
 
+test-clean-install:
+	@bash scripts/verify-clean-install.sh
+
 lint:
 	@echo "Running linters..."
 	@cd apps/api && go vet ./...

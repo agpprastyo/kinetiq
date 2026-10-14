@@ -315,4 +315,51 @@ func TestEndToEndGoldenFlowAndEdgeCases(t *testing.T) {
 			t.Errorf("expected exactly 2 events in [from, to) where 'to' is exclusive, got %d", summary.TotalEvents)
 		}
 	})
+
+	// ---------------------------------------------------------
+	// 4. Edge Case: Cross-User Project & Analytics Isolation
+	// ---------------------------------------------------------
+	t.Run("Security: Another authenticated user cannot access or query foreign project", func(t *testing.T) {
+		// User 1 creates project
+		pName := "User1 Private Project"
+		body, _ := json.Marshal(map[string]string{"name": pName})
+		reqCreate := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(body))
+		reqCreate.Header.Set("Content-Type", "application/json")
+		reqCreate.Header.Set("Cookie", userCookie) // user-1
+		respCreate, err := server.Test(reqCreate)
+		if err != nil {
+			t.Fatalf("failed create: %v", err)
+		}
+
+		var pResp struct {
+			Data struct {
+				ID string `json:"id"`
+			} `json:"data"`
+		}
+		json.NewDecoder(respCreate.Body).Decode(&pResp)
+		projID := pResp.Data.ID
+
+		// User 2 attempts to query User 1's project details
+		user2Cookie := "user2_session_cookie"
+		reqGet := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+projID, nil)
+		reqGet.Header.Set("Cookie", user2Cookie)
+		respGet, err := server.Test(reqGet)
+		if err != nil {
+			t.Fatalf("request failed: %v", err)
+		}
+		if respGet.StatusCode != http.StatusNotFound && respGet.StatusCode != http.StatusForbidden {
+			t.Errorf("expected 404/403 for unauthorized project access, got %d", respGet.StatusCode)
+		}
+
+		// User 2 attempts to query User 1's analytics
+		reqAnalytics := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/summary?from=2026-10-15T00:00:00Z&to=2026-10-15T23:59:59Z", projID), nil)
+		reqAnalytics.Header.Set("Cookie", user2Cookie)
+		respAnalytics, err := server.Test(reqAnalytics)
+		if err != nil {
+			t.Fatalf("analytics request failed: %v", err)
+		}
+		if respAnalytics.StatusCode != http.StatusNotFound && respAnalytics.StatusCode != http.StatusForbidden {
+			t.Errorf("expected 404/403 for unauthorized analytics access, got %d", respAnalytics.StatusCode)
+		}
+	})
 }
