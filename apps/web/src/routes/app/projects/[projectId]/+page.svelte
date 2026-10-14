@@ -60,7 +60,7 @@
 
       project = projData;
       summary = sumData;
-      topEvents = topData;
+      topEvents = Array.isArray(topData) ? topData : (topData && Array.isArray((topData as any).items) ? (topData as any).items : []);
       volume = volData;
 
       // Calculate funnel
@@ -192,7 +192,7 @@
               <div class="bar-fill" style="height: {heightPct}%;"></div>
             </div>
             <div class="bar-label font-mono">
-              {new Date(pt.bucket).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              {new Date(pt.timestamp || (pt as any).bucket).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </div>
           </div>
         {/each}

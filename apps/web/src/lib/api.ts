@@ -23,8 +23,12 @@ export interface TopEventItem {
   count: number;
 }
 
+export interface TopEventsResponse {
+  items: TopEventItem[];
+}
+
 export interface VolumePoint {
-  bucket: string;
+  timestamp: string;
   count: number;
 }
 
@@ -97,7 +101,7 @@ export const api = {
       `/projects/${projectId}/analytics/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
     ),
   getTopEvents: (projectId: string, from: string, to: string, limit: number = 10) =>
-    request<TopEventItem[]>(
+    request<TopEventsResponse | TopEventItem[]>(
       `/projects/${projectId}/analytics/top-events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}`
     ),
   getVolume: (projectId: string, from: string, to: string, interval: string = "hour") =>
