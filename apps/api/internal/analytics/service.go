@@ -180,3 +180,37 @@ func (s *AnalyticsService) GetFunnel(ctx context.Context, projectID uuid.UUID, f
 		Steps: stepResults,
 	}, nil
 }
+
+func (s *AnalyticsService) GetPropertyBreakdown(ctx context.Context, projectID uuid.UUID, eventName, property string, from, to time.Time, limit int) ([]PropertyBreakdownItem, error) {
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 50 {
+		limit = 50
+	}
+
+	rows, err := s.queries.GetPropertyBreakdown(ctx, db.GetPropertyBreakdownParams{
+		ProjectID:    pgtype.UUID{Bytes: projectID, Valid: true},
+		EventName:    eventName,
+		OccurredAt:   pgtype.Timestamptz{Time: from, Valid: true},
+		OccurredAt_2: pgtype.Timestamptz{Time: to, Valid: true},
+		Limit:        int32(limit),
+		PropertyKey:  property,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to query property breakdown: %w", err)
+	}
+
+	items := make([]PropertyBreakdownItem, len(rows))
+	for i, r := range rows {
+		val := "unknown"
+		if r.PropertyValue != nil {
+			val = fmt.Sprintf("%v", r.PropertyValue)
+		}
+		items[i] = PropertyBreakdownItem{
+			Value: val,
+			Count: r.Count,
+		}
+	}
+	return items, nil
+}

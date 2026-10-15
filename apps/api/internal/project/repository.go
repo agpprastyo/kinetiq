@@ -31,6 +31,7 @@ type Repository interface {
 	CreateProject(ctx context.Context, ownerUserID, name string) (*Project, error)
 	ListProjects(ctx context.Context, ownerUserID string) ([]Project, error)
 	GetProject(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error)
+	CanUserManageOrg(ctx context.Context, userID, orgID string) (bool, error)
 }
 
 type SQLCRepository struct {
@@ -208,4 +209,19 @@ func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, pro
 		CreatedAt:   row.CreatedAt.Time,
 		UpdatedAt:   row.UpdatedAt.Time,
 	}, nil
+}
+
+func (r *SQLCRepository) CanUserManageOrg(ctx context.Context, userID, orgID string) (bool, error) {
+	var count int64
+	err := r.pool.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM organization_members
+		WHERE organization_id = $1
+		  AND user_id = $2
+		  AND role IN ('owner', 'admin')
+	`, orgID, userID).Scan(&count)
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
 }

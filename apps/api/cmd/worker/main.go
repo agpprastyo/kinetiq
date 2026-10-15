@@ -48,6 +48,9 @@ func main() {
 		cancel()
 	}()
 
+	// Start background retention sweeper (runs hourly, purges events older than 90 days)
+	worker.StartRetentionSweeper(ctx, container.DBPool, container.Logger, 1*time.Hour, 90)
+
 	container.Logger.Info("StreamPulse consumer worker running...")
 	consumer.Start(ctx)
 

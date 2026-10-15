@@ -11,7 +11,9 @@ import (
 	"streampulse/internal/analytics"
 	"streampulse/internal/auth"
 	"streampulse/internal/config"
+	"streampulse/internal/export"
 	"streampulse/internal/ingestion"
+	"streampulse/internal/live"
 	"streampulse/internal/observability"
 	"streampulse/internal/project"
 	"streampulse/internal/validator"
@@ -32,6 +34,8 @@ type Container struct {
 	IngestionHandler *ingestion.Handler
 	AnalyticsService analytics.Service
 	AnalyticsHandler *analytics.Handler
+	LiveHandler      *live.Handler
+	ExportHandler    *export.Handler
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -69,6 +73,8 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	baseAnalyticsService := analytics.NewAnalyticsService(queries, logger)
 	cachedAnalyticsService := analytics.NewCachedAnalyticsService(baseAnalyticsService, rdb, logger)
 	analyticsHandler := analytics.NewHandler(cachedAnalyticsService, projectService, logger)
+	liveHandler := live.NewHandler(rdb, logger)
+	exportHandler := export.NewHandler(pool, projectService, logger)
 
 	return &Container{
 		Config:           cfg,
@@ -85,5 +91,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		IngestionHandler: ingestionHandler,
 		AnalyticsService: cachedAnalyticsService,
 		AnalyticsHandler: analyticsHandler,
+		LiveHandler:      liveHandler,
+		ExportHandler:    exportHandler,
 	}, nil
 }

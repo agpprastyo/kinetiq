@@ -69,3 +69,17 @@ WHERE project_id = $1
   AND distinct_id IS NOT NULL
   AND event_name = ANY($4::text[])
 ORDER BY distinct_id, occurred_at ASC, id ASC;
+
+-- name: GetPropertyBreakdown :many
+SELECT 
+    COALESCE(properties ->> @property_key::text, 'unknown') AS property_value,
+    COUNT(*)::bigint AS count
+FROM events
+WHERE project_id = $1
+  AND event_name = $2
+  AND occurred_at >= $3
+  AND occurred_at < $4
+GROUP BY property_value
+ORDER BY count DESC, property_value ASC
+LIMIT $5;
+

@@ -13,6 +13,7 @@ type Service interface {
 	Create(ctx context.Context, ownerUserID, name string) (*Project, error)
 	List(ctx context.Context, ownerUserID string) ([]Project, error)
 	Get(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error)
+	CanUserManageOrg(ctx context.Context, userID, orgID string) (bool, error)
 }
 
 type ProjectService struct {
@@ -61,4 +62,8 @@ func (s *ProjectService) List(ctx context.Context, ownerUserID string) ([]Projec
 
 func (s *ProjectService) Get(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error) {
 	return s.repo.GetProject(ctx, ownerUserID, projectID)
+}
+
+func (s *ProjectService) CanUserManageOrg(ctx context.Context, userID, orgID string) (bool, error) {
+	return s.repo.CanUserManageOrg(ctx, userID, orgID)
 }

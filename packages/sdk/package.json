@@ -1,0 +1,16 @@
+{
+  "name": "@streampulse/client",
+  "version": "0.1.0",
+  "description": "Official lightweight TypeScript/JavaScript client for StreamPulse product analytics",
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "test": "vitest run",
+    "build": "bun build ./src/index.ts --outdir ./dist"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.8",
+    "typescript": "^5.6.3"
+  }
+}

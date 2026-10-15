@@ -20,6 +20,23 @@ import (
 	"streampulse/internal/observability"
 )
 
+type PublishedEvent struct {
+	EventID    string                 `json:"event_id"`
+	ProjectID  string                 `json:"project_id"`
+	Name       string                 `json:"name"`
+	DistinctID string                 `json:"distinct_id,omitempty"`
+	Properties map[string]interface{} `json:"properties,omitempty"`
+	Timestamp  string                 `json:"timestamp"`
+}
+
+func PublishLiveEvent(ctx context.Context, rdb *redis.Client, projectID string, event PublishedEvent) error {
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return err
+	}
+	return rdb.Publish(ctx, fmt.Sprintf("events:pubsub:%s", projectID), payload).Err()
+}
+
 type Config struct {
 	StreamKey    string
 	GroupName    string
@@ -247,6 +264,17 @@ func (w *ConsumerWorker) processMessage(ctx context.Context, msg redis.XMessage)
 		}
 		return nil
 	}
+
+	// Broadcast to real-time pubsub subscribers
+	liveEvt := PublishedEvent{
+		EventID:    envelope.EventID,
+		ProjectID:  envelope.ProjectID.String(),
+		Name:       envelope.EventName,
+		DistinctID: envelope.DistinctID,
+		Properties: envelope.Properties,
+		Timestamp:  envelope.OccurredAt.UTC().Format(time.RFC3339),
+	}
+	_ = PublishLiveEvent(ctx, w.redis, envelope.ProjectID.String(), liveEvt)
 
 	// Acknowledge after successful commit
 	if err := w.redis.XAck(ctx, w.cfg.StreamKey, w.cfg.GroupName, msg.ID).Err(); err != nil {

@@ -121,6 +121,10 @@
         </select>
       </div>
 
+      <a href="/app/projects/{projectId}/live" class="btn btn-secondary" title="View live event stream">
+        ⚡ Live Feed
+      </a>
+
       <button onclick={loadData} class="btn btn-secondary" disabled={loading} title="Refresh data">
         🔄 Refresh
       </button>

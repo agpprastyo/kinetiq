@@ -221,3 +221,37 @@ func (h *Handler) GetFunnel(c *fiber.Ctx) error {
 
 	return c.Status(fiber.StatusOK).JSON(funnel)
 }
+
+func (h *Handler) GetPropertyBreakdown(c *fiber.Ctx) error {
+	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	eventName := c.Query("event_name")
+	if eventName == "" {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Query parameter 'event_name' is required")
+	}
+
+	property := c.Query("property")
+	if property == "" {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Query parameter 'property' is required")
+	}
+
+	limit := 20
+	if limitStr := c.Query("limit"); limitStr != "" {
+		if parsed, err := strconv.Atoi(limitStr); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+
+	items, err := h.analyticsService.GetPropertyBreakdown(c.UserContext(), projectID, eventName, property, from, to, limit)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to compute property breakdown", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+
+	return response.Success(c, fiber.StatusOK, items)
+}

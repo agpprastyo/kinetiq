@@ -191,6 +191,61 @@ func (q *Queries) GetHourlyVolume(ctx context.Context, arg GetHourlyVolumeParams
 	return items, nil
 }
 
+const getPropertyBreakdown = `-- name: GetPropertyBreakdown :many
+SELECT 
+    COALESCE(properties ->> $6::text, 'unknown') AS property_value,
+    COUNT(*)::bigint AS count
+FROM events
+WHERE project_id = $1
+  AND event_name = $2
+  AND occurred_at >= $3
+  AND occurred_at < $4
+GROUP BY property_value
+ORDER BY count DESC, property_value ASC
+LIMIT $5
+`
+
+type GetPropertyBreakdownParams struct {
+	ProjectID    pgtype.UUID
+	EventName    string
+	OccurredAt   pgtype.Timestamptz
+	OccurredAt_2 pgtype.Timestamptz
+	Limit        int32
+	PropertyKey  string
+}
+
+type GetPropertyBreakdownRow struct {
+	PropertyValue interface{}
+	Count         int64
+}
+
+func (q *Queries) GetPropertyBreakdown(ctx context.Context, arg GetPropertyBreakdownParams) ([]GetPropertyBreakdownRow, error) {
+	rows, err := q.db.Query(ctx, getPropertyBreakdown,
+		arg.ProjectID,
+		arg.EventName,
+		arg.OccurredAt,
+		arg.OccurredAt_2,
+		arg.Limit,
+		arg.PropertyKey,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetPropertyBreakdownRow
+	for rows.Next() {
+		var i GetPropertyBreakdownRow
+		if err := rows.Scan(&i.PropertyValue, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getTopEvents = `-- name: GetTopEvents :many
 SELECT 
     event_name,
