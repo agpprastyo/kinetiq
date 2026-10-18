@@ -101,6 +101,7 @@ func SetupWithContainer(c *Container) *fiber.App {
 	protected.Post("/projects", c.ProjectHandler.CreateProject)
 	protected.Get("/projects", c.ProjectHandler.ListProjects)
 	protected.Get("/projects/:projectID", c.ProjectHandler.GetProject)
+	protected.Post("/projects/:projectID/rotate-key", c.ProjectHandler.RotateKey)
 
 	// Analytics query endpoints
 	protected.Get("/projects/:projectID/analytics/summary", c.AnalyticsHandler.GetSummary)

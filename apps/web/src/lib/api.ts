@@ -48,6 +48,16 @@ export interface FunnelData {
   steps: FunnelStep[];
 }
 
+export interface BreakdownItem {
+  property_value: string;
+  count: number;
+}
+
+export interface RotateKeyResponse {
+  project: Project;
+  api_key: string;
+}
+
 export class ApiError extends Error {
   status: number;
   code?: string;
@@ -89,27 +99,72 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  getProjects: () => request<Project[]>("/projects"),
-  getProject: (id: string) => request<Project>(`/projects/${id}`),
+  getProjects: (signal?: AbortSignal) =>
+    request<Project[]>("/projects", { signal }),
+
+  getProject: (id: string, signal?: AbortSignal) =>
+    request<Project>(`/projects/${id}`, { signal }),
+
   createProject: (name: string) =>
     request<CreateProjectResponse>("/projects", {
       method: "POST",
       body: JSON.stringify({ name }),
     }),
-  getSummary: (projectId: string, from: string, to: string) =>
+
+  rotateKey: (projectId: string) =>
+    request<RotateKeyResponse>(`/projects/${projectId}/rotate-key`, {
+      method: "POST",
+    }),
+
+  getSummary: (projectId: string, from: string, to: string, signal?: AbortSignal) =>
     request<SummaryData>(
-      `/projects/${projectId}/analytics/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+      `/projects/${projectId}/analytics/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+      { signal }
     ),
-  getTopEvents: (projectId: string, from: string, to: string, limit: number = 10) =>
+
+  getTopEvents: (projectId: string, from: string, to: string, limit: number = 10, signal?: AbortSignal) =>
     request<TopEventsResponse | TopEventItem[]>(
-      `/projects/${projectId}/analytics/top-events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}`
+      `/projects/${projectId}/analytics/top-events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}`,
+      { signal }
     ),
-  getVolume: (projectId: string, from: string, to: string, interval: string = "hour") =>
+
+  getVolume: (projectId: string, from: string, to: string, interval: string = "hour", signal?: AbortSignal) =>
     request<VolumeData>(
-      `/projects/${projectId}/analytics/volume?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&interval=${interval}`
+      `/projects/${projectId}/analytics/volume?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&interval=${interval}`,
+      { signal }
     ),
-  getFunnel: (projectId: string, from: string, to: string, steps: string[]) =>
+
+  getFunnel: (projectId: string, from: string, to: string, steps: string[], signal?: AbortSignal) =>
     request<FunnelData>(
-      `/projects/${projectId}/analytics/funnel?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&steps=${encodeURIComponent(steps.join(","))}`
+      `/projects/${projectId}/analytics/funnel?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&steps=${encodeURIComponent(steps.join(","))}`,
+      { signal }
     ),
+
+  getPropertyBreakdown: (
+    projectId: string,
+    eventName: string,
+    property: string,
+    from: string,
+    to: string,
+    limit: number = 10,
+    signal?: AbortSignal
+  ) =>
+    request<BreakdownItem[]>(
+      `/projects/${projectId}/analytics/breakdown?event_name=${encodeURIComponent(eventName)}&property=${encodeURIComponent(property)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}`,
+      { signal }
+    ),
+
+  exportEventsCsv: async (projectId: string, from: string, to: string, signal?: AbortSignal): Promise<Blob> => {
+    const res = await fetch(
+      `${API_BASE_URL}/projects/${projectId}/export?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+      {
+        credentials: "include",
+        signal,
+      }
+    );
+    if (!res.ok) {
+      throw new Error(`Export failed: ${res.statusText}`);
+    }
+    return res.blob();
+  },
 };

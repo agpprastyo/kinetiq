@@ -31,6 +31,7 @@ type Config struct {
 func Load() (*Config, error) {
 	// Attempt to load .env from repository root or current dir (ignore error if not present in prod/docker)
 	_ = godotenv.Load("../../.env")
+	_ = godotenv.Load("../.env")
 	_ = godotenv.Load(".env")
 
 	cfg := &Config{}

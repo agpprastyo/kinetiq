@@ -3,6 +3,20 @@
   import { page } from "$app/state";
   import { api, type Project } from "$lib/api";
   import { connectLiveStream, type LiveEvent } from "$lib/live-stream";
+  import JsonViewer from "$lib/components/ui/JsonViewer.svelte";
+  import Button from "$lib/components/ui/Button.svelte";
+  import Badge from "$lib/components/ui/Badge.svelte";
+  import Card from "$lib/components/ui/Card.svelte";
+  import {
+    Radio,
+    Pause,
+    Play,
+    Trash2,
+    Search,
+    ChevronDown,
+    ChevronRight,
+    ArrowLeft
+  } from "lucide-svelte";
 
   const projectId = page.params.projectId as string;
 
@@ -12,6 +26,7 @@
   let filterText = $state("");
   let isConnected = $state(false);
   let disconnectFn: (() => void) | null = null;
+  let expandedRows = $state<Record<string, boolean>>({});
 
   let filteredEvents = $derived(
     events.filter((e) =>
@@ -45,7 +60,6 @@
     isConnected = true;
     disconnectFn = connectLiveStream(projectId, (evt) => {
       if (!isPaused) {
-        // Prepend new event, cap at 200 items in buffer
         events = [evt, ...events.slice(0, 199)];
       }
     });
@@ -57,120 +71,168 @@
 
   function clearEvents() {
     events = [];
+    expandedRows = {};
+  }
+
+  function toggleRow(id: string) {
+    expandedRows[id] = !expandedRows[id];
   }
 </script>
 
 <div class="space-y-6">
-  <!-- Header & Back Navigation -->
-  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+  <!-- Top Navigation & Title Bar -->
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-2 border-b border-[var(--border-subtle)]">
     <div>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
         <a
           href="/app/projects/{projectId}"
-          class="text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+          class="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
         >
-          ← Back to Analytics
+          <ArrowLeft class="w-3.5 h-3.5" />
+          Back to Analytics
         </a>
       </div>
-      <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-        Live Feed Tail {project ? `— ${project.name}` : ""}
+      <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)] flex items-center gap-2 mt-1">
+        Live Stream Tail
+        {#if project}
+          <span class="text-[var(--text-muted)] font-normal text-sm font-mono">— {project.name}</span>
+        {/if}
       </h1>
-      <p class="text-sm text-slate-500 dark:text-slate-400">
-        Streaming real-time events via Server-Sent Events (SSE)
+      <p class="text-xs text-[var(--text-muted)] font-mono mt-0.5">
+        Server-Sent Events (SSE) telemetry pipeline powered by Redis Pub/Sub
       </p>
     </div>
 
-    <!-- Live Status Pill & Actions -->
-    <div class="flex items-center gap-3">
-      <div
-        class="flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold {isPaused
-          ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-          : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'}"
-      >
-        <span
-          class="h-2 w-2 rounded-full {isPaused
-            ? 'bg-amber-500'
-            : 'animate-pulse bg-emerald-500'}"
-        ></span>
-        {isPaused ? "PAUSED" : "LIVE STREAMING"}
-      </div>
+    <!-- Live Status Pill & Action Buttons -->
+    <div class="flex items-center gap-2.5">
+      <Badge variant={isPaused ? "amber" : "emerald"} pulse={!isPaused}>
+        {isPaused ? "STREAM PAUSED" : "LIVE STREAMING"}
+      </Badge>
 
-      <button
+      <Button
+        variant="secondary"
+        size="md"
         onclick={togglePause}
-        class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        title={isPaused ? "Resume event stream" : "Pause event stream"}
       >
-        {isPaused ? "Resume Stream" : "Pause Stream"}
-      </button>
+        {#if isPaused}
+          <Play class="w-3.5 h-3.5 text-emerald-500" />
+          Resume
+        {:else}
+          <Pause class="w-3.5 h-3.5 text-amber-500" />
+          Pause
+        {/if}
+      </Button>
 
-      <button
+      <Button
+        variant="secondary"
+        size="md"
         onclick={clearEvents}
-        class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        title="Clear event buffer"
       >
-        Clear Log
-      </button>
+        <Trash2 class="w-3.5 h-3.5 text-[var(--text-muted)] hover:text-rose-500" />
+        Clear
+      </Button>
     </div>
   </div>
 
-  <!-- Search Filter -->
-  <div class="flex items-center gap-4">
+  <!-- Search Filter Toolbar -->
+  <div class="flex items-center justify-between gap-4">
     <div class="relative flex-1 max-w-md">
+      <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
       <input
         type="text"
         bind:value={filterText}
         placeholder="Filter by event name or distinct ID..."
-        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+        class="w-full pl-9 pr-4 py-2 rounded-lg bg-[var(--input-bg)] border border-[var(--input-border)] text-xs font-mono text-[var(--input-text)] placeholder-[var(--text-muted)] focus:outline-none focus:border-indigo-500 transition-colors"
       />
     </div>
-    <span class="text-xs text-slate-500 dark:text-slate-400">
-      Showing {filteredEvents.length} events
-    </span>
+
+    <div class="text-xs font-mono text-[var(--text-muted)]">
+      Buffer: <span class="text-[var(--text-primary)] font-bold">{filteredEvents.length}</span> / {events.length}
+    </div>
   </div>
 
-  <!-- Events Live Stream Table -->
-  <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <!-- Live Feed Stream Table -->
+  <Card class="p-0 overflow-hidden">
     {#if filteredEvents.length === 0}
-      <div class="flex flex-col items-center justify-center py-16 text-center">
-        <div class="h-10 w-10 text-slate-400">⚡</div>
-        <h3 class="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
-          Waiting for live events...
-        </h3>
-        <p class="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
-          Trigger an event via API Key or client SDK to see it arrive here in real time.
-        </p>
+      <div class="flex flex-col items-center justify-center py-20 text-center space-y-3">
+        <div class="w-10 h-10 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-500">
+          <Radio class="w-5 h-5 animate-pulse" />
+        </div>
+        <div>
+          <h3 class="text-sm font-semibold text-[var(--text-primary)]">Listening for incoming events...</h3>
+          <p class="text-xs text-[var(--text-muted)] font-mono mt-1 max-w-sm">
+            Send an event using your API Key or client SDK to see it arrive in real time.
+          </p>
+        </div>
       </div>
     {:else}
       <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs text-slate-600 dark:text-slate-300">
-          <thead class="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+        <table class="w-full text-left text-xs font-mono">
+          <thead class="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
             <tr>
+              <th class="w-8 px-4 py-3"></th>
               <th class="px-4 py-3">Timestamp</th>
               <th class="px-4 py-3">Event Name</th>
               <th class="px-4 py-3">Distinct ID</th>
-              <th class="px-4 py-3">Properties</th>
+              <th class="px-4 py-3">Payload Summary</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100 font-mono dark:divide-slate-800">
-            {#each filteredEvents as evt (evt.event_id || evt.timestamp + evt.name)}
-              <tr class="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                <td class="whitespace-nowrap px-4 py-2.5 text-slate-500 dark:text-slate-400">
-                  {new Date(evt.timestamp).toLocaleTimeString()}
+          <tbody class="divide-y divide-[var(--border-subtle)]">
+            {#each filteredEvents as evt, i (evt.event_id || evt.timestamp + evt.name + i)}
+              {@const rowId = evt.event_id || `${evt.timestamp}-${i}`}
+              {@const isExpanded = !!expandedRows[rowId]}
+              <tr
+                class="hover:bg-[var(--bg-surface-elevated)] transition-colors cursor-pointer select-none"
+                onclick={() => toggleRow(rowId)}
+              >
+                <td class="px-4 py-2.5 text-[var(--text-muted)]">
+                  {#if isExpanded}
+                    <ChevronDown class="w-3.5 h-3.5 text-indigo-500" />
+                  {:else}
+                    <ChevronRight class="w-3.5 h-3.5" />
+                  {/if}
+                </td>
+                <td class="whitespace-nowrap px-4 py-2.5 text-[var(--text-muted)]">
+                  {new Date(evt.timestamp).toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                 </td>
                 <td class="px-4 py-2.5">
-                  <span class="inline-flex rounded-md bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                    {evt.name}
-                  </span>
+                  <Badge variant="indigo">{evt.name}</Badge>
                 </td>
-                <td class="px-4 py-2.5 text-slate-700 dark:text-slate-300">
+                <td class="px-4 py-2.5 text-[var(--text-primary)]">
                   {evt.distinct_id || evt.user_id || "-"}
                 </td>
-                <td class="max-w-md truncate px-4 py-2.5 text-slate-500 dark:text-slate-400">
+                <td class="px-4 py-2.5 text-[var(--text-muted)] truncate max-w-md">
                   {JSON.stringify(evt.properties || {})}
                 </td>
               </tr>
+
+              {#if isExpanded}
+                <tr class="bg-[var(--bg-canvas)] border-t border-[var(--border-subtle)]">
+                  <td colspan="5" class="px-6 py-4">
+                    <div class="p-3 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
+                      <div class="flex items-center justify-between text-[11px] text-[var(--text-muted)] pb-1 border-b border-[var(--border-subtle)]">
+                        <span>Full Event Payload</span>
+                        <span>Event ID: {evt.event_id || "-"}</span>
+                      </div>
+                      <JsonViewer
+                        value={{
+                          event_id: evt.event_id,
+                          name: evt.name,
+                          distinct_id: evt.distinct_id,
+                          timestamp: evt.timestamp,
+                          properties: evt.properties
+                        }}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              {/if}
             {/each}
           </tbody>
         </table>
       </div>
     {/if}
-  </div>
+  </Card>
 </div>

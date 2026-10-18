@@ -13,6 +13,7 @@ type Service interface {
 	Create(ctx context.Context, ownerUserID, name string) (*Project, error)
 	List(ctx context.Context, ownerUserID string) ([]Project, error)
 	Get(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error)
+	RotateKey(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, string, error)
 	CanUserManageOrg(ctx context.Context, userID, orgID string) (bool, error)
 }
 
@@ -64,6 +65,15 @@ func (s *ProjectService) Get(ctx context.Context, ownerUserID string, projectID 
 	return s.repo.GetProject(ctx, ownerUserID, projectID)
 }
 
+func (s *ProjectService) RotateKey(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, string, error) {
+	if s.logger != nil {
+		s.logger.InfoContext(ctx, "rotating project API key",
+			slog.String("owner_user_id", ownerUserID),
+			slog.String("project_id", projectID.String()),
+		)
+	}
+	return s.repo.RotateAPIKey(ctx, ownerUserID, projectID)
+}
 func (s *ProjectService) CanUserManageOrg(ctx context.Context, userID, orgID string) (bool, error) {
 	return s.repo.CanUserManageOrg(ctx, userID, orgID)
 }

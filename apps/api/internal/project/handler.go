@@ -138,3 +138,37 @@ func (h *Handler) GetProject(c *fiber.Ctx) error {
 
 	return response.Success(c, fiber.StatusOK, project)
 }
+
+// RotateKey godoc
+// @Summary Rotate project API key
+// @Description Revokes active API keys for project and generates a brand new key
+// @Tags projects
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Success 200 {object} response.Response
+// @Failure 401 {object} response.Response
+// @Failure 404 {object} response.Response
+// @Failure 500 {object} response.Response
+// @Router /api/v1/projects/{projectID}/rotate-key [post]
+func (h *Handler) RotateKey(c *fiber.Ctx) error {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
+	}
+
+	projectIDStr := c.Params("projectID")
+	projectID, err := uuid.Parse(projectIDStr)
+	if err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+
+	proj, newKey, err := h.service.RotateKey(c.UserContext(), userID, projectID)
+	if err != nil {
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to rotate API key: "+err.Error())
+	}
+
+	return response.Success(c, fiber.StatusOK, fiber.Map{
+		"project": proj,
+		"api_key": newKey,
+	})
+}

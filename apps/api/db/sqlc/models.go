@@ -8,6 +8,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AlertRule struct {
+	ID              pgtype.UUID
+	ProjectID       pgtype.UUID
+	Name            string
+	EventName       string
+	Condition       string
+	ThresholdCount  int64
+	WindowMinutes   int32
+	WebhookUrl      string
+	WebhookSecret   string
+	LastTriggeredAt pgtype.Timestamptz
+	CreatedAt       pgtype.Timestamptz
+}
+
 type Event struct {
 	ID         pgtype.UUID
 	ProjectID  pgtype.UUID
@@ -29,13 +43,27 @@ type EventDeadLetter struct {
 	FailedAt  pgtype.Timestamptz
 }
 
+type Organization struct {
+	ID        pgtype.UUID
+	Name      string
+	CreatedAt pgtype.Timestamptz
+}
+
+type OrganizationMember struct {
+	OrganizationID pgtype.UUID
+	UserID         string
+	Role           string
+	CreatedAt      pgtype.Timestamptz
+}
+
 type Project struct {
-	ID          pgtype.UUID
-	OwnerUserID string
-	Name        string
-	Status      string
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
+	ID             pgtype.UUID
+	OwnerUserID    string
+	Name           string
+	Status         string
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	OrganizationID pgtype.UUID
 }
 
 type ProjectApiKey struct {

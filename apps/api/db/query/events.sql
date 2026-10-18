@@ -49,6 +49,17 @@ WHERE project_id = $1
 GROUP BY bucket
 ORDER BY bucket ASC;
 
+-- name: GetMinuteVolume :many
+SELECT 
+    date_trunc('minute', occurred_at)::timestamptz AS bucket,
+    COUNT(*)::bigint AS count
+FROM events
+WHERE project_id = $1
+  AND occurred_at >= $2
+  AND occurred_at < $3
+GROUP BY bucket
+ORDER BY bucket ASC;
+
 -- name: GetDailyVolume :many
 SELECT 
     date_trunc('day', occurred_at)::timestamptz AS bucket,

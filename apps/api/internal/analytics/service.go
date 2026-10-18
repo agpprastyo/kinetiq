@@ -92,6 +92,21 @@ func (s *AnalyticsService) GetVolume(ctx context.Context, projectID uuid.UUID, f
 				Count:     r.Count,
 			})
 		}
+	} else if interval == "minute" {
+		rows, err := s.queries.GetMinuteVolume(ctx, db.GetMinuteVolumeParams{
+			ProjectID:    pgtype.UUID{Bytes: projectID, Valid: true},
+			OccurredAt:   pgtype.Timestamptz{Time: from, Valid: true},
+			OccurredAt_2: pgtype.Timestamptz{Time: to, Valid: true},
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to query minute volume: %w", err)
+		}
+		for _, r := range rows {
+			points = append(points, VolumePoint{
+				Timestamp: r.Bucket.Time.UTC().Format(time.RFC3339),
+				Count:     r.Count,
+			})
+		}
 	} else {
 		// default / hour
 		rows, err := s.queries.GetHourlyVolume(ctx, db.GetHourlyVolumeParams{

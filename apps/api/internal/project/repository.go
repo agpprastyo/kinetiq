@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -31,6 +32,7 @@ type Repository interface {
 	CreateProject(ctx context.Context, ownerUserID, name string) (*Project, error)
 	ListProjects(ctx context.Context, ownerUserID string) ([]Project, error)
 	GetProject(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error)
+	RotateAPIKey(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, string, error)
 	CanUserManageOrg(ctx context.Context, userID, orgID string) (bool, error)
 }
 
@@ -211,6 +213,62 @@ func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, pro
 	}, nil
 }
 
+func (r *SQLCRepository) RotateAPIKey(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, string, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	defer tx.Rollback(ctx)
+
+	qtx := r.queries.WithTx(tx)
+
+	pRow, err := qtx.GetProjectByIDAndOwner(ctx, db.GetProjectByIDAndOwnerParams{
+		ID:          toPgUUID(projectID),
+		OwnerUserID: ownerUserID,
+	})
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, "", errors.New("project not found or unauthorized")
+		}
+		return nil, "", err
+	}
+
+	// Revoke old active keys
+	if err := qtx.RevokeActiveKeysForProject(ctx, toPgUUID(projectID)); err != nil {
+		return nil, "", err
+	}
+
+	// Issue new key
+	rawKey, prefix, keyHash, err := GenerateAPIKey()
+	if err != nil {
+		return nil, "", err
+	}
+
+	keyID := uuid.New()
+	_, err = qtx.CreateProjectAPIKey(ctx, db.CreateProjectAPIKeyParams{
+		ID:        toPgUUID(keyID),
+		ProjectID: pRow.ID,
+		KeyPrefix: prefix,
+		KeyHash:   keyHash,
+	})
+	if err != nil {
+		return nil, "", err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, "", err
+	}
+
+	return &Project{
+		ID:          projectID,
+		OwnerUserID: ownerUserID,
+		Name:        pRow.Name,
+		Status:      pRow.Status,
+		CreatedAt:   pRow.CreatedAt.Time,
+		UpdatedAt:   pRow.UpdatedAt.Time,
+		APIKey:      rawKey,
+	}, rawKey, nil
+}
 func (r *SQLCRepository) CanUserManageOrg(ctx context.Context, userID, orgID string) (bool, error) {
 	var count int64
 	err := r.pool.QueryRow(ctx, `

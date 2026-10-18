@@ -27,14 +27,23 @@ type CreateProjectParams struct {
 	Status      string
 }
 
-func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (Project, error) {
+type CreateProjectRow struct {
+	ID          pgtype.UUID
+	OwnerUserID string
+	Name        string
+	Status      string
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (CreateProjectRow, error) {
 	row := q.db.QueryRow(ctx, createProject,
 		arg.ID,
 		arg.OwnerUserID,
 		arg.Name,
 		arg.Status,
 	)
-	var i Project
+	var i CreateProjectRow
 	err := row.Scan(
 		&i.ID,
 		&i.OwnerUserID,
@@ -114,9 +123,18 @@ type GetProjectByIDAndOwnerParams struct {
 	OwnerUserID string
 }
 
-func (q *Queries) GetProjectByIDAndOwner(ctx context.Context, arg GetProjectByIDAndOwnerParams) (Project, error) {
+type GetProjectByIDAndOwnerRow struct {
+	ID          pgtype.UUID
+	OwnerUserID string
+	Name        string
+	Status      string
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) GetProjectByIDAndOwner(ctx context.Context, arg GetProjectByIDAndOwnerParams) (GetProjectByIDAndOwnerRow, error) {
 	row := q.db.QueryRow(ctx, getProjectByIDAndOwner, arg.ID, arg.OwnerUserID)
-	var i Project
+	var i GetProjectByIDAndOwnerRow
 	err := row.Scan(
 		&i.ID,
 		&i.OwnerUserID,
@@ -135,15 +153,24 @@ WHERE owner_user_id = $1 AND status = 'active'
 ORDER BY created_at DESC
 `
 
-func (q *Queries) ListProjectsByOwner(ctx context.Context, ownerUserID string) ([]Project, error) {
+type ListProjectsByOwnerRow struct {
+	ID          pgtype.UUID
+	OwnerUserID string
+	Name        string
+	Status      string
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) ListProjectsByOwner(ctx context.Context, ownerUserID string) ([]ListProjectsByOwnerRow, error) {
 	rows, err := q.db.Query(ctx, listProjectsByOwner, ownerUserID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Project
+	var items []ListProjectsByOwnerRow
 	for rows.Next() {
-		var i Project
+		var i ListProjectsByOwnerRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.OwnerUserID,

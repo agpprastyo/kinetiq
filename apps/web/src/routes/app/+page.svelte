@@ -1,6 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type Project } from "$lib/api";
+  import Button from "$lib/components/ui/Button.svelte";
+  import Badge from "$lib/components/ui/Badge.svelte";
+  import Card from "$lib/components/ui/Card.svelte";
+  import {
+    Plus,
+    FolderKanban,
+    ArrowUpRight,
+    Calendar,
+    Activity,
+    RefreshCw
+  } from "lucide-svelte";
 
   let projects = $state<Project[]>([]);
   let loading = $state(true);
@@ -24,204 +35,118 @@
   });
 </script>
 
-<div class="projects-container">
-  <div class="header-section">
+<div class="space-y-8">
+  <!-- Header Bar -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
     <div>
-      <h1>Projects</h1>
-      <p class="subtitle">Select a project to inspect live analytics or configure ingestion</p>
+      <div class="flex items-center gap-2">
+        <FolderKanban class="w-5 h-5 text-indigo-500" />
+        <h1 class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Projects</h1>
+      </div>
+      <p class="text-xs text-[var(--text-muted)] font-mono mt-1">
+        Select a telemetry workspace to inspect real-time metrics, live streams, or funnel analysis.
+      </p>
     </div>
-    <a href="/app/projects/new" class="btn btn-primary">
-      + Create Project
-    </a>
+
+    <div class="flex items-center gap-3">
+      <Button variant="secondary" size="md" onclick={loadProjects} loading={loading} title="Refresh projects">
+        <RefreshCw class="w-3.5 h-3.5 text-[var(--text-muted)] {loading ? 'animate-spin' : ''}" />
+      </Button>
+
+      <a href="/app/projects/new">
+        <Button variant="primary" size="md">
+          <Plus class="w-4 h-4" />
+          Create Project
+        </Button>
+      </a>
+    </div>
   </div>
 
   {#if loading}
-    <div class="loading-state">
-      <div class="spinner"></div>
-      <p>Loading projects...</p>
+    <div class="flex flex-col items-center justify-center py-24 gap-3 text-[var(--text-muted)] font-mono text-xs">
+      <div class="w-8 h-8 rounded-full border-2 border-indigo-500/20 border-t-indigo-500 animate-spin"></div>
+      <span>FETCHING WORKSPACES...</span>
     </div>
   {:else if error}
-    <div class="alert-error">
-      {error}
-      <button onclick={loadProjects} class="btn btn-secondary btn-sm retry-btn">Retry</button>
+    <div class="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-mono text-rose-500 flex items-center justify-between">
+      <span>{error}</span>
+      <Button variant="danger" size="sm" onclick={loadProjects}>Retry</Button>
     </div>
   {:else if projects.length === 0}
-    <div class="empty-state card">
-      <div class="empty-icon">📁</div>
-      <h3>No projects yet</h3>
-      <p>Get started by creating your first analytics project to receive an ingestion API key.</p>
-      <a href="/app/projects/new" class="btn btn-primary">
-        Create Your First Project
-      </a>
-    </div>
+    <!-- Empty State -->
+    <Card class="flex flex-col items-center justify-center py-16 text-center max-w-lg mx-auto border-dashed">
+      <div class="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-500 mb-3 shadow-[0_0_20px_rgba(99,102,241,0.15)]">
+        <FolderKanban class="w-6 h-6" />
+      </div>
+      <h3 class="text-base font-semibold text-[var(--text-primary)]">No projects found</h3>
+      <p class="text-xs text-[var(--text-muted)] font-mono mt-1 max-w-xs leading-relaxed">
+        Get started by creating your first project workspace to obtain an ingestion API key.
+      </p>
+      <div class="mt-5">
+        <a href="/app/projects/new">
+          <Button variant="primary" size="md">
+            <Plus class="w-4 h-4" />
+            Create Your First Project
+          </Button>
+        </a>
+      </div>
+    </Card>
   {:else}
-    <div class="projects-grid">
+    <!-- Modern Projects Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
       {#each projects as project}
-        <a href="/app/projects/{project.id}" class="project-card card">
-          <div class="project-header">
-            <h3>{project.name}</h3>
-            <span class="badge badge-active">{project.status}</span>
-          </div>
-          <div class="project-meta">
-            <span class="meta-label">ID:</span>
-            <span class="meta-id font-mono">{project.id}</span>
-          </div>
-          <div class="project-footer">
-            <span class="meta-date">Created {new Date(project.created_at).toLocaleDateString()}</span>
-            <span class="view-link">View Dashboard →</span>
+        <a
+          href="/app/projects/{project.id}"
+          class="group block no-underline focus:outline-none"
+        >
+          <div class="h-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 transition-all duration-200 hover:border-indigo-500/40 hover:bg-[var(--bg-surface-elevated)] hover:shadow-md hover:-translate-y-0.5 flex flex-col justify-between">
+            <!-- Card Header -->
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-lg bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-secondary)] group-hover:text-indigo-500 group-hover:border-indigo-500/30 transition-colors">
+                    <Activity class="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 class="text-base font-semibold text-[var(--text-primary)] group-hover:text-indigo-500 transition-colors line-clamp-1">
+                      {project.name}
+                    </h3>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                      <Badge
+                        variant={project.status === "active" ? "emerald" : "neutral"}
+                        pulse={project.status === "active"}
+                      >
+                        {project.status}
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="p-1 text-[var(--text-muted)] group-hover:text-indigo-500 transition-colors">
+                  <ArrowUpRight class="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+              </div>
+
+              <!-- Project ID pill -->
+              <div class="p-2 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
+                <span>ID:</span>
+                <span class="truncate ml-2 text-[var(--text-secondary)]">{project.id}</span>
+              </div>
+            </div>
+
+            <!-- Card Footer -->
+            <div class="mt-5 pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs font-mono text-[var(--text-muted)]">
+              <span class="flex items-center gap-1.5">
+                <Calendar class="w-3.5 h-3.5" />
+                {new Date(project.created_at).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}
+              </span>
+              <span class="text-indigo-500 group-hover:text-indigo-600 font-medium flex items-center gap-1 text-[11px]">
+                Dashboard →
+              </span>
+            </div>
           </div>
         </a>
       {/each}
     </div>
   {/if}
 </div>
-
-<style>
-  .projects-container {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-  }
-
-  .header-section {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 1rem;
-  }
-
-  h1 {
-    font-size: 1.75rem;
-    font-weight: 700;
-  }
-
-  .subtitle {
-    color: var(--text-muted);
-    font-size: 0.875rem;
-    margin-top: 0.25rem;
-  }
-
-  .loading-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 4rem;
-    gap: 1rem;
-    color: var(--text-muted);
-  }
-
-  .spinner {
-    width: 28px;
-    height: 28px;
-    border: 3px solid var(--border-color);
-    border-top-color: var(--primary);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  .retry-btn {
-    margin-left: 1rem;
-  }
-
-  .empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: 3.5rem 1.5rem;
-    gap: 1rem;
-    max-width: 500px;
-    margin: 2rem auto;
-  }
-
-  .empty-icon {
-    font-size: 3rem;
-  }
-
-  .empty-state p {
-    color: var(--text-muted);
-    font-size: 0.875rem;
-  }
-
-  .projects-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 1.25rem;
-  }
-
-  .project-card {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    text-decoration: none;
-    color: inherit;
-    transition: transform 0.15s ease, border-color 0.15s ease;
-  }
-
-  .project-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--primary);
-    text-decoration: none;
-  }
-
-  .project-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .project-header h3 {
-    font-size: 1.125rem;
-    font-weight: 600;
-  }
-
-  .project-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-
-  .meta-label {
-    font-size: 0.75rem;
-    color: var(--text-dim);
-  }
-
-  .meta-id {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .project-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: auto;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--border-color);
-  }
-
-  .meta-date {
-    font-size: 0.75rem;
-    color: var(--text-dim);
-  }
-
-  .view-link {
-    font-size: 0.8125rem;
-    color: var(--primary);
-    font-weight: 500;
-  }
-
-  .font-mono {
-    font-family: var(--font-mono);
-  }
-</style>

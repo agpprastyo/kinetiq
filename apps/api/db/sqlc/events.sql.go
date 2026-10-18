@@ -191,6 +191,49 @@ func (q *Queries) GetHourlyVolume(ctx context.Context, arg GetHourlyVolumeParams
 	return items, nil
 }
 
+const getMinuteVolume = `-- name: GetMinuteVolume :many
+SELECT 
+    date_trunc('minute', occurred_at)::timestamptz AS bucket,
+    COUNT(*)::bigint AS count
+FROM events
+WHERE project_id = $1
+  AND occurred_at >= $2
+  AND occurred_at < $3
+GROUP BY bucket
+ORDER BY bucket ASC
+`
+
+type GetMinuteVolumeParams struct {
+	ProjectID    pgtype.UUID
+	OccurredAt   pgtype.Timestamptz
+	OccurredAt_2 pgtype.Timestamptz
+}
+
+type GetMinuteVolumeRow struct {
+	Bucket pgtype.Timestamptz
+	Count  int64
+}
+
+func (q *Queries) GetMinuteVolume(ctx context.Context, arg GetMinuteVolumeParams) ([]GetMinuteVolumeRow, error) {
+	rows, err := q.db.Query(ctx, getMinuteVolume, arg.ProjectID, arg.OccurredAt, arg.OccurredAt_2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetMinuteVolumeRow
+	for rows.Next() {
+		var i GetMinuteVolumeRow
+		if err := rows.Scan(&i.Bucket, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getPropertyBreakdown = `-- name: GetPropertyBreakdown :many
 SELECT 
     COALESCE(properties ->> $6::text, 'unknown') AS property_value,

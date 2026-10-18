@@ -192,4 +192,57 @@ func TestProjectSeam(t *testing.T) {
 			t.Errorf("expected valid W3C traceparent header, got %s", traceParent)
 		}
 	})
+
+	t.Run("rotate_project_api_key_revokes_old_and_issues_new_key", func(t *testing.T) {
+		userCookie := "user1_session_cookie"
+
+		// 1. Create project
+		body, _ := json.Marshal(map[string]string{"name": "Rotation Test Project"})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Cookie", userCookie)
+
+		resp, err := server.Test(req)
+		if err != nil {
+			t.Fatalf("failed to create project: %v", err)
+		}
+
+		var createResp struct {
+			Data struct {
+				ID     string `json:"id"`
+				APIKey string `json:"api_key"`
+			} `json:"data"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&createResp); err != nil {
+			t.Fatalf("failed to decode: %v", err)
+		}
+		origKey := createResp.Data.APIKey
+		projectID := createResp.Data.ID
+
+		// 2. Call rotate-key endpoint
+		rotReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects/"+projectID+"/rotate-key", nil)
+		rotReq.Header.Set("Cookie", userCookie)
+
+		rotResp, err := server.Test(rotReq)
+		if err != nil {
+			t.Fatalf("failed to execute rotate-key: %v", err)
+		}
+		if rotResp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 OK from rotate-key, got %d", rotResp.StatusCode)
+		}
+
+		var rotData struct {
+			Success bool `json:"success"`
+			Data    struct {
+				APIKey string `json:"api_key"`
+			} `json:"data"`
+		}
+		if err := json.NewDecoder(rotResp.Body).Decode(&rotData); err != nil {
+			t.Fatalf("failed to decode rotate response: %v", err)
+		}
+
+		if rotData.Data.APIKey == "" || rotData.Data.APIKey == origKey {
+			t.Fatalf("expected new distinct api_key, got %s (orig: %s)", rotData.Data.APIKey, origKey)
+		}
+	})
 }

@@ -162,8 +162,8 @@ func (h *Handler) GetVolume(c *fiber.Ctx) error {
 	}
 
 	interval := c.Query("interval", "hour")
-	if interval != "hour" && interval != "day" {
-		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Interval must be either 'hour' or 'day'")
+	if interval != "minute" && interval != "hour" && interval != "day" {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Interval must be 'minute', 'hour', or 'day'")
 	}
 
 	volume, err := h.analyticsService.GetVolume(c.UserContext(), projectID, from, to, interval)
