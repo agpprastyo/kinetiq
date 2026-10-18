@@ -338,7 +338,7 @@
         Project Settings & API Keys
       </h1>
       <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-        Per-project configuration for <strong>{project?.name || "this project"}</strong>: rename project, manage multiple API keys, retention TTL, and privacy guardrails.
+        Manage settings for <strong>{project?.name || "this project"}</strong>: rename your project, create API keys, and control how long activity history is saved.
       </p>
     </div>
   </div>
@@ -355,7 +355,7 @@
   {:else if project}
     <!-- Balanced 12-Column Bento Split (Eliminates right-side empty hole cleanly) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- LEFT COLUMN (8 cols): Multi-API Keys Table + General & Governance Form -->
+      <!-- LEFT COLUMN (8 cols): Multi-API Keys Table + General & Privacy Form -->
       <div class="lg:col-span-8 space-y-6">
         <!-- 1. MULTI-API KEY MANAGEMENT CARD -->
         <Card class="space-y-5">
@@ -364,12 +364,12 @@
               <div class="flex items-center gap-2">
                 <KeyRound class="w-4 h-4 text-[var(--brand-primary)]" />
                 <h2 class="text-base font-bold text-[var(--text-primary)]">
-                  Ingestion API Keys
+                  Project API Keys
                 </h2>
                 <Badge variant="emerald">{activeKeysCount} Active</Badge>
               </div>
               <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                Issue separate keys per service or environment (<code class="font-mono text-[var(--brand-primary)]">tlk_live_...</code> / <code class="font-mono">tlk_test_...</code>) and revoke individual keys without downtime.
+                Create separate keys for your website, mobile app, or testing environment and disable any key anytime.
               </p>
             </div>
 
@@ -378,7 +378,7 @@
                 variant="secondary"
                 size="sm"
                 onclick={() => (isRotateModalOpen = true)}
-                title="Revoke all active keys and issue a new default key"
+                title="Replace all active keys with a brand-new default key"
               >
                 <RefreshCw class="w-3.5 h-3.5" />
                 Rotate All
@@ -405,7 +405,7 @@
                 <div class="flex items-start gap-2.5">
                   <AlertTriangle class="w-4 h-4 shrink-0 mt-0.5 text-[var(--brand-primary)]" />
                   <div class="text-xs text-[var(--text-primary)] leading-relaxed">
-                    <strong>Copy your new API key ({newlyCreatedKeyLabel}) now!</strong> We only store its SHA-256 hash and will never show the full plaintext key again.
+                    <strong>Copy your new API key ({newlyCreatedKeyLabel}) now!</strong> For your security, this full key is shown only once.
                   </div>
                 </div>
                 <button
@@ -451,8 +451,8 @@
               <thead class="border-b border-[var(--border-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 <tr>
                   <th class="pb-3 pr-4">Key Name</th>
-                  <th class="pb-3 px-3">Env</th>
-                  <th class="pb-3 px-3">Token Prefix</th>
+                  <th class="pb-3 px-3">Type</th>
+                  <th class="pb-3 px-3">Key Preview</th>
                   <th class="pb-3 px-3">Created</th>
                   <th class="pb-3 px-3">Last Used</th>
                   <th class="pb-3 px-3">Status</th>
@@ -463,7 +463,7 @@
                 {#if apiKeys.length === 0}
                   <tr>
                     <td colspan="7" class="py-8 text-center text-[var(--text-muted)]">
-                      No API keys found. Click "Create API Key" to issue a key.
+                      No API keys found. Click "Create API Key" to create one.
                     </td>
                   </tr>
                 {:else}
@@ -524,16 +524,16 @@
           </div>
         </Card>
 
-        <!-- 2. PROJECT IDENTITY, RETENTION & GOVERNANCE SETTINGS FORM -->
+        <!-- 2. GENERAL & PRIVACY SETTINGS FORM -->
         <Card>
           <form onsubmit={handleSaveSettings} class="space-y-6">
             <div class="pb-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
               <div>
                 <h2 class="text-base font-bold text-[var(--text-primary)]">
-                  Project Identity & Ingestion Governance
+                  General & Privacy Settings
                 </h2>
                 <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Configure project name, ingestion state, data retention TTL, CORS origins, rate limits, and UU PDP privacy controls.
+                  Update your project name, tracking status, history duration, allowed domains, and visitor privacy options.
                 </p>
               </div>
             </div>
@@ -556,7 +556,7 @@
               <div class="space-y-1.5">
                 <label for="projNameInput" class="text-xs font-semibold text-[var(--text-secondary)] flex items-center justify-between">
                   <span>Project Name</span>
-                  <span class="text-[10px] text-[var(--text-muted)]">Unique per workspace</span>
+                  <span class="text-[10px] text-[var(--text-muted)]">Unique in your workspace</span>
                 </label>
                 <input
                   id="projNameInput"
@@ -572,26 +572,26 @@
                 {/if}
               </div>
 
-              <!-- Ingestion Pipeline Status -->
+              <!-- Activity Tracking Status -->
               <div class="space-y-1.5">
                 <label for="projStatusSelect" class="text-xs font-semibold text-[var(--text-secondary)]">
-                  Ingestion Pipeline Status
+                  Activity Tracking Status
                 </label>
                 <select
                   id="projStatusSelect"
                   bind:value={projectStatus}
                   class="w-full px-4 py-2.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-sm font-medium text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
                 >
-                  <option value="active">Active — Accepting incoming events</option>
-                  <option value="paused">Paused — Temporarily drop incoming events</option>
+                  <option value="active">Active — Recording visitor activity</option>
+                  <option value="paused">Paused — Temporarily ignore new events</option>
                 </select>
               </div>
 
-              <!-- Data Retention TTL -->
+              <!-- Activity History Duration -->
               <div class="space-y-1.5">
                 <label for="retentionSelect" class="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
                   <Clock class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                  Event Data Retention (TTL)
+                  Keep Activity History For
                 </label>
                 <select
                   id="retentionSelect"
@@ -601,15 +601,15 @@
                   <option value={30}>30 Days (Starter)</option>
                   <option value={90}>90 Days (Standard Default)</option>
                   <option value={180}>180 Days (Growth)</option>
-                  <option value={365}>365 Days (Enterprise Compliance)</option>
+                  <option value={365}>365 Days (1 Full Year)</option>
                 </select>
               </div>
 
-              <!-- Ingestion Rate Limit -->
+              <!-- Max Events Per Second -->
               <div class="space-y-1.5">
                 <label for="rateLimitInput" class="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
                   <Gauge class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                  Max Ingestion Rate Limit (events / sec)
+                  Maximum Events per Second
                 </label>
                 <input
                   id="rateLimitInput"
@@ -622,11 +622,11 @@
                 />
               </div>
 
-              <!-- CORS Allowed Origins -->
+              <!-- Allowed Website Domains -->
               <div class="space-y-1.5 md:col-span-2">
                 <label for="corsInput" class="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
                   <Globe class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                  Browser SDK Allowed CORS Origins (comma-separated)
+                  Allowed Website Domains (comma-separated)
                 </label>
                 <input
                   id="corsInput"
@@ -636,11 +636,11 @@
                   class="w-full px-4 py-2.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
                 />
                 <p class="text-[11px] text-[var(--text-muted)]">
-                  Use <code class="font-mono">*</code> to allow all browser origins or specify exact domains to prevent unauthorized frontend quota abuse.
+                  Leave as <code class="font-mono">*</code> to allow any website, or list your own website domains so only your sites can send events.
                 </p>
               </div>
 
-              <!-- Privacy / IP Anonymization Toggle -->
+              <!-- Privacy / IP Protection Toggle -->
               <div class="md:col-span-2 p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] flex items-center justify-between gap-4">
                 <div class="flex items-start gap-3">
                   <div class="w-9 h-9 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] flex items-center justify-center shrink-0 mt-0.5">
@@ -648,10 +648,10 @@
                   </div>
                   <div>
                     <div class="text-sm font-bold text-[var(--text-primary)]">
-                      Client IP Anonymization (UU PDP Indonesia & GDPR Compliance)
+                      Hide Visitor IP Addresses (UU PDP & GDPR Privacy)
                     </div>
                     <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                      Mask the last octet of IPv4 addresses and zero out IPv6 host bits in memory before persisting events to PostgreSQL.
+                      Automatically mask visitor IP addresses before saving activity so personal network addresses are never stored.
                     </p>
                   </div>
                 </div>
@@ -679,9 +679,9 @@
         </Card>
       </div>
 
-      <!-- RIGHT COLUMN (4 cols): Project Metadata Summary, Quick SDK Reference & Danger Zone -->
+      <!-- RIGHT COLUMN (4 cols): Project Summary, Quick Reference & Danger Zone -->
       <div class="lg:col-span-4 space-y-6">
-        <!-- Project Metadata & SDK Quick Card -->
+        <!-- Project Summary & Quick Endpoint Card -->
         <div class="rounded-[24px] bg-gradient-to-br from-[#127852] via-[#106B49] to-[#0C5439] text-white p-6 shadow-[var(--shadow-bento)] space-y-4">
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold text-emerald-100">Project Summary</span>
@@ -698,7 +698,7 @@
                 type="button"
                 onclick={handleCopyProjectId}
                 class="ml-2 p-1 rounded hover:bg-white/10 text-white shrink-0 cursor-pointer"
-                title="Copy Project UUID"
+                title="Copy Project ID"
               >
                 {#if copiedProjectId}
                   <Check class="w-3.5 h-3.5 text-emerald-300" />
@@ -712,7 +712,7 @@
           <div class="space-y-2 pt-1">
             <div class="text-[11px] font-semibold text-emerald-100 flex items-center gap-1.5">
               <Terminal class="w-3.5 h-3.5" />
-              Quick Ingestion Endpoint
+              Event API Endpoint
             </div>
             <pre class="p-3 rounded-xl bg-black/25 text-[11px] font-mono text-emerald-100 overflow-x-auto leading-relaxed">POST /api/v1/ingest
 Authorization: Bearer {primaryActivePrefix}••••</pre>
@@ -727,7 +727,7 @@ Authorization: Bearer {primaryActivePrefix}••••</pre>
               Danger Zone
             </h2>
             <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-              Irreversible actions scoped strictly to <strong>{project.name}</strong>.
+              Permanent actions for <strong>{project.name}</strong>.
             </p>
           </div>
 
@@ -738,16 +738,16 @@ Authorization: Bearer {primaryActivePrefix}••••</pre>
           {/if}
 
           <div class="divide-y divide-[var(--border-subtle)]">
-            <!-- Purge Events -->
+            <!-- Clear Events -->
             <div class="py-3.5 first:pt-0 space-y-2.5">
               <div>
-                <div class="text-xs font-bold text-[var(--text-primary)]">Purge All Telemetry Events</div>
+                <div class="text-xs font-bold text-[var(--text-primary)]">Clear All Recorded Activity</div>
                 <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                  Delete all recorded events while keeping project settings and API keys active.
+                  Delete all saved events while keeping your project settings and API keys active.
                 </p>
               </div>
               <Button variant="secondary" size="sm" onclick={() => (isPurgeModalOpen = true)} class="w-full">
-                Purge Project Events
+                Clear Project Activity
               </Button>
             </div>
 
@@ -756,7 +756,7 @@ Authorization: Bearer {primaryActivePrefix}••••</pre>
               <div>
                 <div class="text-xs font-bold text-rose-600 dark:text-rose-400">Delete Project Permanently</div>
                 <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                  Deletes this project, revokes all its API keys, and erases historical events.
+                  Deletes this project, disables all its API keys, and erases all saved activity.
                 </p>
               </div>
               <Button
@@ -782,8 +782,8 @@ Authorization: Bearer {primaryActivePrefix}••••</pre>
 <!-- Create New Multi-API Key Modal -->
 <Modal
   open={isCreateKeyModalOpen}
-  title="Create New Ingestion API Key"
-  description="Issue a dedicated API key for a specific microservice, mobile app, or staging environment."
+  title="Create New API Key"
+  description="Create a dedicated API key for your website, mobile app, or testing environment."
   confirmText="Generate API Key"
   confirmVariant="primary"
   confirmLoading={creatingKey}
@@ -799,14 +799,14 @@ Authorization: Bearer {primaryActivePrefix}••••</pre>
         id="keyLabelInput"
         type="text"
         bind:value={newKeyName}
-        placeholder="e.g. Production Android SDK, Next.js Web App"
+        placeholder="e.g. Android App, Main Website"
         class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
       />
     </div>
 
     <div class="space-y-1.5">
       <label for="keyEnvSelect" class="text-xs font-semibold text-[var(--text-secondary)]">
-        Environment Prefix
+        Environment Type
       </label>
       <select
         id="keyEnvSelect"
@@ -831,7 +831,7 @@ Authorization: Bearer {primaryActivePrefix}••••</pre>
   oncancel={() => (keyToRevoke = null)}
 >
   <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-    Are you sure you want to revoke <strong>{keyToRevoke?.name}</strong> (<code class="font-mono">{keyToRevoke?.key_prefix}••••</code>)? Any application using this specific key will immediately receive <code class="font-mono">401 Unauthorized</code> responses, while your other active keys will continue working normally.
+    Are you sure you want to disable <strong>{keyToRevoke?.name}</strong> (<code class="font-mono">{keyToRevoke?.key_prefix}••••</code>)? Any app using this key will stop sending events immediately, while your other active keys will keep working normally.
   </p>
 </Modal>
 
@@ -849,24 +849,24 @@ Authorization: Bearer {primaryActivePrefix}••••</pre>
     <div class="flex items-start gap-3 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400">
       <ShieldAlert class="w-5 h-5 shrink-0 mt-0.5" />
       <div class="text-xs leading-relaxed">
-        <strong>Warning:</strong> All existing active keys for <strong>{project?.name}</strong> will be immediately revoked and replaced by a single new default key.
+        <strong>Warning:</strong> All existing active keys for <strong>{project?.name}</strong> will be immediately disabled and replaced by a single new default key.
       </div>
     </div>
   </div>
 </Modal>
 
-<!-- Purge All Events Confirmation Modal -->
+<!-- Clear All Events Confirmation Modal -->
 <Modal
   open={isPurgeModalOpen}
-  title="Purge All Project Events?"
-  confirmText="Yes, Purge All Events"
+  title="Clear All Recorded Activity?"
+  confirmText="Yes, Clear All Activity"
   confirmVariant="danger"
   confirmLoading={purging}
   onconfirm={handleConfirmPurge}
   oncancel={() => (isPurgeModalOpen = false)}
 >
   <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-    This will permanently delete all historical telemetry events for <strong>{project?.name}</strong>. Your project configuration and API keys will remain intact.
+    This will permanently delete all recorded activity for <strong>{project?.name}</strong>. Your project settings and API keys will remain untouched.
   </p>
 </Modal>
 

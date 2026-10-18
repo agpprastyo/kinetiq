@@ -180,10 +180,10 @@ tilik.track("page_view", {
       Back to All Projects
     </a>
     <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)] mt-1">
-      {result ? "Project Ready for Ingestion" : "Create New Project"}
+      {result ? "Project Ready!" : "Create New Project"}
     </h1>
     <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-      Provision an isolated telemetry stream with dedicated API keys and retention controls.
+      Set up a dedicated space for your website or app with its own API keys and activity dashboard.
     </p>
   </div>
 
@@ -196,13 +196,13 @@ tilik.track("page_view", {
           <div>
             <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] text-[11px] font-semibold mb-2">
               <Sparkles class="w-3.5 h-3.5" />
-              Workspace Project Provisioning
+              New Project Setup
             </div>
             <h2 class="text-lg font-bold tracking-tight text-[var(--text-primary)]">
               Project Details
             </h2>
             <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-              Each project isolates its events, funnels, live tail stream, and API keys from other projects in your workspace.
+              Each project keeps its visitor activity, conversion funnels, live feed, and API keys neatly separated.
             </p>
           </div>
 
@@ -219,13 +219,13 @@ tilik.track("page_view", {
                 <label for="projectName" class="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                   Project Name
                 </label>
-                <span class="text-[11px] text-[var(--text-muted)]">Must be unique per workspace</span>
+                <span class="text-[11px] text-[var(--text-muted)]">Unique name in your workspace</span>
               </div>
               <input
                 id="projectName"
                 type="text"
                 bind:value={name}
-                placeholder="e.g. Tokopedia Android App"
+                placeholder="e.g. My Online Store or Mobile App"
                 class="w-full px-4 py-3 rounded-2xl bg-[var(--bg-surface-muted)] border {duplicateNameConflict ? 'border-rose-500 focus:border-rose-500' : 'border-[var(--border-subtle)] focus:border-[var(--brand-primary)]'} text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-colors"
                 required
                 disabled={loading}
@@ -233,7 +233,7 @@ tilik.track("page_view", {
               {#if duplicateNameConflict}
                 <p class="text-xs text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1.5 mt-1">
                   <AlertTriangle class="w-3.5 h-3.5 shrink-0" />
-                  A project named "{name.trim()}" already exists. Project names must be unique even across different IDs.
+                  A project named "{name.trim()}" already exists. Please pick a different name.
                 </p>
               {/if}
             </div>
@@ -262,7 +262,7 @@ tilik.track("page_view", {
                 <Check class="w-6 h-6" />
               </div>
               <div>
-                <Badge variant="emerald" pulse={true}>Project Provisioned</Badge>
+                <Badge variant="emerald" pulse={true}>Project Created</Badge>
                 <h3 class="text-xl font-extrabold text-[var(--text-primary)] mt-1">
                   {result.project?.name || result.name || name}
                 </h3>
@@ -273,15 +273,15 @@ tilik.track("page_view", {
           <div class="flex items-start gap-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-300">
             <AlertTriangle class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div>
-              <strong class="font-bold">Save your default API key now:</strong>
-              The full plaintext secret key is shown only once. You can create or revoke additional keys anytime in Project Settings.
+              <strong class="font-bold">Copy your API key now:</strong>
+              For your security, this full key is shown only once. You can always create new keys later in Project Settings.
             </div>
           </div>
 
           <div class="space-y-2">
             <label for="rawKey" class="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
               <KeyRound class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-              Default Live API Key
+              Your Project API Key
             </label>
             <div class="flex items-center gap-2">
               <input
@@ -352,9 +352,9 @@ tilik.track("page_view", {
 
           <div class="p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h4 class="text-xs font-bold text-[var(--text-primary)]">Verify Pipeline Connection</h4>
+              <h4 class="text-xs font-bold text-[var(--text-primary)]">Send a Quick Test Event</h4>
               <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                Send a synthetic <code class="font-mono text-[var(--brand-primary)]">onboarding_verified</code> event right now to test your key.
+                Click the button to send a sample <code class="font-mono text-[var(--brand-primary)]">onboarding_verified</code> activity to your dashboard right now.
               </p>
               {#if testEventError}
                 <p class="text-[11px] text-rose-600 mt-1">{testEventError}</p>
@@ -364,7 +364,7 @@ tilik.track("page_view", {
             {#if testEventSuccess}
               <Badge variant="emerald" pulse={true}>
                 <Check class="w-3 h-3 mr-1" />
-                Test Event Ingested!
+                Test Event Received!
               </Badge>
             {:else}
               <Button variant="secondary" size="sm" onclick={handleSendTestEvent} loading={sendingTest}>
@@ -391,39 +391,39 @@ tilik.track("page_view", {
       {/if}
     </div>
 
-    <!-- RIGHT COLUMN (4 cols): Architecture & Governance Guide Card -->
+    <!-- RIGHT COLUMN (4 cols): Friendly Guide Card -->
     <div class="lg:col-span-4 space-y-5">
       <div class="rounded-[24px] bg-gradient-to-br from-[#127852] via-[#106B49] to-[#0C5439] text-white p-6 shadow-[var(--shadow-bento)] space-y-4">
         <span class="inline-block text-[10px] font-mono uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/15 text-emerald-100">
-          How Tilik Projects Work
+          How Projects Work
         </span>
         <h3 class="text-lg font-extrabold tracking-tight">
-          Isolated Telemetry Streams
+          Dedicated Space for Each App
         </h3>
         <p class="text-xs text-emerald-100/85 leading-relaxed">
-          Every project receives its own hashed ingestion keys, retention TTL, and Redis real-time pub/sub channel.
+          Every project gets its own API keys, activity history settings, and live activity feed.
         </p>
 
         <div class="space-y-3 pt-2 border-t border-white/15 text-xs">
           <div class="flex items-start gap-2.5">
             <KeyRound class="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
             <div>
-              <div class="font-bold">Multi-API Key Support</div>
-              <div class="text-[11px] text-emerald-100/75">Create separate keys for web, mobile, and backend services.</div>
+              <div class="font-bold">Multiple API Keys</div>
+              <div class="text-[11px] text-emerald-100/75">Create separate keys for your website, mobile app, or server.</div>
             </div>
           </div>
           <div class="flex items-start gap-2.5">
             <Zap class="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
             <div>
-              <div class="font-bold">Sub-50ms Ingestion</div>
-              <div class="text-[11px] text-emerald-100/75">Buffered via Redis Streams and flushed in batches to PostgreSQL.</div>
+              <div class="font-bold">Instant Live Updates</div>
+              <div class="text-[11px] text-emerald-100/75">Watch user actions show up on your dashboard in real time.</div>
             </div>
           </div>
           <div class="flex items-start gap-2.5">
             <ShieldCheck class="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
             <div>
-              <div class="font-bold">UU PDP & GDPR Ready</div>
-              <div class="text-[11px] text-emerald-100/75">Optional client IP anonymization and automated TTL retention.</div>
+              <div class="font-bold">Privacy Controls Built In</div>
+              <div class="text-[11px] text-emerald-100/75">Choose how long to keep activity history and protect visitor privacy.</div>
             </div>
           </div>
         </div>

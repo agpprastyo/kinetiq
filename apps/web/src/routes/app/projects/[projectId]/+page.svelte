@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from "svelte";
+  import { onMount, onDestroy, untrack } from "svelte";
   import { page } from "$app/state";
   import { authClient } from "$lib/auth-client";
   import {
@@ -21,17 +21,13 @@
   import PropertyBreakdown from "$lib/components/analytics/PropertyBreakdown.svelte";
   import { copyToClipboard } from "$lib/utils";
   import {
-    Activity,
-    Radio,
     RefreshCw,
-    Download,
     Copy,
     Check,
     Users,
     Zap,
     TrendingUp,
     BarChart3,
-    Layers,
     ArrowUpRight,
     ArrowDownLeft,
     Calendar,
@@ -43,7 +39,7 @@
 
   const projectId = $derived(page.params.projectId as string);
 
-  let userName = $state("Developer");
+  let userName = $state("there");
   let project = $state<Project | null>(null);
   let apiKeys = $state<ProjectApiKey[]>([]);
   let summary = $state<SummaryData | null>(null);
@@ -69,6 +65,7 @@
   let error = $state("");
 
   let currentAbortController: AbortController | null = null;
+  let lastLoadedKey = "";
 
   const timeRanges = [
     { id: "1h", label: "1h" },
@@ -96,11 +93,14 @@
   }
 
   async function loadData(isRefresh = false) {
+    if (!projectId) return;
+
     if (currentAbortController) {
-      currentAbortController.abort();
+      currentAbortController.abort("superseded");
     }
-    currentAbortController = new AbortController();
-    const signal = currentAbortController.signal;
+    const controller = new AbortController();
+    currentAbortController = controller;
+    const signal = controller.signal;
 
     if (isRefresh) {
       refreshing = true;
@@ -140,8 +140,8 @@
         loadBreakdown(breakdownEvent, breakdownProp, signal),
       ]);
     } catch (err: any) {
-      if (err.name === "AbortError") return;
-      error = err.message || "Failed to load project analytics.";
+      if (err?.name === "AbortError" || signal.aborted) return;
+      error = err?.message || "Unable to load project activity right now.";
     } finally {
       if (!signal.aborted) {
         loading = false;
@@ -161,7 +161,9 @@
       try {
         funnel = await api.getFunnel(projectId, from, to, steps, signal).catch(() => null);
       } finally {
-        funnelLoading = false;
+        if (!signal?.aborted) {
+          funnelLoading = false;
+        }
       }
     } else {
       funnel = null;
@@ -177,12 +179,15 @@
         .getPropertyBreakdown(projectId, evName, propName, from, to, 10, signal)
         .catch(() => []);
     } finally {
-      breakdownLoading = false;
+      if (!signal?.aborted) {
+        breakdownLoading = false;
+      }
     }
   }
 
   function handleRangeChange(rangeId: string) {
     selectedRange = rangeId;
+    lastLoadedKey = `${projectId}:${rangeId}`;
     loadData();
   }
 
@@ -210,7 +215,7 @@
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
     } catch (err: any) {
-      alert("Export failed: " + (err.message || "Network error"));
+      error = err?.message || "Unable to export CSV right now.";
     } finally {
       exporting = false;
     }
@@ -227,20 +232,22 @@
     } catch {
       // ignore
     }
-    loadData();
   });
 
-  // Reload if route projectId changes via Project Switcher
+  // Reload only when route projectId changes (untracked execution prevents reactive loops)
   $effect(() => {
-    const _id = projectId;
-    if (_id) {
-      loadData();
+    const id = projectId;
+    if (id && lastLoadedKey !== `${id}:${untrack(() => selectedRange)}`) {
+      lastLoadedKey = `${id}:${untrack(() => selectedRange)}`;
+      untrack(() => {
+        loadData();
+      });
     }
   });
 
   onDestroy(() => {
     if (currentAbortController) {
-      currentAbortController.abort();
+      currentAbortController.abort("component_destroyed");
     }
   });
 
@@ -261,27 +268,27 @@
 </script>
 
 <div class="space-y-6">
-  <!-- Quixotic Greeting & Pill Filter Bar -->
+  <!-- Greeting & Pill Filter Bar -->
   <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
     <div>
       <div class="flex items-center gap-2.5 flex-wrap">
         <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-          Welcome Back, <span class="text-[var(--text-secondary)] font-semibold">{userName}</span>
+          Welcome back, <span class="text-[var(--text-secondary)] font-semibold">{userName}</span>
         </h1>
         {#if project}
           <Badge variant={project.status === "active" ? "emerald" : "amber"} pulse={project.status === "active"}>
-            {project.name} · {project.status}
+            {project.name} · {project.status === "active" ? "Receiving data" : "Paused"}
           </Badge>
         {/if}
       </div>
       <p class="text-xs text-[var(--text-muted)] mt-1 flex items-center gap-2">
-        <span>Real-time telemetry overview for workspace</span>
+        <span>Live activity summary and user insights for your project</span>
         <button
           onclick={copyProjectId}
           class="inline-flex items-center gap-1 font-mono text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] transition-colors cursor-pointer"
-          title="Copy Workspace ID"
+          title="Copy Project ID"
         >
-          <span>{projectId.slice(0, 8)}...</span>
+          <span>ID: {projectId.slice(0, 8)}...</span>
           {#if copied}
             <Check class="w-3 h-3 text-[var(--brand-primary)]" />
           {:else}
@@ -301,7 +308,7 @@
       <a href="/app/projects/new">
         <Button variant="primary" size="md">
           <Plus class="w-4 h-4" />
-          Add New Project
+          New Project
         </Button>
       </a>
 
@@ -310,7 +317,7 @@
         size="md"
         onclick={() => loadData(true)}
         loading={refreshing}
-        title="Refresh analytics"
+        title="Refresh data"
       >
         <RefreshCw class="w-3.5 h-3.5 text-[var(--text-secondary)] {refreshing ? 'animate-spin' : ''}" />
       </Button>
@@ -318,31 +325,30 @@
   </div>
 
   {#if error}
-    <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-mono text-rose-600 dark:text-rose-400 flex items-center justify-between">
+    <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-between">
       <span>{error}</span>
-      <Button variant="danger" size="sm" onclick={() => loadData(true)}>Retry</Button>
+      <Button variant="danger" size="sm" onclick={() => loadData(true)}>Try Again</Button>
     </div>
   {/if}
 
-  <!-- 12-Column Quixotic Soft-Emerald Bento Grid -->
+  <!-- 12-Column Soft-Emerald Bento Grid -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-    <!-- LEFT COLUMN (3 cols): Forest Emerald Hero Project Card + Distinct Users Card -->
+    <!-- LEFT COLUMN (3 cols): Forest Emerald Hero Project Card + Active Users Card -->
     <div class="lg:col-span-3 flex flex-col gap-5">
-      <!-- 1. Forest Emerald Hero Workspace Card (Matches green Visa/Payment Goal card in reference) -->
+      <!-- 1. Forest Emerald Hero Project Card -->
       <div class="rounded-[24px] bg-gradient-to-br from-[#127852] via-[#106B49] to-[#0C5439] text-white p-6 shadow-[var(--shadow-bento)] flex flex-col justify-between relative overflow-hidden min-h-[260px]">
-        <!-- Subtle decorative ambient circles -->
         <div class="w-36 h-36 rounded-full bg-white/5 absolute -right-10 -top-10 pointer-events-none"></div>
         <div class="w-24 h-24 rounded-full bg-emerald-300/10 absolute -left-8 -bottom-8 pointer-events-none"></div>
 
         <div class="flex items-center justify-between relative z-10">
           <div>
-            <span class="text-xs font-semibold text-emerald-100/90 block">Active Telemetry Goal</span>
-            <span class="text-[11px] text-emerald-100/70">Workspace Ingestion Stream</span>
+            <span class="text-xs font-semibold text-emerald-100/90 block">Project Overview</span>
+            <span class="text-[11px] text-emerald-100/70">Live Activity Tracker</span>
           </div>
           <a
             href="/app/projects/{projectId}/settings"
             class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
-            title="Workspace Settings"
+            title="Project Settings"
           >
             <ArrowUpRight class="w-4 h-4" />
           </a>
@@ -351,8 +357,8 @@
         <!-- Middle Card Inner Surface -->
         <div class="my-5 p-4 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 space-y-3 relative z-10">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold tracking-wide uppercase text-emerald-100">
-              {project ? project.name : "Workspace"}
+            <span class="text-xs font-bold tracking-wide uppercase text-emerald-100 truncate max-w-[140px]">
+              {project ? project.name : "Project"}
             </span>
             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-400/20 text-emerald-200">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-ping"></span>
@@ -361,15 +367,15 @@
           </div>
 
           <div>
-            <div class="text-[11px] text-emerald-100/75">Total Ingested Events ({selectedRange})</div>
+            <div class="text-[11px] text-emerald-100/75">Total Recorded Activity ({selectedRange})</div>
             <div class="text-3xl font-extrabold tracking-tight mt-0.5 font-sans">
               {summary ? summary.total_events.toLocaleString() : "..."}
             </div>
           </div>
 
-          <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-mono text-emerald-100/80">
-            <span>{primaryKeyPrefix}••••</span>
-            <span>{project?.retention_days || 90}d TTL</span>
+          <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-emerald-100/80">
+            <span class="font-mono">{primaryKeyPrefix}••••</span>
+            <span>Saved {project?.retention_days || 90} days</span>
           </div>
         </div>
 
@@ -379,7 +385,7 @@
             href="/app/projects/{projectId}/live"
             class="flex-1 py-2 px-3 rounded-full bg-white text-[#127852] text-xs font-bold text-center hover:bg-emerald-50 transition-colors flex items-center justify-center gap-1"
           >
-            <span>Live Tail</span>
+            <span>Live Feed</span>
             <ArrowUpRight class="w-3.5 h-3.5" />
           </a>
           <a
@@ -391,12 +397,12 @@
         </div>
       </div>
 
-      <!-- 2. Distinct Users Card (Matches Weekly Revenue white card below green card in reference) -->
+      <!-- 2. Active Visitors Card -->
       <Card class="flex flex-col justify-between space-y-3">
         <div class="flex items-center justify-between">
           <div>
-            <span class="text-xs font-semibold text-[var(--text-secondary)] block">Distinct Active Users</span>
-            <span class="text-[11px] text-[var(--text-muted)]">Unique distinct_id in {selectedRange}</span>
+            <span class="text-xs font-semibold text-[var(--text-secondary)] block">Active People</span>
+            <span class="text-[11px] text-[var(--text-muted)]">Unique visitors in the last {selectedRange}</span>
           </div>
           <div class="w-9 h-9 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] flex items-center justify-center">
             <Users class="w-4 h-4" />
@@ -407,21 +413,21 @@
           <span class="text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
             {summary ? summary.unique_distinct_ids.toLocaleString() : "..."}
           </span>
-          <Badge variant="emerald">+12.8%</Badge>
+          <Badge variant="emerald">Active</Badge>
         </div>
 
         <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-          <span>Top Event Share</span>
+          <span>Most Popular Action</span>
           <span class="font-semibold text-[var(--text-primary)]">
-            {topEvents.length > 0 ? topEvents[0].event_name : "No events yet"}
+            {topEvents.length > 0 ? topEvents[0].event_name : "No activity yet"}
           </span>
         </div>
       </Card>
     </div>
 
-    <!-- CENTER COLUMN (6 cols): Event Engagement Pill-Bar Chart + Top Events Table -->
+    <!-- CENTER COLUMN (6 cols): Activity Chart + Most Frequent Actions Table -->
     <div class="lg:col-span-6 flex flex-col gap-5">
-      <!-- 1. Event Engagement Rate Card (Quixotic Rounded Pill Bars with Diagonal Sage Stripes + Solid Emerald Peak) -->
+      <!-- 1. Activity Over Time Card -->
       <Card class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
@@ -430,59 +436,58 @@
             </div>
             <div>
               <h2 class="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                Event Engagement Rate
+                Activity Over Time
               </h2>
               <p class="text-xs text-[var(--text-muted)]">
-                Bucket interval: {volume ? volume.interval : "hour"} · Peak bucket highlighted
+                Grouped by {volume ? volume.interval : "hour"} · Busiest period highlighted in green
               </p>
             </div>
           </div>
 
           <div class="flex items-center gap-2">
             <Badge variant="emerald">
-              {volume ? volume.points.reduce((a, b) => a + b.count, 0).toLocaleString() : 0} events
+              {volume ? volume.points.reduce((a, b) => a + b.count, 0).toLocaleString() : 0} total
             </Badge>
             <a
               href="/app/projects/{projectId}/live"
               class="w-8 h-8 rounded-full bg-[var(--bg-surface-muted)] hover:bg-[var(--brand-soft)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors"
-              title="Inspect Live Stream"
+              title="Open Live Feed"
             >
               <ArrowUpRight class="w-4 h-4" />
             </a>
           </div>
         </div>
 
-        <!-- Quixotic Pill-Bar Volume Chart -->
         <VolumeChart points={volume ? volume.points : []} height={215} mode="bars" />
       </Card>
 
-      <!-- 2. Top Events History Table (Matches clean "Payment History" table in reference) -->
+      <!-- 2. Most Frequent User Actions Table -->
       <Card class="space-y-4 flex-1">
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-base font-bold tracking-tight text-[var(--text-primary)]">
-              Top Event Telemetry
+              Most Frequent Actions
             </h2>
             <p class="text-xs text-[var(--text-muted)]">
-              Most frequent event signatures in the selected {selectedRange} window
+              Top user activities recorded in the last {selectedRange}
             </p>
           </div>
-          <Badge variant="neutral">{topEvents.length} event types</Badge>
+          <Badge variant="neutral">{topEvents.length} actions</Badge>
         </div>
 
         {#if topEvents.length === 0}
           <div class="py-12 text-center text-xs text-[var(--text-muted)]">
-            No events recorded in this time window. Send a test event from Settings or SDK to populate the chart.
+            No user activity recorded in this time period yet. Send a test event from Project Settings to see your data here.
           </div>
         {:else}
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="border-b border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-muted)]">
                 <tr>
-                  <th class="pb-3 pr-4">Event Name</th>
-                  <th class="pb-3 px-3">Window</th>
+                  <th class="pb-3 pr-4">Action Name</th>
+                  <th class="pb-3 px-3">Time Period</th>
                   <th class="pb-3 px-3">Status</th>
-                  <th class="pb-3 px-3 text-right">Volume</th>
+                  <th class="pb-3 px-3 text-right">Count</th>
                   <th class="pb-3 pl-3 text-right">Share</th>
                 </tr>
               </thead>
@@ -497,17 +502,17 @@
                         </div>
                         <div>
                           <div class="font-bold text-[var(--text-primary)]">{evt.event_name}</div>
-                          <div class="text-[10px] text-[var(--text-muted)] font-mono">telemetry.event</div>
+                          <div class="text-[10px] text-[var(--text-muted)]">User action</div>
                         </div>
                       </div>
                     </td>
-                    <td class="py-3 px-3 font-mono text-[11px] text-[var(--text-secondary)]">
+                    <td class="py-3 px-3 text-[11px] text-[var(--text-secondary)]">
                       Last {selectedRange}
                     </td>
                     <td class="py-3 px-3">
                       <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--brand-primary)]">
                         <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)]"></span>
-                        Active
+                        Tracking
                       </span>
                     </td>
                     <td class="py-3 px-3 text-right font-bold text-[var(--text-primary)] font-mono">
@@ -527,13 +532,13 @@
       </Card>
     </div>
 
-    <!-- RIGHT COLUMN (3 cols): Conversion Wave Sparkline Card + Workspace Security & Keys Card -->
+    <!-- RIGHT COLUMN (3 cols): Conversion Rate Card + Project Access & Privacy Card -->
     <div class="lg:col-span-3 flex flex-col gap-5">
-      <!-- 1. Conversion Rate & Smooth Emerald Wave Card (Matches top-right $32,678.90 wave card in reference) -->
+      <!-- 1. Conversion Rate & Smooth Emerald Wave Card -->
       <Card class="space-y-4">
         <div class="flex items-start justify-between">
           <div>
-            <span class="text-xs font-semibold text-[var(--text-secondary)] block">Funnel Conversion</span>
+            <span class="text-xs font-semibold text-[var(--text-secondary)] block">Conversion Rate</span>
             <span class="text-[11px] text-[var(--text-muted)]">
               {funnelStep1} → {funnelStep2}
             </span>
@@ -548,21 +553,19 @@
             {funnelRate}
           </div>
           <div class="flex items-center gap-2 mt-1">
-            <Badge variant="emerald">+4.2%</Badge>
-            <span class="text-[11px] text-[var(--text-muted)]">vs previous window</span>
+            <Badge variant="emerald">Step-to-step</Badge>
+            <span class="text-[11px] text-[var(--text-muted)]">in the last {selectedRange}</span>
           </div>
         </div>
 
-        <!-- Smooth Emerald Wave Sparkline -->
         <VolumeChart points={volume ? volume.points : []} height={95} mode="wave" />
 
-        <!-- Dual Action Pill Buttons (Matches [Send ↑] [Receive ↓] pills in reference) -->
         <div class="grid grid-cols-2 gap-2.5 pt-1">
           <a
             href="/app/projects/{projectId}/live"
             class="py-2.5 px-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
           >
-            <span>Stream</span>
+            <span>Live Feed</span>
             <ArrowUpRight class="w-3.5 h-3.5" />
           </a>
           <button
@@ -571,24 +574,24 @@
             disabled={exporting}
             class="py-2.5 px-3 rounded-full bg-[var(--bg-surface-muted)] hover:bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
           >
-            <span>{exporting ? "..." : "Export"}</span>
+            <span>{exporting ? "..." : "Download CSV"}</span>
             <ArrowDownLeft class="w-3.5 h-3.5" />
           </button>
         </div>
       </Card>
 
-      <!-- 2. Workspace Security & API Keys Card (Matches bottom-right "Mandatory Payments" card in reference) -->
+      <!-- 2. Project Access & Privacy Card -->
       <Card class="space-y-4 flex-1 flex flex-col justify-between">
         <div class="space-y-3">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-sm font-bold text-[var(--text-primary)]">Workspace Governance</h3>
-              <p class="text-[11px] text-[var(--text-muted)]">Keys & ingestion guardrails</p>
+              <h3 class="text-sm font-bold text-[var(--text-primary)]">Project Access & Privacy</h3>
+              <p class="text-[11px] text-[var(--text-muted)]">API keys & security settings</p>
             </div>
             <a
               href="/app/projects/{projectId}/settings"
               class="w-8 h-8 rounded-full bg-[var(--bg-surface-muted)] hover:bg-[var(--brand-soft)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors"
-              title="Configure Project Settings"
+              title="Open Project Settings"
             >
               <Settings class="w-4 h-4" />
             </a>
@@ -601,7 +604,7 @@
                   <KeyRound class="w-3.5 h-3.5" />
                 </div>
                 <div>
-                  <div class="text-xs font-bold text-[var(--text-primary)]">Active API Keys</div>
+                  <div class="text-xs font-bold text-[var(--text-primary)]">API Keys</div>
                   <div class="text-[10px] font-mono text-[var(--text-muted)]">{primaryKeyPrefix}••••</div>
                 </div>
               </div>
@@ -614,12 +617,12 @@
                   <Zap class="w-3.5 h-3.5" />
                 </div>
                 <div>
-                  <div class="text-xs font-bold text-[var(--text-primary)]">Rate Limit</div>
-                  <div class="text-[10px] text-[var(--text-muted)]">Per-workspace burst cap</div>
+                  <div class="text-xs font-bold text-[var(--text-primary)]">Traffic Limit</div>
+                  <div class="text-[10px] text-[var(--text-muted)]">Max events per second</div>
                 </div>
               </div>
               <span class="text-xs font-mono font-bold text-[var(--text-primary)]">
-                {project?.rate_limit_per_sec || 1000}/s
+                {project?.rate_limit_per_sec || 1000}/sec
               </span>
             </div>
 
@@ -629,12 +632,12 @@
                   <ShieldCheck class="w-3.5 h-3.5" />
                 </div>
                 <div>
-                  <div class="text-xs font-bold text-[var(--text-primary)]">IP Anonymization</div>
-                  <div class="text-[10px] text-[var(--text-muted)]">UU PDP / GDPR privacy</div>
+                  <div class="text-xs font-bold text-[var(--text-primary)]">Visitor Privacy</div>
+                  <div class="text-[10px] text-[var(--text-muted)]">Hide visitor IP addresses</div>
                 </div>
               </div>
               <span class="text-xs font-semibold text-[var(--brand-primary)]">
-                {project?.anonymize_ip ? "Enabled" : "Standard"}
+                {project?.anonymize_ip ? "Protected" : "Standard"}
               </span>
             </div>
           </div>
@@ -650,7 +653,7 @@
     </div>
   </div>
 
-  <!-- Deep Exploration Row: Multi-Step Funnel Explorer & Dynamic Property Breakdown -->
+  <!-- Deep Exploration Row: Step-by-Step Conversion & Breakdown by Detail -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2">
     <FunnelVisualizer
       {funnel}

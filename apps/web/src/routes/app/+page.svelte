@@ -55,13 +55,13 @@
     <div>
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] text-[11px] font-semibold mb-2">
         <ShieldCheck class="w-3.5 h-3.5" />
-        Unique Workspace Registry
+        All Projects
       </div>
       <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-        Telemetry Workspaces
+        Your Projects
       </h1>
       <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-        Select a project to inspect real-time analytics, live streams, funnel conversions, or manage API keys.
+        Select a project to view visitor activity, live events, conversion funnels, or manage project keys.
       </p>
     </div>
 
@@ -92,7 +92,7 @@
   {#if loading}
     <div class="flex flex-col items-center justify-center py-24 gap-3 text-[var(--text-muted)] font-mono text-xs">
       <div class="w-8 h-8 rounded-full border-2 border-emerald-500/20 border-t-[var(--brand-primary)] animate-spin"></div>
-      <span>FETCHING WORKSPACES...</span>
+      <span>LOADING PROJECTS...</span>
     </div>
   {:else if error}
     <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-mono text-rose-600 dark:text-rose-400 flex items-center justify-between">
@@ -107,7 +107,7 @@
       </div>
       <h3 class="text-base font-bold text-[var(--text-primary)]">No projects created yet</h3>
       <p class="text-xs text-[var(--text-secondary)] mt-1 max-w-xs leading-relaxed">
-        Create your first isolated telemetry workspace to receive an ingestion API key and start streaming events.
+        Create your first project to get an API key and start tracking user activity on your app or website.
       </p>
       <div class="mt-5">
         <a href="/app/projects/new">
@@ -156,7 +156,7 @@
                     {/if}
                     {#if project.retention_days}
                       <span class="text-[11px] font-mono {idx === 0 ? 'text-emerald-100/80' : 'text-[var(--text-muted)]'}">
-                        {project.retention_days}d TTL
+                        {project.retention_days}d history
                       </span>
                     {/if}
                   </div>
@@ -172,11 +172,11 @@
               </a>
             </div>
 
-            <!-- Workspace ID & Settings preview -->
+            <!-- Project ID preview -->
             <div
               class="px-3.5 py-2.5 rounded-2xl flex items-center justify-between text-[11px] font-mono {idx === 0 ? 'bg-black/20 text-emerald-100' : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]'}"
             >
-              <span class="opacity-75">WORKSPACE ID</span>
+              <span class="opacity-75">PROJECT ID</span>
               <span class="truncate ml-2 font-semibold">{project.id.slice(0, 8)}...{project.id.slice(-4)}</span>
             </div>
           </div>

@@ -145,7 +145,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       headers,
       credentials: "include",
     });
-  } catch (networkErr) {
+  } catch (networkErr: any) {
+    if (networkErr?.name === "AbortError" || options.signal?.aborted) {
+      throw networkErr;
+    }
     console.error("[Tilik API Network Error]", networkErr);
     throw new ApiError(0, "Unable to reach Tilik server. Please check your connection.");
   }

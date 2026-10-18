@@ -5,7 +5,6 @@
   import {
     userStore,
     getUserAvatar,
-    DEFAULT_AVATAR_PRESETS,
     DEFAULT_USER_AVATAR,
   } from "$lib/user.svelte";
   import Card from "$lib/components/ui/Card.svelte";
@@ -24,7 +23,10 @@
     Sparkles,
     Mail,
     KeyRound,
-    Smartphone
+    Smartphone,
+    ZoomIn,
+    Move,
+    X
   } from "lucide-svelte";
 
   let user = $state<any>(null);
@@ -39,6 +41,17 @@
   let profileMsg = $state<{ type: "success" | "error"; text: string } | null>(null);
   let sendingVerifyEmail = $state(false);
 
+  // Pre-Upload Image Crop states
+  let cropImageEl = $state<HTMLImageElement | null>(null);
+  let cropDataUrl = $state<string | null>(null);
+  let cropZoom = $state(1.2);
+  let cropOffsetX = $state(0);
+  let cropOffsetY = $state(0);
+  let isDraggingCrop = $state(false);
+  let dragStartX = $state(0);
+  let dragStartY = $state(0);
+  let cropCanvasEl = $state<HTMLCanvasElement | null>(null);
+
   // Password Change states
   let currentPassword = $state("");
   let newPassword = $state("");
@@ -47,7 +60,7 @@
   let savingPassword = $state(false);
   let passwordMsg = $state<{ type: "success" | "error"; text: string } | null>(null);
 
-  // Two-Factor Authentication (2FA TOTP) states
+  // Two-Factor Authentication (2FA) states
   let twoFactorPassword = $state("");
   let totpSetupUri = $state("");
   let totpBackupCodes = $state<string[]>([]);
@@ -87,36 +100,119 @@
     loadUserAndSessions();
   });
 
+  function drawCropPreview() {
+    if (!cropCanvasEl || !cropImageEl) return;
+    const ctx = cropCanvasEl.getContext("2d");
+    if (!ctx) return;
+
+    const size = 256;
+    ctx.clearRect(0, 0, size, size);
+
+    const imgW = cropImageEl.naturalWidth || cropImageEl.width || 1;
+    const imgH = cropImageEl.naturalHeight || cropImageEl.height || 1;
+
+    // Base scale so shortest side fills the 256x256 square
+    const baseScale = Math.max(size / imgW, size / imgH);
+    const finalScale = baseScale * cropZoom;
+
+    const drawW = imgW * finalScale;
+    const drawH = imgH * finalScale;
+
+    // Clamp offsets so the image always covers the square
+    const maxOffsetX = Math.max(0, (drawW - size) / 2);
+    const maxOffsetY = Math.max(0, (drawH - size) / 2);
+    const clampedX = Math.max(-maxOffsetX, Math.min(maxOffsetX, cropOffsetX));
+    const clampedY = Math.max(-maxOffsetY, Math.min(maxOffsetY, cropOffsetY));
+
+    const dx = (size - drawW) / 2 + clampedX;
+    const dy = (size - drawH) / 2 + clampedY;
+
+    ctx.fillStyle = "#0F1B15";
+    ctx.fillRect(0, 0, size, size);
+    ctx.drawImage(cropImageEl, dx, dy, drawW, drawH);
+  }
+
+  $effect(() => {
+    // Re-render crop preview whenever zoom, pan offset, or image changes
+    if (cropDataUrl && cropImageEl && cropCanvasEl) {
+      void cropZoom;
+      void cropOffsetX;
+      void cropOffsetY;
+      drawCropPreview();
+    }
+  });
+
   function handleFileUpload(e: Event) {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      profileMsg = { type: "error", text: "Please select a valid image file (PNG, JPG, WebP)." };
+      profileMsg = { type: "error", text: "Please choose an image file (PNG, JPG, or WebP)." };
+      input.value = "";
       return;
     }
 
     const reader = new FileReader();
     reader.onload = () => {
+      const dataUrl = reader.result as string;
       const img = new Image();
       img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const size = 160;
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          const minDim = Math.min(img.width, img.height);
-          const sx = (img.width - minDim) / 2;
-          const sy = (img.height - minDim) / 2;
-          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
-          avatarUrl = canvas.toDataURL("image/jpeg", 0.85);
-        }
+        cropImageEl = img;
+        cropZoom = 1.15;
+        cropOffsetX = 0;
+        cropOffsetY = 0;
+        cropDataUrl = dataUrl;
+        profileMsg = null;
+        requestAnimationFrame(() => drawCropPreview());
       };
-      img.src = reader.result as string;
+      img.src = dataUrl;
     };
     reader.readAsDataURL(file);
+    input.value = "";
+  }
+
+  function handleCropPointerDown(e: PointerEvent) {
+    isDraggingCrop = true;
+    dragStartX = e.clientX - cropOffsetX;
+    dragStartY = e.clientY - cropOffsetY;
+    (e.currentTarget as HTMLElement)?.setPointerCapture?.(e.pointerId);
+  }
+
+  function handleCropPointerMove(e: PointerEvent) {
+    if (!isDraggingCrop || !cropImageEl) return;
+    const size = 256;
+    const imgW = cropImageEl.naturalWidth || 1;
+    const imgH = cropImageEl.naturalHeight || 1;
+    const baseScale = Math.max(size / imgW, size / imgH);
+    const drawW = imgW * baseScale * cropZoom;
+    const drawH = imgH * baseScale * cropZoom;
+    const maxOffsetX = Math.max(0, (drawW - size) / 2);
+    const maxOffsetY = Math.max(0, (drawH - size) / 2);
+
+    cropOffsetX = Math.max(-maxOffsetX, Math.min(maxOffsetX, e.clientX - dragStartX));
+    cropOffsetY = Math.max(-maxOffsetY, Math.min(maxOffsetY, e.clientY - dragStartY));
+  }
+
+  function handleCropPointerUp() {
+    isDraggingCrop = false;
+  }
+
+  function applyCroppedPhoto() {
+    if (!cropCanvasEl) return;
+    drawCropPreview();
+    avatarUrl = cropCanvasEl.toDataURL("image/jpeg", 0.9);
+    cropDataUrl = null;
+    cropImageEl = null;
+    profileMsg = {
+      type: "success",
+      text: "Photo adjusted! Click 'Save Profile Changes' below to save your new picture."
+    };
+  }
+
+  function cancelCropPhoto() {
+    cropDataUrl = null;
+    cropImageEl = null;
   }
 
   async function handleSaveProfile(e: SubmitEvent) {
@@ -126,6 +222,14 @@
     if (!trimmedName) {
       profileMsg = { type: "error", text: "Display name cannot be empty." };
       return;
+    }
+
+    // If user is still in crop mode without clicking Apply, apply it automatically
+    if (cropDataUrl && cropCanvasEl) {
+      drawCropPreview();
+      avatarUrl = cropCanvasEl.toDataURL("image/jpeg", 0.9);
+      cropDataUrl = null;
+      cropImageEl = null;
     }
 
     const finalImage = avatarUrl.trim() || DEFAULT_USER_AVATAR;
@@ -144,7 +248,7 @@
       } else {
         user = { ...user, name: trimmedName, image: finalImage };
         userStore.patch({ name: trimmedName, image: finalImage });
-        profileMsg = { type: "success", text: "Profile photo and display name updated immediately." };
+        profileMsg = { type: "success", text: "Your photo and display name have been saved." };
       }
     } catch (err: any) {
       profileMsg = {
@@ -167,7 +271,7 @@
       });
       profileMsg = {
         type: "success",
-        text: "Verification link sent! Check your email or the Outbox tab in Workspace Settings."
+        text: "Verification link sent! Check your inbox to confirm your email."
       };
     } catch {
       profileMsg = {
@@ -184,7 +288,7 @@
     passwordMsg = null;
 
     if (!currentPassword || !newPassword) {
-      passwordMsg = { type: "error", text: "Please fill in both current and new passwords." };
+      passwordMsg = { type: "error", text: "Please fill in both your current and new passwords." };
       return;
     }
     if (newPassword.length < 8) {
@@ -213,7 +317,7 @@
         currentPassword = "";
         newPassword = "";
         confirmPassword = "";
-        passwordMsg = { type: "success", text: "Password updated successfully." };
+        passwordMsg = { type: "success", text: "Your password has been updated." };
         await loadUserAndSessions();
       }
     } catch (err: any) {
@@ -230,7 +334,7 @@
     e.preventDefault();
     twoFactorMsg = null;
     if (!twoFactorPassword) {
-      twoFactorMsg = { type: "error", text: "Enter your current password to configure 2FA." };
+      twoFactorMsg = { type: "error", text: "Enter your current password to set up 2-Step Verification." };
       return;
     }
 
@@ -240,18 +344,18 @@
         password: twoFactorPassword,
       });
       if (res?.error) {
-        twoFactorMsg = { type: "error", text: "Incorrect password. Unable to enable 2FA." };
+        twoFactorMsg = { type: "error", text: "Incorrect password. Unable to start 2-Step Verification." };
       } else if (res?.data && "totpURI" in res.data) {
         totpSetupUri = res.data.totpURI || "";
         totpBackupCodes = res.data.backupCodes || [];
         twoFactorPassword = "";
         twoFactorMsg = {
           type: "success",
-          text: "Scan/add the TOTP URI in your authenticator app and enter a 6-digit code below to activate 2FA."
+          text: "Add the setup key below to your authenticator app, then enter the 6-digit code to finish."
         };
       }
     } catch {
-      twoFactorMsg = { type: "error", text: "Unable to initialize 2FA setup right now." };
+      twoFactorMsg = { type: "error", text: "Unable to start 2-Step Verification right now." };
     } finally {
       twoFactorLoading = false;
     }
@@ -266,16 +370,16 @@
         code: totpVerifyCode.trim(),
       });
       if (res?.error) {
-        twoFactorMsg = { type: "error", text: "Invalid 6-digit TOTP code. Check your authenticator clock." };
+        twoFactorMsg = { type: "error", text: "Invalid 6-digit code. Please check your authenticator app and try again." };
       } else {
         user = { ...user, twoFactorEnabled: true };
         userStore.patch({ twoFactorEnabled: true });
         totpSetupUri = "";
         totpVerifyCode = "";
-        twoFactorMsg = { type: "success", text: "Two-Factor Authentication (2FA) is now active on your account!" };
+        twoFactorMsg = { type: "success", text: "2-Step Verification is now active on your account!" };
       }
     } catch {
-      twoFactorMsg = { type: "error", text: "Unable to verify TOTP code." };
+      twoFactorMsg = { type: "error", text: "Unable to verify the 6-digit code." };
     } finally {
       twoFactorLoading = false;
     }
@@ -285,7 +389,7 @@
     e.preventDefault();
     twoFactorMsg = null;
     if (!twoFactorPassword) {
-      twoFactorMsg = { type: "error", text: "Enter your password to disable 2FA." };
+      twoFactorMsg = { type: "error", text: "Enter your password to turn off 2-Step Verification." };
       return;
     }
     twoFactorLoading = true;
@@ -294,17 +398,17 @@
         password: twoFactorPassword,
       });
       if (res?.error) {
-        twoFactorMsg = { type: "error", text: "Incorrect password. Could not disable 2FA." };
+        twoFactorMsg = { type: "error", text: "Incorrect password. Could not turn off 2-Step Verification." };
       } else {
         user = { ...user, twoFactorEnabled: false };
         userStore.patch({ twoFactorEnabled: false });
         twoFactorPassword = "";
         totpSetupUri = "";
         totpBackupCodes = [];
-        twoFactorMsg = { type: "success", text: "Two-Factor Authentication has been disabled." };
+        twoFactorMsg = { type: "success", text: "2-Step Verification has been turned off." };
       }
     } catch {
-      twoFactorMsg = { type: "error", text: "Unable to disable 2FA right now." };
+      twoFactorMsg = { type: "error", text: "Unable to turn off 2-Step Verification right now." };
     } finally {
       twoFactorLoading = false;
     }
@@ -332,24 +436,24 @@
   <div>
     <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] text-[11px] font-semibold mb-2">
       <Sparkles class="w-3.5 h-3.5" />
-      Personal Account Scope
+      Your Account
     </div>
     <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
       Profile & Security
     </h1>
     <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-      Manage your personal avatar, display name, password credentials, Two-Factor Authentication (2FA), and active browser sessions.
+      Update your profile photo, display name, password, 2-Step Verification, and signed-in devices.
     </p>
   </div>
 
   {#if loading}
     <div class="p-16 text-center text-xs font-mono text-[var(--text-muted)]">
-      LOADING ACCOUNT PROFILE...
+      LOADING YOUR PROFILE...
     </div>
   {:else if user}
     <!-- Balanced 12-Column Bento Layout -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- LEFT COLUMN (8 cols): Profile Identity, Change Password, and 2FA TOTP -->
+      <!-- LEFT COLUMN (8 cols): Profile Identity, Change Password, and 2-Step Verification -->
       <div class="lg:col-span-8 space-y-6">
         <!-- 1. PROFILE PHOTO & PERSONAL IDENTITY CARD -->
         <Card>
@@ -358,10 +462,10 @@
               <div>
                 <h2 class="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                   <User class="w-4 h-4 text-[var(--brand-primary)]" />
-                  Profile Photo & Identity
+                  Profile Photo & Name
                 </h2>
                 <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Changes saved here immediately update your avatar and name across the entire workspace.
+                  Personalize how your name and photo appear across your workspace.
                 </p>
               </div>
               <div class="flex items-center gap-2">
@@ -393,74 +497,162 @@
               </div>
             {/if}
 
-            <!-- Avatar Preview & Upload Controls -->
-            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-6 p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)]">
-              <div class="relative group shrink-0">
-                <img
-                  src={previewAvatarSrc}
-                  alt={displayName || "Profile Avatar"}
-                  class="w-20 h-20 rounded-full object-cover border-2 border-[var(--brand-primary)] shadow-xs"
-                />
-                <label
-                  for="avatarFileInput"
-                  class="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-xs flex items-center justify-center text-[var(--brand-primary)] hover:scale-105 transition-transform cursor-pointer"
-                  title="Upload custom photo"
-                >
-                  <Camera class="w-4 h-4" />
-                </label>
-                <input
-                  id="avatarFileInput"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onchange={handleFileUpload}
-                  class="hidden"
-                />
-              </div>
-
-              <div class="space-y-3 flex-1">
-                <div>
-                  <div class="text-sm font-bold text-[var(--text-primary)]">Profile Picture</div>
-                  <p class="text-xs text-[var(--text-secondary)]">
-                    Upload a custom photo (PNG/JPG, automatically cropped to 160×160) or select a default Tilik avatar preset.
-                  </p>
+            <!-- Interactive Pre-Upload Image Crop State (shown when user picks a file) -->
+            {#if cropDataUrl}
+              <div class="p-5 rounded-2xl bg-[var(--bg-surface-muted)] border-2 border-[var(--brand-primary)]/40 space-y-4">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                      <Move class="w-4 h-4 text-[var(--brand-primary)]" />
+                      Crop & Adjust Your Photo
+                    </div>
+                    <p class="text-xs text-[var(--text-secondary)]">
+                      Drag the photo to reposition and use the slider to zoom in or out before applying.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onclick={cancelCropPhoto}
+                    class="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
+                    title="Cancel crop"
+                  >
+                    <X class="w-4 h-4" />
+                  </button>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-col sm:flex-row items-center gap-6">
+                  <!-- Interactive 176x176 Circular Crop Viewport backed by 256x256 Canvas -->
+                  <div
+                    class="relative w-44 h-44 rounded-full overflow-hidden border-2 border-[var(--brand-primary)] shadow-md cursor-grab active:cursor-grabbing select-none shrink-0 touch-none bg-[#0F1B15]"
+                    onpointerdown={handleCropPointerDown}
+                    onpointermove={handleCropPointerMove}
+                    onpointerup={handleCropPointerUp}
+                    onpointercancel={handleCropPointerUp}
+                    role="slider"
+                    tabindex="0"
+                    aria-label="Drag to reposition profile photo"
+                    aria-valuenow={Math.round(cropZoom * 100)}
+                  >
+                    <canvas
+                      bind:this={cropCanvasEl}
+                      width={256}
+                      height={256}
+                      class="w-full h-full object-cover pointer-events-none"
+                    ></canvas>
+                    <div class="absolute inset-0 rounded-full ring-1 ring-inset ring-white/20 pointer-events-none"></div>
+                  </div>
+
+                  <!-- Zoom Controls & Action Buttons -->
+                  <div class="flex-1 w-full space-y-4">
+                    <div class="space-y-2">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                          <ZoomIn class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                          Zoom Level
+                        </span>
+                        <span class="font-mono font-bold text-[var(--text-primary)]">
+                          {Math.round(cropZoom * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="1"
+                        max="3"
+                        step="0.02"
+                        bind:value={cropZoom}
+                        class="w-full accent-[var(--brand-primary)] cursor-pointer"
+                      />
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                      <Button type="button" variant="primary" size="sm" onclick={applyCroppedPhoto}>
+                        <Check class="w-3.5 h-3.5" />
+                        Apply Crop
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onclick={() => {
+                          cropZoom = 1.15;
+                          cropOffsetX = 0;
+                          cropOffsetY = 0;
+                        }}
+                      >
+                        Reset Position
+                      </Button>
+                      <button
+                        type="button"
+                        onclick={cancelCropPhoto}
+                        class="px-3 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            {:else}
+              <!-- Standard Avatar Preview & Upload Controls (No Extra Preset Buttons) -->
+              <div class="flex flex-col sm:flex-row items-start sm:items-center gap-6 p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)]">
+                <div class="relative group shrink-0">
+                  <img
+                    src={previewAvatarSrc}
+                    alt={displayName || "Profile Avatar"}
+                    class="w-20 h-20 rounded-full object-cover border-2 border-[var(--brand-primary)] shadow-xs"
+                  />
                   <label
                     for="avatarFileInput"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--brand-primary)] transition-colors cursor-pointer"
+                    class="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-xs flex items-center justify-center text-[var(--brand-primary)] hover:scale-105 transition-transform cursor-pointer"
+                    title="Upload custom photo"
                   >
-                    <Upload class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                    Upload Photo
+                    <Camera class="w-4 h-4" />
                   </label>
+                </div>
 
-                  {#each DEFAULT_AVATAR_PRESETS as preset}
-                    <button
-                      type="button"
-                      onclick={() => (avatarUrl = preset.url)}
-                      class="px-3 py-1.5 rounded-full text-xs font-medium bg-[var(--bg-surface)] border {avatarUrl === preset.url ? 'border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold' : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'} hover:text-[var(--brand-primary)] cursor-pointer transition-colors"
-                    >
-                      {preset.label} Preset
-                    </button>
-                  {/each}
+                <div class="space-y-3 flex-1">
+                  <div>
+                    <div class="text-sm font-bold text-[var(--text-primary)]">Profile Picture</div>
+                    <p class="text-xs text-[var(--text-secondary)]">
+                      Upload a photo from your device (PNG, JPG, or WebP). You can crop and zoom before saving.
+                    </p>
+                  </div>
 
-                  {#if avatarUrl && avatarUrl !== DEFAULT_USER_AVATAR}
-                    <button
-                      type="button"
-                      onclick={() => (avatarUrl = DEFAULT_USER_AVATAR)}
-                      class="px-3 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <label
+                      for="avatarFileInput"
+                      class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--brand-primary)] transition-colors cursor-pointer"
                     >
-                      Reset to Default
-                    </button>
-                  {/if}
+                      <Upload class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                      Upload Photo
+                    </label>
+
+                    {#if avatarUrl && avatarUrl !== DEFAULT_USER_AVATAR}
+                      <button
+                        type="button"
+                        onclick={() => (avatarUrl = DEFAULT_USER_AVATAR)}
+                        class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-rose-600 cursor-pointer transition-colors"
+                      >
+                        Remove Custom Photo
+                      </button>
+                    {/if}
+                  </div>
                 </div>
               </div>
-            </div>
+            {/if}
+
+            <input
+              id="avatarFileInput"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onchange={handleFileUpload}
+              class="hidden"
+            />
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div class="space-y-1.5">
                 <label for="displayNameInput" class="text-xs font-semibold text-[var(--text-secondary)]">
-                  Full Display Name
+                  Display Name
                 </label>
                 <input
                   id="displayNameInput"
@@ -474,7 +666,7 @@
 
               <div class="space-y-1.5">
                 <label for="emailReadonly" class="text-xs font-semibold text-[var(--text-secondary)]">
-                  Primary Email Address
+                  Email Address
                 </label>
                 <input
                   id="emailReadonly"
@@ -503,7 +695,7 @@
                 Change Password
               </h2>
               <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                Update your account password. Use at least 8 characters with a strong combination.
+                Choose a strong password with at least 8 characters to keep your account safe.
               </p>
             </div>
 
@@ -537,7 +729,7 @@
 
               <div class="space-y-1.5">
                 <label for="newPwd" class="text-xs font-semibold text-[var(--text-secondary)]">
-                  New Password (min 8 chars)
+                  New Password (8+ characters)
                 </label>
                 <input
                   id="newPwd"
@@ -573,7 +765,7 @@
                   bind:checked={revokeOthersOnPwd}
                   class="w-4 h-4 accent-[var(--brand-primary)] rounded"
                 />
-                <span>Sign out all other active devices after updating password</span>
+                <span>Sign out of all other devices after changing password</span>
               </label>
 
               <Button type="submit" variant="primary" size="md" loading={savingPassword}>
@@ -583,22 +775,22 @@
           </form>
         </Card>
 
-        <!-- 3. TWO-FACTOR AUTHENTICATION (2FA TOTP) CARD -->
+        <!-- 3. TWO-STEP VERIFICATION (2FA) CARD -->
         <Card class="space-y-5">
           <div class="pb-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
             <div>
               <h2 class="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                 <Smartphone class="w-4 h-4 text-[var(--brand-primary)]" />
-                Two-Factor Authentication (2FA TOTP)
+                2-Step Verification (2FA)
               </h2>
               <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                Protect your account with an authenticator app (Google Authenticator, Authy, 1Password).
+                Add an extra layer of security using Google Authenticator, 1Password, or Authy.
               </p>
             </div>
             {#if user.twoFactorEnabled}
-              <Badge variant="emerald" pulse={true}>2FA Enabled</Badge>
+              <Badge variant="emerald" pulse={true}>Active</Badge>
             {:else}
-              <Badge variant="neutral">Not Configured</Badge>
+              <Badge variant="neutral">Off</Badge>
             {/if}
           </div>
 
@@ -618,9 +810,9 @@
           {#if totpSetupUri}
             <div class="p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] space-y-4">
               <div>
-                <div class="text-xs font-bold text-[var(--text-primary)]">1. Add TOTP Key to Authenticator App</div>
+                <div class="text-xs font-bold text-[var(--text-primary)]">1. Connect Your Authenticator App</div>
                 <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                  Copy this <code class="font-mono">otpauth://</code> URI into your authenticator app:
+                  Copy and add this setup link into your authenticator app:
                 </p>
                 <code class="block mt-2 p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--brand-primary)] break-all select-all">
                   {totpSetupUri}
@@ -629,7 +821,7 @@
 
               {#if totpBackupCodes.length > 0}
                 <div>
-                  <div class="text-xs font-bold text-[var(--text-primary)]">2. Save Recovery Backup Codes</div>
+                  <div class="text-xs font-bold text-[var(--text-primary)]">2. Save Your Backup Recovery Codes</div>
                   <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
                     {#each totpBackupCodes as code}
                       <code class="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-center text-[var(--text-primary)]">
@@ -650,7 +842,7 @@
                   class="px-4 py-2 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-sm font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
                 />
                 <Button variant="primary" size="md" onclick={handleVerify2FASetup} loading={twoFactorLoading}>
-                  Verify & Activate 2FA
+                  Verify & Turn On
                 </Button>
               </div>
             </div>
@@ -658,7 +850,7 @@
             <form onsubmit={handleEnable2FA} class="flex flex-col sm:flex-row items-stretch sm:items-end gap-4">
               <div class="flex-1 space-y-1.5">
                 <label for="enable2faPwd" class="text-xs font-semibold text-[var(--text-secondary)]">
-                  Confirm Current Password to Generate 2FA Secret
+                  Enter Your Password to Set Up 2-Step Verification
                 </label>
                 <input
                   id="enable2faPwd"
@@ -670,14 +862,14 @@
                 />
               </div>
               <Button type="submit" variant="secondary" size="md" loading={twoFactorLoading}>
-                Setup 2FA Authenticator
+                Set Up 2FA
               </Button>
             </form>
           {:else}
             <form onsubmit={handleDisable2FA} class="flex flex-col sm:flex-row items-stretch sm:items-end gap-4">
               <div class="flex-1 space-y-1.5">
                 <label for="disable2faPwd" class="text-xs font-semibold text-[var(--text-secondary)]">
-                  Confirm Password to Disable 2FA
+                  Enter Your Password to Turn Off 2-Step Verification
                 </label>
                 <input
                   id="disable2faPwd"
@@ -689,14 +881,14 @@
                 />
               </div>
               <Button type="submit" variant="danger" size="md" loading={twoFactorLoading}>
-                Disable 2FA
+                Turn Off 2FA
               </Button>
             </form>
           {/if}
         </Card>
       </div>
 
-      <!-- RIGHT COLUMN (4 cols): Live Identity Card Preview & Active Sessions -->
+      <!-- RIGHT COLUMN (4 cols): Live Identity Card Preview & Signed-In Devices -->
       <div class="lg:col-span-4 space-y-6">
         <!-- Live Identity Card Preview -->
         <div class="rounded-[24px] bg-gradient-to-br from-[#127852] via-[#106B49] to-[#0C5439] text-white p-6 shadow-[var(--shadow-bento)] space-y-5 relative overflow-hidden">
@@ -713,7 +905,7 @@
                 {user.role || "Workspace Owner"}
               </span>
               <h3 class="text-lg font-extrabold truncate">
-                {displayName || user.name || "Developer"}
+                {displayName || user.name || "Member"}
               </h3>
               <p class="text-xs text-emerald-100/80 truncate font-mono">{user.email}</p>
             </div>
@@ -723,14 +915,14 @@
             <div class="p-3 rounded-2xl bg-white/10">
               <div class="text-[10px] text-emerald-100/75 flex items-center gap-1">
                 <Mail class="w-3 h-3" />
-                2FA Status
+                2FA Protection
               </div>
-              <div class="font-bold mt-0.5">{user.twoFactorEnabled ? "Protected (TOTP)" : "Standard"}</div>
+              <div class="font-bold mt-0.5">{user.twoFactorEnabled ? "Protected" : "Standard"}</div>
             </div>
             <div class="p-3 rounded-2xl bg-white/10">
               <div class="text-[10px] text-emerald-100/75 flex items-center gap-1">
                 <KeyRound class="w-3 h-3" />
-                Active Sessions
+                Signed-In Devices
               </div>
               <div class="font-bold mt-0.5">{sessions.length || 1} Device(s)</div>
             </div>
@@ -743,10 +935,10 @@
             <div>
               <h2 class="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
                 <ShieldCheck class="w-4 h-4 text-[var(--brand-primary)]" />
-                Active Devices
+                Signed-In Devices
               </h2>
               <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                Signed-in browser sessions
+                Browsers currently logged into your account
               </p>
             </div>
             <Badge variant="neutral">{sessions.length || 1} active</Badge>
@@ -759,11 +951,11 @@
                   <Monitor class="w-4 h-4" />
                 </div>
                 <div>
-                  <div class="font-bold text-[var(--text-primary)]">Current Web Browser</div>
-                  <div class="text-[11px] font-mono text-[var(--text-muted)]">Active session</div>
+                  <div class="font-bold text-[var(--text-primary)]">This Web Browser</div>
+                  <div class="text-[11px] font-mono text-[var(--text-muted)]">Active now</div>
                 </div>
               </div>
-              <Badge variant="emerald" pulse={true}>Current</Badge>
+              <Badge variant="emerald" pulse={true}>This Device</Badge>
             </div>
           {:else}
             <div class="divide-y divide-[var(--border-subtle)]">
@@ -777,10 +969,10 @@
                     <div class="min-w-0">
                       <div class="flex items-center gap-1.5">
                         <span class="text-xs font-bold text-[var(--text-primary)] truncate">
-                          {s.userAgent ? s.userAgent.split(" ")[0] : "Browser Session"}
+                          {s.userAgent ? s.userAgent.split(" ")[0] : "Web Browser"}
                         </span>
                         {#if isCurrent}
-                          <Badge variant="emerald" pulse={true}>Current</Badge>
+                          <Badge variant="emerald" pulse={true}>This Device</Badge>
                         {/if}
                       </div>
                       <div class="text-[10px] font-mono text-[var(--text-muted)] truncate">

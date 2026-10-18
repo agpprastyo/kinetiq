@@ -89,27 +89,27 @@
         Back to Dashboard
       </a>
       <h1 class="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] flex items-center gap-2 mt-1">
-        Live Stream Tail
+        Live Activity Feed
         {#if project}
           <span class="text-[var(--text-muted)] font-normal text-base">— {project.name}</span>
         {/if}
       </h1>
       <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-        Real-time Server-Sent Events (SSE) telemetry pipeline powered by Redis Pub/Sub.
+        Watch visitor actions arrive in real time as people use your website or app.
       </p>
     </div>
 
     <!-- Live Status Pill & Action Buttons -->
     <div class="flex items-center gap-2.5">
       <Badge variant={isPaused ? "amber" : "emerald"} pulse={!isPaused}>
-        {isPaused ? "STREAM PAUSED" : "LIVE STREAMING"}
+        {isPaused ? "PAUSED" : "LIVE"}
       </Badge>
 
       <Button
         variant="secondary"
         size="md"
         onclick={togglePause}
-        title={isPaused ? "Resume event stream" : "Pause event stream"}
+        title={isPaused ? "Resume live feed" : "Pause live feed"}
       >
         {#if isPaused}
           <Play class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
@@ -124,7 +124,7 @@
         variant="secondary"
         size="md"
         onclick={clearEvents}
-        title="Clear event buffer"
+        title="Clear activity list"
       >
         <Trash2 class="w-3.5 h-3.5 text-[var(--text-muted)] hover:text-rose-500" />
         Clear
@@ -139,13 +139,13 @@
       <input
         type="text"
         bind:value={filterText}
-        placeholder="Filter by event name or distinct ID..."
+        placeholder="Search by activity name or user..."
         class="w-full pl-10 pr-4 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--brand-primary)] shadow-[var(--shadow-pill)] transition-colors"
       />
     </div>
 
     <div class="text-xs font-mono text-[var(--text-muted)]">
-      Buffer: <span class="text-[var(--text-primary)] font-bold">{filteredEvents.length}</span> / {events.length}
+      Showing: <span class="text-[var(--text-primary)] font-bold">{filteredEvents.length}</span> / {events.length}
     </div>
   </div>
 
@@ -157,9 +157,9 @@
           <Radio class="w-5 h-5 animate-pulse" />
         </div>
         <div>
-          <h3 class="text-sm font-bold text-[var(--text-primary)]">Listening for incoming events...</h3>
+          <h3 class="text-sm font-bold text-[var(--text-primary)]">Waiting for live activity...</h3>
           <p class="text-xs text-[var(--text-secondary)] mt-1 max-w-sm">
-            Send an event using your Tilik API key or click "Send Test Event" in Project Settings to watch events arrive in real time.
+            As soon as someone interacts with your app—or when you click "Send Test Event" in Project Settings—you will see it appear here live.
           </p>
         </div>
       </div>
@@ -169,10 +169,10 @@
           <thead class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
             <tr>
               <th class="w-8 px-4 py-3"></th>
-              <th class="px-4 py-3">Timestamp</th>
-              <th class="px-4 py-3">Event Name</th>
-              <th class="px-4 py-3">Distinct ID</th>
-              <th class="px-4 py-3">Payload Summary</th>
+              <th class="px-4 py-3">Time</th>
+              <th class="px-4 py-3">Activity</th>
+              <th class="px-4 py-3">User / Visitor</th>
+              <th class="px-4 py-3">Details</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-[var(--border-subtle)]">
@@ -209,8 +209,8 @@
                   <td colspan="5" class="px-6 py-4">
                     <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
                       <div class="flex items-center justify-between text-[11px] text-[var(--text-muted)] pb-1 border-b border-[var(--border-subtle)]">
-                        <span>Full Event Payload</span>
-                        <span>Event ID: {evt.event_id || "-"}</span>
+                        <span>Activity Details</span>
+                        <span>ID: {evt.event_id || "-"}</span>
                       </div>
                       <JsonViewer
                         value={{

@@ -12,7 +12,7 @@
 | Fase | Fokus Utama | Status | Progress |
 | :--- | :--- | :---: | :---: |
 | **Fase 0** | Core UX Remediation, Soft-Emerald Bento Redesign, 3-Tier Navigation, Profile & Project Settings Overhaul | ✅ **SELESAI** | **100%** |
-| **Fase 1** | Full SDK Rebrand (`@tilik/sdk`), Bilingual Commercial Landing Page (ID/EN) & 1-Click Self-Hosted Docker | 🟡 **SEBAGIAN (35%)** | **35%** |
+| **Fase 1** | Full SDK Rebrand (`@tilik/sdk`), Bilingual Commercial Landing Page (ID/EN) & 1-Click Self-Hosted Docker | ✅ **SELESAI** | **100%** |
 | **Fase 2** | Better-Auth 5 Plugins, Multi-Tenant Workspace/Project RBAC Invites & Transactional Mailer | 🟢 **HAMPIR SELESAI (85%)** | **85%** |
 | **Fase 3** | End-to-End Alerting Engine (Slack/Discord/Telegram/Webhook) & Real-Time Onboarding Detector | ⏳ **BELUM DIMULAI** | **0%** |
 | **Fase 4** | Cloud Monetization — Polymorphic Payment Gateway (Midtrans/Xendit + Stripe) & Redis Quota Enforcement | 🟡 **UI SIAP / BACKEND PENDING (25%)** | **25%** |
@@ -22,13 +22,22 @@
 
 ## ✅ Fase 0: Core UX Remediation, Bento Dashboard Redesign & Project Settings Overhaul *(100% SELESAI)*
 
-- [x] **1. Redesign Dashboard Bergaya "Quixotic" Soft-Emerald Bento UI** (`apps/web/src/routes/app/+layout.svelte`, `apps/web/src/routes/app/projects/[projectId]/+page.svelte`)
+- [x] **1. Redesign Dashboard Bergaya "Quixotic" Soft-Emerald Bento UI** (`apps/web/src/routes/app/+layout.svelte`, `apps/web/src/routes/app/projects/[projectId]/+page.svelte`) + Glassmorphism Topbar saat di-scroll + Bahasa UI ramah pengguna umum.
 - [x] **2. Reformasi Shadow & Keseimbangan Layout 12-Kolom (Anti-Bolong di Kanan)** (`apps/web/src/app.css`)
 - [x] **3. Arsitektur Navigasi & Settings 3-Tier (Workspace vs Project vs Personal Account)**
-- [x] **4. Reactive Profile Store & Default Profile Picture** (`apps/web/src/lib/user.svelte.ts`, `apps/web/src/routes/app/profile/+page.svelte`)
+- [x] **4. Reactive Profile Store, Default Profile Picture & Interactive Pre-Upload Image Cropper** (`apps/web/src/lib/user.svelte.ts`, `apps/web/src/routes/app/profile/+page.svelte`)
 - [x] **5. Validasi Nama Project Unik & Perbaikan `/app/projects/new`** (`migrations/app/000006_phase0_project_settings_and_multi_keys.up.sql`)
 - [x] **6. Overhaul Project Settings (`/app/projects/[projectId]/settings`) & Sanitasi Error Server** (`apps/web/src/lib/api.ts`, `apps/api/internal/project/handler.go`)
 - [x] **7. Redesign Halaman Autentikasi Anti-AI-Slop** (`apps/web/src/lib/components/ui/AuthShell.svelte`, `/login`, `/signup`, `/forgot-password`) dengan SVG resmi Google/GitHub dan *syntax highlighting* ala Carbon.sh yang mengikuti tema Terang & Gelap.
+
+---
+
+## ✅ Fase 1: Full SDK Rebrand, Bilingual Commercial Landing Page (ID/EN) & 1-Click Self-Hosted Docker *(100% SELESAI)*
+
+- [x] **API Key Generator `tlk_live_` & Web UI Rebrand ke Tilik**
+- [x] **1. Rebrand Package SDK (`packages/sdk`) menjadi `@tilik/sdk`** (`Tilik` / `TilikClient` dengan metode `track()`, `identify()`, `flush()`, serta backward-compatibility alias `StreamPulseClient`)
+- [x] **2. High-Converting Bilingual Landing Page (`apps/web/src/routes/+page.svelte`)** (Bahasa Indonesia & English + Simulasi Live Event Interaktif + Toggle Harga IDR/USD)
+- [x] **3. 1-Click Self-Hosted Docker Compose (`docker-compose.selfhost.yml` + `apps/api/Dockerfile`, `apps/auth/Dockerfile`, `apps/web/Dockerfile`)**
 
 ---
 
@@ -45,15 +54,6 @@
 - [ ] **3. Sisa Pekerjaan Fase 2 (15%)**:
   - Enforcement akses `member` (Workspace & Project RBAC) di endpoint Go API (`apps/api`) sehingga user yang di-invite ke Workspace atau Project langsung dapat mengakses project terkait sesuai rolenya (`owner`, `admin`, `viewer`).
   - Adapter pengiriman email produksi (`SMTP` / `Resend`) di samping `auth_email_outbox`.
-
----
-
-## 🔜 Fase 1: Full SDK Rebrand, Bilingual Commercial Landing Page (ID/EN) & 1-Click Self-Hosted Docker *(Target Berikutnya — 35%)*
-
-- [x] **API Key Generator `tlk_live_` & Web UI Rebrand ke Tilik**
-- [ ] **1. Rebrand Package SDK (`packages/sdk`) menjadi `@tilik/sdk`**
-- [ ] **2. High-Converting Bilingual Landing Page (`apps/web/src/routes/+page.svelte`)** (Bahasa Indonesia & English + Simulasi Live Event Interaktif + Toggle Harga IDR/USD)
-- [ ] **3. 1-Click Self-Hosted Docker Compose (`docker-compose.selfhost.yml`)**
 
 ---
 

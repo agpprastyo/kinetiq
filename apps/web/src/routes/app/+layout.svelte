@@ -114,9 +114,12 @@
     Boolean(activeRouteProjectId && pathname === `/app/projects/${activeRouteProjectId}/settings`)
   );
   const isProfileActive = $derived(pathname.startsWith("/app/profile"));
+  let scrollY = $state(0);
+  const isScrolled = $derived(scrollY > 16);
 </script>
 
 <svelte:window
+  bind:scrollY
   onclick={(e) => {
     const target = e.target as HTMLElement;
     if (!target.closest("#project-switcher-container")) {
@@ -128,15 +131,23 @@
 {#if loading}
   <div class="flex flex-col items-center justify-center min-h-screen gap-3 text-[var(--text-muted)] bg-[var(--bg-canvas)]">
     <div class="w-9 h-9 rounded-full border-2 border-emerald-500/20 border-t-[var(--brand-primary)] animate-spin"></div>
-    <span class="text-xs font-mono tracking-wider text-[var(--text-muted)]">LOADING TILIK WORKSPACE...</span>
+    <span class="text-xs font-medium text-[var(--text-muted)]">Opening your workspace...</span>
   </div>
 {:else if user}
   <div class="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] font-sans">
-    <!-- Floating Top Pill Bar -->
-    <div class="sticky top-0 z-40 px-4 sm:px-6 pt-4 pb-2 bg-[var(--bg-canvas)]/85 backdrop-blur-md">
-      <header class="max-w-[1440px] mx-auto rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-6 py-2.5 shadow-[var(--shadow-pill)] flex items-center justify-between gap-4">
+    <!-- Top Bar: Fixed at top, full-width flush header -> Smoothly morphs into Floating Glassmorphism Pill on scroll -->
+    <div
+      class="fixed top-0 inset-x-0 z-50 pointer-events-none transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] {isScrolled
+        ? 'px-4 sm:px-6 pt-3 pb-2'
+        : 'px-0 pt-0 pb-0'}"
+    >
+      <header
+        class="pointer-events-auto mx-auto flex items-center justify-between gap-4 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] {isScrolled
+          ? 'max-w-[1320px] rounded-full px-4 sm:px-6 py-2.5 bg-[var(--bg-surface)]/78 backdrop-blur-xl backdrop-saturate-150 border border-[var(--border-hover)] shadow-[var(--shadow-dropdown)]'
+          : 'max-w-full rounded-none px-4 sm:px-8 py-3.5 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] shadow-none'}"
+      >
         <!-- Left: Brand Identity & Workspace / Project Scope Switcher -->
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 shrink-0">
           <a href="/app" class="flex items-center gap-2.5 group">
             <div class="w-9 h-9 rounded-full bg-[var(--brand-primary)] flex items-center justify-center text-white transition-transform group-hover:scale-105">
               <Activity class="w-4 h-4" />
@@ -157,19 +168,19 @@
                 <button
                   type="button"
                   onclick={() => (isProjectDropdownOpen = !isProjectDropdownOpen)}
-                  class="flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer {isInsideProject ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] border border-emerald-500/20' : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'}"
+                  class="flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap {isInsideProject ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] border border-emerald-500/20' : 'bg-[var(--bg-surface-muted)]/85 text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'}"
                 >
-                  <span class="w-2 h-2 rounded-full {isInsideProject ? 'bg-[var(--brand-primary)]' : 'bg-[var(--text-muted)]'}"></span>
+                  <span class="w-2 h-2 rounded-full shrink-0 {isInsideProject ? 'bg-[var(--brand-primary)]' : 'bg-[var(--text-muted)]'}"></span>
                   <span class="font-semibold max-w-[150px] truncate">
                     {currentProject ? currentProject.name : "Select Project"}
                   </span>
-                  <ChevronDown class="w-3.5 h-3.5 opacity-75 transition-transform {isProjectDropdownOpen ? 'rotate-180' : ''}" />
+                  <ChevronDown class="w-3.5 h-3.5 opacity-75 shrink-0 transition-transform {isProjectDropdownOpen ? 'rotate-180' : ''}" />
                 </button>
 
                 {#if isProjectDropdownOpen}
-                  <div class="absolute left-0 top-full mt-2 w-64 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 shadow-[var(--shadow-bento-hover)] z-50">
-                    <div class="px-3 py-1.5 flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                      <span>Project Scope</span>
+                  <div class="absolute left-0 top-full mt-2 w-64 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-xl p-2 shadow-[var(--shadow-dropdown)] z-50">
+                    <div class="px-3 py-1.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      <span>Switch Project</span>
                       <a
                         href="/app"
                         onclick={() => (isProjectDropdownOpen = false)}
@@ -199,7 +210,7 @@
                         class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-[var(--brand-primary)] hover:bg-[var(--brand-soft)] transition-colors"
                       >
                         <Plus class="w-3.5 h-3.5" />
-                        Create New Project
+                        New Project
                       </a>
                     </div>
                   </div>
@@ -209,34 +220,34 @@
           {/if}
         </div>
 
-        <!-- Center: Contextual Navigation Pill (Clearly separates Workspace Flow vs Per-Project Flow) -->
-        <nav class="hidden lg:flex items-center gap-1 bg-[var(--bg-surface-muted)] p-1 rounded-full border border-[var(--border-subtle)]">
+        <!-- Center: Contextual Navigation Pill (Single-line whitespace-nowrap) -->
+        <nav class="hidden lg:flex items-center gap-1 bg-[var(--bg-surface-muted)]/80 backdrop-blur-md p-1 rounded-full border border-[var(--border-subtle)] whitespace-nowrap">
           {#if isInsideProject && activeRouteProjectId}
             <!-- PER-PROJECT NAVIGATION TABS -->
             <a
               href="/app"
-              class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all"
+              class="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all whitespace-nowrap"
               title="Back to All Workspace Projects"
             >
               ← Workspace
             </a>
-            <div class="h-3.5 w-[1px] bg-[var(--border-subtle)]"></div>
+            <div class="h-3.5 w-[1px] bg-[var(--border-subtle)] shrink-0"></div>
             <a
               href="/app/projects/{activeRouteProjectId}"
-              class="px-4 py-1.5 rounded-full text-xs font-medium transition-all {isDashboardActive ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+              class="px-4 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap {isDashboardActive ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
             >
-              Project Overview
+              Overview
             </a>
             <a
               href="/app/projects/{activeRouteProjectId}/live"
-              class="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium transition-all {isLiveActive ? 'bg-[var(--bg-surface)] text-[var(--brand-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+              class="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap {isLiveActive ? 'bg-[var(--bg-surface)] text-[var(--brand-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
             >
-              <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)] {isLiveActive ? 'animate-ping' : ''}"></span>
-              Live Stream
+              <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)] shrink-0 {isLiveActive ? 'animate-ping' : ''}"></span>
+              Live Feed
             </a>
             <a
               href="/app/projects/{activeRouteProjectId}/settings"
-              class="px-4 py-1.5 rounded-full text-xs font-medium transition-all {isSettingsActive ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+              class="px-4 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap {isSettingsActive ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
             >
               Project Settings
             </a>
@@ -244,19 +255,19 @@
             <!-- WORKSPACE-LEVEL NAVIGATION TABS -->
             <a
               href="/app"
-              class="px-4 py-1.5 rounded-full text-xs font-medium transition-all {isProjectsIndex ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+              class="px-4 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap {isProjectsIndex ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
             >
               All Projects ({projects.length})
             </a>
             <a
               href="/app/projects/new"
-              class="px-4 py-1.5 rounded-full text-xs font-medium transition-all {isNewProjectRoute ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+              class="px-4 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap {isNewProjectRoute ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
             >
               + New Project
             </a>
             <a
               href="/app/settings"
-              class="px-4 py-1.5 rounded-full text-xs font-medium transition-all {isWorkspaceSettingsActive ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+              class="px-4 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap {isWorkspaceSettingsActive ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
             >
               Workspace Settings
             </a>
@@ -310,6 +321,9 @@
         </div>
       </header>
     </div>
+
+    <!-- Top Spacer for Fixed Navbar -->
+    <div class="h-[68px] shrink-0"></div>
 
     <!-- Main Content Layout with Floating Left Icon Dock -->
     <div class="flex-1 max-w-[1440px] mx-auto w-full px-4 sm:px-6 pt-4 pb-12 flex gap-6 items-start">

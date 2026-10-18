@@ -63,14 +63,14 @@ await tilik.track('checkout.completed', {
 <div class="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col justify-between selection:bg-emerald-500/20">
   <!-- Minimal Architectural Top Bar -->
   <header class="w-full max-w-[1120px] mx-auto px-6 pt-6 pb-2 flex items-center justify-between">
-    <a href="/login" class="flex items-center gap-2.5 group">
+    <a href="/" class="flex items-center gap-2.5 group">
       <div class="w-8 h-8 rounded-lg bg-[var(--brand-primary)] text-white flex items-center justify-center transition-transform group-hover:scale-[1.02] shadow-xs">
         <Activity class="w-4 h-4" />
       </div>
       <div class="flex items-baseline gap-2">
         <span class="text-base font-bold tracking-tight text-[var(--text-primary)]">Tilik</span>
         <span class="text-[11px] font-mono text-[var(--text-muted)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 rounded-md">
-          telemetry
+          analytics
         </span>
       </div>
     </a>
@@ -123,7 +123,7 @@ await tilik.track('checkout.completed', {
                   ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs border border-[var(--border-subtle)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
               >
-                Create workspace
+                Create account
               </a>
             </div>
           {/if}
@@ -149,19 +149,19 @@ await tilik.track('checkout.completed', {
         {/if}
       </div>
 
-      <!-- Right Column: Theme-Adaptive Carbon.sh Code Window & Pipeline Spec (5 cols on lg) -->
+      <!-- Right Column: Theme-Adaptive Carbon.sh Code Window & Highlights (5 cols on lg) -->
       <div class="hidden lg:flex lg:col-span-5 bg-[var(--bg-surface-muted)] border-l border-[var(--border-subtle)] p-7 flex-col justify-between">
         <div class="space-y-5">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
               <Terminal class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
               <span class="text-[11px] font-mono uppercase tracking-wider font-semibold text-[var(--text-secondary)]">
-                Event Ingestion Spec
+                Quick Integration
               </span>
             </div>
             <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[10px] font-mono text-[var(--brand-primary)] font-medium">
               <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)]"></span>
-              POST /v1/events
+              Ready in 1 min
             </span>
           </div>
 
@@ -193,7 +193,7 @@ await tilik.track('checkout.completed', {
                       ? 'bg-[var(--code-bg)] text-[var(--brand-primary)] font-semibold border border-[var(--code-border)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
                   >
-                    ingest.sh
+                    curl.sh
                   </button>
                 </div>
               </div>
@@ -287,50 +287,50 @@ await tilik.track('checkout.completed', {
             <div class="px-3.5 py-2 border-t border-[var(--code-border)] bg-[var(--code-header-bg)] flex items-center justify-between text-[10px] font-mono">
               <span class="text-[var(--brand-primary)] font-semibold flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)]"></span>
-                202 Accepted
+                Event Recorded
               </span>
-              <span class="text-[var(--text-muted)]">&#123; "accepted": 1, "stream": "redis" &#125;</span>
+              <span class="text-[var(--text-muted)]">Updated on your dashboard</span>
             </div>
           </div>
 
-          <!-- Pipeline Architecture Spec Rows -->
+          <!-- Friendly Feature Highlights -->
           <div class="space-y-2 pt-1">
             <div class="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-              Workspace Capabilities
+              Why Teams Use Tilik
             </div>
 
             <div class="grid grid-cols-1 gap-2">
               <div class="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-between">
                 <div>
-                  <div class="text-xs font-semibold text-[var(--text-primary)]">Redis Stream + Worker Pool</div>
-                  <div class="text-[11px] text-[var(--text-muted)]">Non-blocking HTTP 202 ingestion pipeline</div>
+                  <div class="text-xs font-semibold text-[var(--text-primary)]">Instant Activity Tracking</div>
+                  <div class="text-[11px] text-[var(--text-muted)]">See signups, clicks, and purchases as they happen</div>
                 </div>
-                <span class="text-[11px] font-mono font-semibold text-[var(--brand-primary)]">&lt; 5ms p99</span>
+                <span class="text-[11px] font-mono font-semibold text-[var(--brand-primary)]">Real-Time</span>
               </div>
 
               <div class="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-between">
                 <div>
-                  <div class="text-xs font-semibold text-[var(--text-primary)]">Multi-Key & Scope RBAC</div>
-                  <div class="text-[11px] text-[var(--text-muted)]">Per-project API keys & granular team roles</div>
+                  <div class="text-xs font-semibold text-[var(--text-primary)]">Simple Team Collaboration</div>
+                  <div class="text-[11px] text-[var(--text-muted)]">Invite teammates and manage access per project</div>
                 </div>
-                <span class="text-[11px] font-mono text-[var(--text-secondary)]">SHA-256</span>
+                <span class="text-[11px] font-mono text-[var(--text-secondary)]">Multi-Project</span>
               </div>
 
               <div class="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-between">
                 <div>
-                  <div class="text-xs font-semibold text-[var(--text-primary)]">Live SSE Event Inspector</div>
-                  <div class="text-[11px] text-[var(--text-muted)]">Zero-polling real-time payload stream</div>
+                  <div class="text-xs font-semibold text-[var(--text-primary)]">Privacy-First & Self-Hostable</div>
+                  <div class="text-[11px] text-[var(--text-muted)]">Run on Tilik Cloud or host on your own server</div>
                 </div>
-                <span class="text-[11px] font-mono text-[var(--text-secondary)]">SSE /v1</span>
+                <span class="text-[11px] font-mono text-[var(--text-secondary)]">Open Source</span>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Bottom Spec Metadata -->
+        <!-- Bottom Metadata -->
         <div class="pt-5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
-          <span>Better-Auth + 2FA TOTP</span>
-          <span>PostgreSQL · Redis</span>
+          <span>2-Step Verification Ready</span>
+          <span>Cloud & Self-Hosted</span>
         </div>
       </div>
     </div>
@@ -338,7 +338,7 @@ await tilik.track('checkout.completed', {
 
   <!-- Minimal Footer -->
   <footer class="w-full max-w-[1120px] mx-auto px-6 pb-6 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-    <span>Tilik Analytics Engine</span>
-    <span class="font-mono">Self-Hosted & Cloud Telemetry</span>
+    <span>Tilik Analytics</span>
+    <span class="font-mono">Simple, Real-Time Product Insights</span>
   </footer>
 </div>
