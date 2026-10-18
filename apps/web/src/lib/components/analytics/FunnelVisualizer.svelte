@@ -2,7 +2,7 @@
   import Card from "$lib/components/ui/Card.svelte";
   import Badge from "$lib/components/ui/Badge.svelte";
   import Button from "$lib/components/ui/Button.svelte";
-  import { Filter, ArrowDownRight, ArrowRight } from "lucide-svelte";
+  import { Filter, ArrowDownRight } from "lucide-svelte";
   import type { FunnelData } from "$lib/api";
 
   interface Props {
@@ -28,7 +28,6 @@
     onCalculate(step1, step2, step3);
   }
 
-  // Derived step-to-step statistics
   const stepStats = $derived.by(() => {
     if (!funnel || !funnel.steps || funnel.steps.length === 0) return [];
     return funnel.steps.map((st, i, arr) => {
@@ -52,71 +51,72 @@
 </script>
 
 <Card class="space-y-4">
-  <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-    <div>
-      <h2 class="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
-        <Filter class="w-4 h-4 text-emerald-500" />
-        Sequential Conversion Funnel
-      </h2>
-      <p class="text-xs text-[var(--text-muted)] font-mono mt-0.5">Progressive steps & drop-offs per distinct ID</p>
+  <div class="flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--primary-emerald)]">
+        <Filter class="w-4 h-4" />
+      </div>
+      <div>
+        <h2 class="text-sm font-semibold text-[var(--text-primary)]">Sequential Conversion Funnel</h2>
+        <p class="text-[11px] text-[var(--text-muted)]">Progressive steps & drop-offs per distinct ID</p>
+      </div>
     </div>
   </div>
 
   <!-- Funnel Configuration Form -->
-  <form onsubmit={handleSubmit} class="p-3 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] space-y-3">
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+  <form onsubmit={handleSubmit} class="p-3.5 rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] space-y-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
       <div class="space-y-1">
-        <label for="funnel-s1" class="text-[10px] uppercase font-mono font-bold text-[var(--text-muted)]">Step 1</label>
+        <label for="funnel-s1" class="text-[11px] font-medium text-[var(--text-muted)]">Step 1</label>
         <input
           id="funnel-s1"
           type="text"
           bind:value={step1}
           placeholder="e.g. page_view"
-          class="w-full px-2.5 py-1.5 rounded-md bg-[var(--input-bg)] border border-[var(--input-border)] text-xs font-mono text-[var(--input-text)] placeholder-[var(--text-muted)] focus:outline-none focus:border-indigo-500 transition-colors"
+          class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
           required
         />
       </div>
       <div class="space-y-1">
-        <label for="funnel-s2" class="text-[10px] uppercase font-mono font-bold text-[var(--text-muted)]">Step 2</label>
+        <label for="funnel-s2" class="text-[11px] font-medium text-[var(--text-muted)]">Step 2</label>
         <input
           id="funnel-s2"
           type="text"
           bind:value={step2}
           placeholder="e.g. signup"
-          class="w-full px-2.5 py-1.5 rounded-md bg-[var(--input-bg)] border border-[var(--input-border)] text-xs font-mono text-[var(--input-text)] placeholder-[var(--text-muted)] focus:outline-none focus:border-indigo-500 transition-colors"
+          class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
           required
         />
       </div>
       <div class="space-y-1">
-        <label for="funnel-s3" class="text-[10px] uppercase font-mono font-bold text-[var(--text-muted)]">Step 3 (Opt)</label>
+        <label for="funnel-s3" class="text-[11px] font-medium text-[var(--text-muted)]">Step 3 (Opsional)</label>
         <input
           id="funnel-s3"
           type="text"
           bind:value={step3}
           placeholder="e.g. checkout"
-          class="w-full px-2.5 py-1.5 rounded-md bg-[var(--input-bg)] border border-[var(--input-border)] text-xs font-mono text-[var(--input-text)] placeholder-[var(--text-muted)] focus:outline-none focus:border-indigo-500 transition-colors"
+          class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
         />
       </div>
     </div>
 
     <div class="flex justify-end">
-      <Button type="submit" variant="secondary" size="sm" {loading}>
-        Calculate Funnel
+      <Button type="submit" variant="primary" size="sm" {loading}>
+        Hitung Funnel
       </Button>
     </div>
   </form>
 
-  <!-- Funnel Progress Steps Display with Step-to-Step conversion & Drop-off -->
   {#if !funnel || funnel.steps.length === 0}
-    <div class="py-8 text-center text-xs text-[var(--text-muted)] font-mono">
-      Enter steps above and calculate to inspect conversion rates.
+    <div class="py-8 text-center text-xs text-[var(--text-muted)]">
+      Masukkan tahapan event di atas untuk menganalisis rasio konversi.
     </div>
   {:else}
-    <div class="space-y-3 pt-2">
+    <div class="space-y-3 pt-1">
       {#each stepStats as st, i}
         {#if i > 0}
-          <div class="flex items-center justify-between px-3 text-[11px] font-mono text-[var(--text-muted)]">
-            <div class="flex items-center gap-1 text-rose-400">
+          <div class="flex items-center justify-between px-3 text-[11px] text-[var(--text-muted)]">
+            <div class="flex items-center gap-1 text-rose-500">
               <ArrowDownRight class="w-3.5 h-3.5" />
               <span>Drop-off: {st.dropOff.toLocaleString()} users</span>
             </div>
@@ -127,21 +127,23 @@
           </div>
         {/if}
 
-        <div class="p-3 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] space-y-2">
-          <div class="flex items-center justify-between text-xs font-mono">
+        <div class="p-3.5 rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] space-y-2">
+          <div class="flex items-center justify-between text-xs">
             <div class="flex items-center gap-2">
-              <Badge variant="indigo">Step {st.step}</Badge>
-              <span class="font-medium text-[var(--text-primary)]">{st.event_name}</span>
+              <Badge variant="emerald">Step {st.step}</Badge>
+              <span class="font-semibold text-[var(--text-primary)]">{st.event_name}</span>
             </div>
             <div class="flex items-center gap-2">
               <span class="font-bold text-[var(--text-primary)]">{st.count.toLocaleString()} users</span>
-              <span class="text-emerald-500 font-bold">({st.conversion_rate.toFixed(1)}% overall)</span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--primary-tint)] text-[var(--primary-emerald)]">
+                {st.conversion_rate.toFixed(1)}%
+              </span>
             </div>
           </div>
 
-          <div class="w-full h-2 rounded-full bg-[var(--bg-surface-elevated)] overflow-hidden">
+          <div class="w-full h-2 rounded-full bg-[var(--bg-surface)] overflow-hidden">
             <div
-              class="h-full rounded-full bg-emerald-500 transition-all duration-300"
+              class="h-full rounded-full bg-[var(--primary-emerald)] transition-all duration-300"
               style="width: {st.conversion_rate}%;"
             ></div>
           </div>

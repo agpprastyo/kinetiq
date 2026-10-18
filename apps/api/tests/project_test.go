@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"streampulse/internal/app"
 )
 
@@ -33,9 +35,11 @@ func TestProjectSeam(t *testing.T) {
 		// Mock/stub or authenticated user sessions
 		user1Cookie := "user1_session_cookie"
 		user2Cookie := "user2_session_cookie"
+		uniqueSuffix := uuid.NewString()[:8]
+		alphaName := "Project Alpha " + uniqueSuffix
 
 		// 1. User 1 creates project
-		body, _ := json.Marshal(map[string]string{"name": "Project Alpha"})
+		body, _ := json.Marshal(map[string]string{"name": alphaName})
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Cookie", user1Cookie)
@@ -64,11 +68,21 @@ func TestProjectSeam(t *testing.T) {
 		if createdProject.ID == "" {
 			t.Errorf("expected project ID to be non-empty")
 		}
-		if createdProject.Name != "Project Alpha" {
-			t.Errorf("expected project name 'Project Alpha', got '%s'", createdProject.Name)
+		if createdProject.Name != alphaName {
+			t.Errorf("expected project name '%s', got '%s'", alphaName, createdProject.Name)
 		}
-		if !strings.HasPrefix(createdProject.APIKey, "sp_live_") {
-			t.Errorf("expected raw API key starting with 'sp_live_', got '%s'", createdProject.APIKey)
+		if !strings.HasPrefix(createdProject.APIKey, "sp_live_") && !strings.HasPrefix(createdProject.APIKey, "tlk_live_") {
+			t.Errorf("expected raw API key starting with 'sp_live_' or 'tlk_live_', got '%s'", createdProject.APIKey)
+		}
+
+		// 1b. User 1 tries to create another project with the SAME name (case-insensitive) -> 409 Conflict
+		dupBody, _ := json.Marshal(map[string]string{"name": strings.ToLower(alphaName)})
+		dupReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(dupBody))
+		dupReq.Header.Set("Content-Type", "application/json")
+		dupReq.Header.Set("Cookie", user1Cookie)
+		dupResp, _ := server.Test(dupReq)
+		if dupResp.StatusCode != http.StatusConflict {
+			t.Errorf("expected 409 Conflict for duplicate project name, got %d", dupResp.StatusCode)
 		}
 
 		// 2. User 1 lists projects -> Project Alpha is present
@@ -144,6 +158,89 @@ func TestProjectSeam(t *testing.T) {
 		if respAccessOther.StatusCode != http.StatusNotFound {
 			t.Errorf("expected status 404 for cross-user project access, got %d", respAccessOther.StatusCode)
 		}
+
+		// 6. User 1 updates project settings (rename & retention) and manages multiple API keys
+		renamed := "Project Alpha Renamed " + uniqueSuffix
+		patchBody, _ := json.Marshal(map[string]interface{}{
+			"name":               renamed,
+			"retention_days":     180,
+			"allowed_origins":    "https://tilik.dev",
+			"rate_limit_per_sec": 1000,
+			"anonymize_ip":       true,
+		})
+		patchReq := httptest.NewRequest(http.MethodPatch, "/api/v1/projects/"+createdProject.ID, bytes.NewReader(patchBody))
+		patchReq.Header.Set("Content-Type", "application/json")
+		patchReq.Header.Set("Cookie", user1Cookie)
+		patchResp, _ := server.Test(patchReq)
+		if patchResp.StatusCode != http.StatusOK {
+			t.Errorf("expected 200 OK on project PATCH, got %d", patchResp.StatusCode)
+		}
+
+		// 7. Create a second API key for the same project
+		newKeyBody, _ := json.Marshal(map[string]string{
+			"name":        "Mobile iOS SDK",
+			"environment": "live",
+		})
+		newKeyReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects/"+createdProject.ID+"/keys", bytes.NewReader(newKeyBody))
+		newKeyReq.Header.Set("Content-Type", "application/json")
+		newKeyReq.Header.Set("Cookie", user1Cookie)
+		newKeyResp, _ := server.Test(newKeyReq)
+		if newKeyResp.StatusCode != http.StatusCreated {
+			t.Errorf("expected 201 Created for second API key, got %d", newKeyResp.StatusCode)
+		}
+		var createdKeyResp struct {
+			Data struct {
+				ID string `json:"id"`
+			} `json:"data"`
+		}
+		_ = json.NewDecoder(newKeyResp.Body).Decode(&createdKeyResp)
+
+		// 8. List API keys -> should have at least 2 active keys
+		listKeysReq := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+createdProject.ID+"/keys", nil)
+		listKeysReq.Header.Set("Cookie", user1Cookie)
+		listKeysResp, _ := server.Test(listKeysReq)
+		if listKeysResp.StatusCode != http.StatusOK {
+			t.Errorf("expected 200 OK listing API keys, got %d", listKeysResp.StatusCode)
+		}
+
+		// 9. Revoke the newly created key
+		if createdKeyResp.Data.ID != "" {
+			revReq := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/"+createdProject.ID+"/keys/"+createdKeyResp.Data.ID, nil)
+			revReq.Header.Set("Cookie", user1Cookie)
+			revResp, _ := server.Test(revReq)
+			if revResp.StatusCode != http.StatusOK {
+				t.Errorf("expected 200 OK revoking API key, got %d", revResp.StatusCode)
+			}
+		}
+
+		// 10. Purge events for project
+		purgeReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects/"+createdProject.ID+"/purge-events", nil)
+		purgeReq.Header.Set("Cookie", user1Cookie)
+		purgeResp, _ := server.Test(purgeReq)
+		if purgeResp.StatusCode != http.StatusOK {
+			t.Errorf("expected 200 OK purging events, got %d", purgeResp.StatusCode)
+		}
+
+		// 11. Create and delete a temporary project
+		tmpBody, _ := json.Marshal(map[string]string{"name": "Temp Delete Project " + uniqueSuffix})
+		tmpReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(tmpBody))
+		tmpReq.Header.Set("Content-Type", "application/json")
+		tmpReq.Header.Set("Cookie", user1Cookie)
+		tmpResp, _ := server.Test(tmpReq)
+		var tmpCreated struct {
+			Data struct {
+				ID string `json:"id"`
+			} `json:"data"`
+		}
+		_ = json.NewDecoder(tmpResp.Body).Decode(&tmpCreated)
+		if tmpCreated.Data.ID != "" {
+			delReq := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/"+tmpCreated.Data.ID, nil)
+			delReq.Header.Set("Cookie", user1Cookie)
+			delResp, _ := server.Test(delReq)
+			if delResp.StatusCode != http.StatusOK {
+				t.Errorf("expected 200 OK deleting project, got %d", delResp.StatusCode)
+			}
+		}
 	})
 
 	t.Run("Create project rejects empty name with 400 Bad Request", func(t *testing.T) {
@@ -197,7 +294,7 @@ func TestProjectSeam(t *testing.T) {
 		userCookie := "user1_session_cookie"
 
 		// 1. Create project
-		body, _ := json.Marshal(map[string]string{"name": "Rotation Test Project"})
+		body, _ := json.Marshal(map[string]string{"name": "Rotation Test Project " + uuid.NewString()[:8]})
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Cookie", userCookie)

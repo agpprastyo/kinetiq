@@ -18,13 +18,12 @@
     ArrowLeft
   } from "lucide-svelte";
 
-  const projectId = page.params.projectId as string;
+  const projectId = $derived(page.params.projectId as string);
 
   let project = $state<Project | null>(null);
   let events = $state<LiveEvent[]>([]);
   let isPaused = $state(false);
   let filterText = $state("");
-  let isConnected = $state(false);
   let disconnectFn: (() => void) | null = null;
   let expandedRows = $state<Record<string, boolean>>({});
 
@@ -57,7 +56,6 @@
     if (disconnectFn) {
       disconnectFn();
     }
-    isConnected = true;
     disconnectFn = connectLiveStream(projectId, (evt) => {
       if (!isPaused) {
         events = [evt, ...events.slice(0, 199)];
@@ -81,25 +79,23 @@
 
 <div class="space-y-6">
   <!-- Top Navigation & Title Bar -->
-  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-2 border-b border-[var(--border-subtle)]">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <div>
-      <div class="flex items-center gap-2">
-        <a
-          href="/app/projects/{projectId}"
-          class="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
-        >
-          <ArrowLeft class="w-3.5 h-3.5" />
-          Back to Analytics
-        </a>
-      </div>
-      <h1 class="text-xl font-bold tracking-tight text-[var(--text-primary)] flex items-center gap-2 mt-1">
+      <a
+        href="/app/projects/{projectId}"
+        class="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--brand-primary)] transition-colors"
+      >
+        <ArrowLeft class="w-3.5 h-3.5" />
+        Back to Dashboard
+      </a>
+      <h1 class="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] flex items-center gap-2 mt-1">
         Live Stream Tail
         {#if project}
-          <span class="text-[var(--text-muted)] font-normal text-sm font-mono">— {project.name}</span>
+          <span class="text-[var(--text-muted)] font-normal text-base">— {project.name}</span>
         {/if}
       </h1>
-      <p class="text-xs text-[var(--text-muted)] font-mono mt-0.5">
-        Server-Sent Events (SSE) telemetry pipeline powered by Redis Pub/Sub
+      <p class="text-xs text-[var(--text-secondary)] mt-0.5">
+        Real-time Server-Sent Events (SSE) telemetry pipeline powered by Redis Pub/Sub.
       </p>
     </div>
 
@@ -116,7 +112,7 @@
         title={isPaused ? "Resume event stream" : "Pause event stream"}
       >
         {#if isPaused}
-          <Play class="w-3.5 h-3.5 text-emerald-500" />
+          <Play class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
           Resume
         {:else}
           <Pause class="w-3.5 h-3.5 text-amber-500" />
@@ -139,12 +135,12 @@
   <!-- Search Filter Toolbar -->
   <div class="flex items-center justify-between gap-4">
     <div class="relative flex-1 max-w-md">
-      <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
+      <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)]" />
       <input
         type="text"
         bind:value={filterText}
         placeholder="Filter by event name or distinct ID..."
-        class="w-full pl-9 pr-4 py-2 rounded-lg bg-[var(--input-bg)] border border-[var(--input-border)] text-xs font-mono text-[var(--input-text)] placeholder-[var(--text-muted)] focus:outline-none focus:border-indigo-500 transition-colors"
+        class="w-full pl-10 pr-4 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--brand-primary)] shadow-[var(--shadow-pill)] transition-colors"
       />
     </div>
 
@@ -157,20 +153,20 @@
   <Card class="p-0 overflow-hidden">
     {#if filteredEvents.length === 0}
       <div class="flex flex-col items-center justify-center py-20 text-center space-y-3">
-        <div class="w-10 h-10 rounded-full bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-500">
+        <div class="w-11 h-11 rounded-full bg-[var(--brand-soft)] flex items-center justify-center text-[var(--brand-primary)]">
           <Radio class="w-5 h-5 animate-pulse" />
         </div>
         <div>
-          <h3 class="text-sm font-semibold text-[var(--text-primary)]">Listening for incoming events...</h3>
-          <p class="text-xs text-[var(--text-muted)] font-mono mt-1 max-w-sm">
-            Send an event using your API Key or client SDK to see it arrive in real time.
+          <h3 class="text-sm font-bold text-[var(--text-primary)]">Listening for incoming events...</h3>
+          <p class="text-xs text-[var(--text-secondary)] mt-1 max-w-sm">
+            Send an event using your Tilik API key or click "Send Test Event" in Project Settings to watch events arrive in real time.
           </p>
         </div>
       </div>
     {:else}
       <div class="overflow-x-auto">
         <table class="w-full text-left text-xs font-mono">
-          <thead class="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+          <thead class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
             <tr>
               <th class="w-8 px-4 py-3"></th>
               <th class="px-4 py-3">Timestamp</th>
@@ -184,12 +180,12 @@
               {@const rowId = evt.event_id || `${evt.timestamp}-${i}`}
               {@const isExpanded = !!expandedRows[rowId]}
               <tr
-                class="hover:bg-[var(--bg-surface-elevated)] transition-colors cursor-pointer select-none"
+                class="hover:bg-[var(--bg-surface-muted)] transition-colors cursor-pointer select-none"
                 onclick={() => toggleRow(rowId)}
               >
                 <td class="px-4 py-2.5 text-[var(--text-muted)]">
                   {#if isExpanded}
-                    <ChevronDown class="w-3.5 h-3.5 text-indigo-500" />
+                    <ChevronDown class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
                   {:else}
                     <ChevronRight class="w-3.5 h-3.5" />
                   {/if}
@@ -198,7 +194,7 @@
                   {new Date(evt.timestamp).toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                 </td>
                 <td class="px-4 py-2.5">
-                  <Badge variant="indigo">{evt.name}</Badge>
+                  <Badge variant="emerald">{evt.name}</Badge>
                 </td>
                 <td class="px-4 py-2.5 text-[var(--text-primary)]">
                   {evt.distinct_id || evt.user_id || "-"}
@@ -209,9 +205,9 @@
               </tr>
 
               {#if isExpanded}
-                <tr class="bg-[var(--bg-canvas)] border-t border-[var(--border-subtle)]">
+                <tr class="bg-[var(--bg-surface-muted)]/60 border-t border-[var(--border-subtle)]">
                   <td colspan="5" class="px-6 py-4">
-                    <div class="p-3 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
+                    <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
                       <div class="flex items-center justify-between text-[11px] text-[var(--text-muted)] pb-1 border-b border-[var(--border-subtle)]">
                         <span>Full Event Payload</span>
                         <span>Event ID: {evt.event_id || "-"}</span>

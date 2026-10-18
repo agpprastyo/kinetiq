@@ -4,11 +4,45 @@ export interface Project {
   id: string;
   name: string;
   status: string;
+  retention_days?: number;
+  allowed_origins?: string | string[];
+  rate_limit_per_sec?: number;
+  anonymize_ip?: boolean;
   created_at: string;
   updated_at: string;
 }
 
+export interface UpdateProjectPayload {
+  name?: string;
+  status?: "active" | "paused";
+  retention_days?: number;
+  allowed_origins?: string;
+  rate_limit_per_sec?: number;
+  anonymize_ip?: boolean;
+}
+
+export interface ProjectApiKey {
+  id: string;
+  project_id: string;
+  name: string;
+  key_prefix: string;
+  environment: "live" | "test" | string;
+  last_used_at?: string | null;
+  revoked_at?: string | null;
+  created_at: string;
+}
+
+export interface CreateApiKeyResponse {
+  id?: string;
+  name?: string;
+  key?: ProjectApiKey;
+  raw_key?: string;
+  api_key: string;
+}
+
 export interface CreateProjectResponse {
+  id?: string;
+  name?: string;
   project: Project;
   api_key: string;
 }
@@ -70,6 +104,33 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Ensures raw server/SQL/runtime errors are never exposed directly in the UI.
+ */
+export function toSafeUserMessage(err: unknown, fallback = "Unable to complete your request. Please try again."): string {
+  if (!err) return fallback;
+  if (err instanceof ApiError) {
+    if (err.status >= 500) {
+      return "Service is temporarily unavailable. Please try again in a moment.";
+    }
+    return err.message || fallback;
+  }
+  if (err instanceof Error) {
+    // Filter out low-level JS TypeError/ReferenceError/SyntaxError or fetch internals
+    if (
+      err.name === "TypeError" ||
+      err.name === "SyntaxError" ||
+      err.name === "ReferenceError" ||
+      /is not a function|cannot read prop|undefined is not|failed to fetch|networkerror/i.test(err.message)
+    ) {
+      console.error("[Tilik Client Error]", err);
+      return fallback;
+    }
+    return err.message || fallback;
+  }
+  return fallback;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
   const headers = new Headers(options.headers || {});
@@ -77,22 +138,32 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(url, {
-    ...options,
-    headers,
-    credentials: "include", // send auth cookies to api
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...options,
+      headers,
+      credentials: "include",
+    });
+  } catch (networkErr) {
+    console.error("[Tilik API Network Error]", networkErr);
+    throw new ApiError(0, "Unable to reach Tilik server. Please check your connection.");
+  }
 
   const contentType = res.headers.get("content-type") || "";
   let data: any = null;
   if (contentType.includes("application/json")) {
-    data = await res.json();
+    data = await res.json().catch(() => null);
   }
 
   if (!res.ok) {
-    const errorMsg = data?.error?.message || data?.message || `Request failed with status ${res.status}`;
     const errorCode = data?.error?.code;
-    throw new ApiError(res.status, errorMsg, errorCode);
+    const rawMsg = data?.error?.message || data?.message;
+    const safeMsg =
+      res.status >= 500
+        ? "Service is temporarily unavailable. Please try again shortly."
+        : rawMsg || `Request could not be completed (${res.status}).`;
+    throw new ApiError(res.status, safeMsg, errorCode);
   }
 
   return (data?.data !== undefined ? data.data : data) as T;
@@ -111,10 +182,69 @@ export const api = {
       body: JSON.stringify({ name }),
     }),
 
+  updateProject: (projectId: string, payload: UpdateProjectPayload) =>
+    request<Project>(`/projects/${projectId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteProject: (projectId: string) =>
+    request<{ deleted: boolean; id: string }>(`/projects/${projectId}`, {
+      method: "DELETE",
+    }),
+
+  purgeEvents: (projectId: string) =>
+    request<{ purged_count?: number; purged_events?: number }>(`/projects/${projectId}/purge-events`, {
+      method: "POST",
+    }),
+
   rotateKey: (projectId: string) =>
     request<RotateKeyResponse>(`/projects/${projectId}/rotate-key`, {
       method: "POST",
     }),
+
+  listApiKeys: (projectId: string, signal?: AbortSignal) =>
+    request<ProjectApiKey[]>(`/projects/${projectId}/keys`, { signal }),
+
+  createApiKey: (projectId: string, name: string, environment: "live" | "test" = "live") =>
+    request<CreateApiKeyResponse>(`/projects/${projectId}/keys`, {
+      method: "POST",
+      body: JSON.stringify({ name, environment }),
+    }),
+
+  revokeApiKey: (projectId: string, keyId: string) =>
+    request<{ revoked: boolean; key_id?: string; id?: string }>(`/projects/${projectId}/keys/${keyId}`, {
+      method: "DELETE",
+    }),
+
+  sendTestEvent: async (
+    apiKey: string,
+    eventName: string = "page_view",
+    properties: Record<string, any> = { path: "/onboarding-test", source: "tilik-dashboard" }
+  ) => {
+    const res = await fetch(`${API_BASE_URL}/ingest`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        events: [
+          {
+            event_id: `evt_test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            event_name: eventName,
+            distinct_id: "usr_onboarding_tester",
+            occurred_at: new Date().toISOString(),
+            properties,
+          },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      throw new Error("Could not ingest test event. Verify the API key is active.");
+    }
+    return res.json();
+  },
 
   getSummary: (projectId: string, from: string, to: string, signal?: AbortSignal) =>
     request<SummaryData>(
@@ -163,7 +293,7 @@ export const api = {
       }
     );
     if (!res.ok) {
-      throw new Error(`Export failed: ${res.statusText}`);
+      throw new Error("Could not export CSV right now. Please try again.");
     }
     return res.blob();
   },

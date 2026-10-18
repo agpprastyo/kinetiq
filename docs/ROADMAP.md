@@ -1,0 +1,79 @@
+# Tilik (ex-StreamPulse): Product Audit & E2E SaaS Master Roadmap
+**Role:** Principal Product Manager (B2B DevTools & Open-Core SaaS)  
+**Brand Identity:** **Tilik** *(Jawa/Indonesia: Mengamati dengan teliti, menengok, menginspeksi)*  
+**SDK & Key Identity:** `@tilik/sdk` | `tilik.track()` | API Key Prefix: `tlk_live_<prefix>_<secret>`  
+**Target Business Model:** Dual-Distribution (**100% Feature-Complete Open-Source Self-Hosted** + **Managed Cloud SaaS**)  
+**Last Updated:** 2026-10-18
+
+---
+
+## 📊 Ringkasan Status Eksekusi Saat Ini
+
+| Fase | Fokus Utama | Status | Progress |
+| :--- | :--- | :---: | :---: |
+| **Fase 0** | Core UX Remediation, Soft-Emerald Bento Redesign, 3-Tier Navigation, Profile & Project Settings Overhaul | ✅ **SELESAI** | **100%** |
+| **Fase 1** | Full SDK Rebrand (`@tilik/sdk`), Bilingual Commercial Landing Page (ID/EN) & 1-Click Self-Hosted Docker | 🟡 **SEBAGIAN (35%)** | **35%** |
+| **Fase 2** | Better-Auth 5 Plugins, Multi-Tenant Workspace/Project RBAC Invites & Transactional Mailer | 🟢 **HAMPIR SELESAI (85%)** | **85%** |
+| **Fase 3** | End-to-End Alerting Engine (Slack/Discord/Telegram/Webhook) & Real-Time Onboarding Detector | ⏳ **BELUM DIMULAI** | **0%** |
+| **Fase 4** | Cloud Monetization — Polymorphic Payment Gateway (Midtrans/Xendit + Stripe) & Redis Quota Enforcement | 🟡 **UI SIAP / BACKEND PENDING (25%)** | **25%** |
+| **Fase 5** | Dedicated Superadmin Backoffice (`/admin`), DLQ Replay UI & PostgreSQL Partitioning | 🟡 **USER ADMIN SIAP / DLQ PENDING (20%)** | **20%** |
+
+---
+
+## ✅ Fase 0: Core UX Remediation, Bento Dashboard Redesign & Project Settings Overhaul *(100% SELESAI)*
+
+- [x] **1. Redesign Dashboard Bergaya "Quixotic" Soft-Emerald Bento UI** (`apps/web/src/routes/app/+layout.svelte`, `apps/web/src/routes/app/projects/[projectId]/+page.svelte`)
+- [x] **2. Reformasi Shadow & Keseimbangan Layout 12-Kolom (Anti-Bolong di Kanan)** (`apps/web/src/app.css`)
+- [x] **3. Arsitektur Navigasi & Settings 3-Tier (Workspace vs Project vs Personal Account)**
+- [x] **4. Reactive Profile Store & Default Profile Picture** (`apps/web/src/lib/user.svelte.ts`, `apps/web/src/routes/app/profile/+page.svelte`)
+- [x] **5. Validasi Nama Project Unik & Perbaikan `/app/projects/new`** (`migrations/app/000006_phase0_project_settings_and_multi_keys.up.sql`)
+- [x] **6. Overhaul Project Settings (`/app/projects/[projectId]/settings`) & Sanitasi Error Server** (`apps/web/src/lib/api.ts`, `apps/api/internal/project/handler.go`)
+- [x] **7. Redesign Halaman Autentikasi Anti-AI-Slop** (`apps/web/src/lib/components/ui/AuthShell.svelte`, `/login`, `/signup`, `/forgot-password`) dengan SVG resmi Google/GitHub dan *syntax highlighting* ala Carbon.sh yang mengikuti tema Terang & Gelap.
+
+---
+
+## 🟢 Fase 2: Multi-Tenant Organizations, Team RBAC & Better-Auth Suite *(85% SELESAI — Ditarik Maju)*
+
+- [x] **1. Kelima Fitur Better-Auth Aktif** (`apps/auth/src/auth.ts`, `apps/auth/src/index.ts`, `migrations/app/000007_better_auth_plugins_and_project_invites.up.sql`):
+  - `organization()` plugin + custom RBAC untuk **Workspace Invite** maupun **Per-Project Invite** dengan pilihan role `owner`, `admin`, `viewer`.
+  - `twoFactor()` plugin (TOTP Authenticator 6-digit + Backup Codes di `/app/profile` & `/login`).
+  - `admin()` plugin (Platform User Directory, ubah role, verify email, ban/unban di `/app/settings`).
+  - Email Verification & Forgot/Reset Password (`/forgot-password`) + tabel `auth_email_outbox`.
+  - Social OAuth Providers (Google & GitHub).
+- [x] **2. Halaman Workspace Settings (`apps/web/src/routes/app/settings/+page.svelte`)**:
+  - Tab **Team & Invites (RBAC)**, **Organization & Billing**, dan **Admin & Outbox**.
+- [ ] **3. Sisa Pekerjaan Fase 2 (15%)**:
+  - Enforcement akses `member` (Workspace & Project RBAC) di endpoint Go API (`apps/api`) sehingga user yang di-invite ke Workspace atau Project langsung dapat mengakses project terkait sesuai rolenya (`owner`, `admin`, `viewer`).
+  - Adapter pengiriman email produksi (`SMTP` / `Resend`) di samping `auth_email_outbox`.
+
+---
+
+## 🔜 Fase 1: Full SDK Rebrand, Bilingual Commercial Landing Page (ID/EN) & 1-Click Self-Hosted Docker *(Target Berikutnya — 35%)*
+
+- [x] **API Key Generator `tlk_live_` & Web UI Rebrand ke Tilik**
+- [ ] **1. Rebrand Package SDK (`packages/sdk`) menjadi `@tilik/sdk`**
+- [ ] **2. High-Converting Bilingual Landing Page (`apps/web/src/routes/+page.svelte`)** (Bahasa Indonesia & English + Simulasi Live Event Interaktif + Toggle Harga IDR/USD)
+- [ ] **3. 1-Click Self-Hosted Docker Compose (`docker-compose.selfhost.yml`)**
+
+---
+
+## ⏳ Fase 3: End-to-End Alerting Engine & Real-Time Onboarding *(0%)*
+
+- [ ] **1. Alerting Engine (`apps/api/internal/alerting`)**: Webhook ke Slack, Discord, Telegram, dan Custom HMAC Webhook.
+- [ ] **2. Interactive Onboarding Detector**: Real-time SSE *"Listening for your first event..."*
+
+---
+
+## 🟡 Fase 4: Cloud Monetization — Payment Gateway (Midtrans/Stripe) & Quota Enforcement *(25%)*
+
+- [x] **UI Pemilihan Plan & Billing Provider (`midtrans` IDR / `stripe` USD)** di `/app/settings`.
+- [ ] **1. Backend Payment Webhook & Checkout (`apps/api/internal/billing`)**
+- [ ] **2. Real-Time Monthly Event Quota Enforcement (`429 Quota Exceeded` & Warning 80%/100%)**
+
+---
+
+## 🟡 Fase 5: Superadmin Backoffice, DLQ Management & Skala Produksi *(20%)*
+
+- [x] **User Admin Directory & Email Outbox Inspector** di `/app/settings`.
+- [ ] **1. Dead-Letter Queue (DLQ) Inspector & Replay UI (`events:dlq`)**
+- [ ] **2. Production Database Hardening (PostgreSQL Partitioning & Redis `XTRIM`)**

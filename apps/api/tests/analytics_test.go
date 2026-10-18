@@ -35,7 +35,7 @@ func TestAnalyticsSeam(t *testing.T) {
 	_, err = queries.CreateProject(ctx, db.CreateProjectParams{
 		ID:          pgtype.UUID{Bytes: projectID1, Valid: true},
 		OwnerUserID: "user-1-id",
-		Name:        "Analytics Project 1",
+		Name:        "Analytics Project 1 " + projectID1.String()[:8],
 		Status:      "active",
 	})
 	if err != nil {
@@ -48,7 +48,7 @@ func TestAnalyticsSeam(t *testing.T) {
 	_, err = queries.CreateProject(ctx, db.CreateProjectParams{
 		ID:          pgtype.UUID{Bytes: projectID2, Valid: true},
 		OwnerUserID: "user-2-id",
-		Name:        "Analytics Project 2",
+		Name:        "Analytics Project 2 " + projectID2.String()[:8],
 		Status:      "active",
 	})
 	if err != nil {

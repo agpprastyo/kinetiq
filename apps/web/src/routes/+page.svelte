@@ -2,8 +2,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { authClient } from "$lib/auth-client";
-
-  let checking = $state(true);
+  import { Activity } from "lucide-svelte";
 
   onMount(async () => {
     try {
@@ -13,44 +12,17 @@
       } else {
         goto("/login");
       }
-    } catch (e) {
+    } catch {
       goto("/login");
-    } finally {
-      checking = false;
     }
   });
 </script>
 
-<div class="landing-container">
-  {#if checking}
-    <div class="spinner"></div>
-    <p>Loading StreamPulse...</p>
-  {/if}
+<div class="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-6">
+  <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+    <div class="w-6 h-6 rounded-lg bg-[var(--brand-primary)] text-white flex items-center justify-center">
+      <Activity class="w-3.5 h-3.5 animate-pulse" />
+    </div>
+    <span class="text-xs font-mono text-[var(--text-secondary)]">Initializing Tilik workspace...</span>
+  </div>
 </div>
-
-<style>
-  .landing-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100vh;
-    gap: 1rem;
-    color: var(--text-muted);
-  }
-
-  .spinner {
-    width: 32px;
-    height: 32px;
-    border: 3px solid var(--border-color);
-    border-top-color: var(--primary);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-</style>

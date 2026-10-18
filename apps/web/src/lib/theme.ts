@@ -1,22 +1,22 @@
 export type Theme = "dark" | "light";
 
-let currentTheme: Theme = "dark";
+let currentTheme: Theme = "light";
 const listeners = new Set<(theme: Theme) => void>();
 
 export function getTheme(): Theme {
   if (typeof window !== "undefined") {
-    const saved = localStorage.getItem("streampulse_theme") as Theme | null;
+    const saved = localStorage.getItem("tilik_theme") as Theme | null;
     if (saved === "light" || saved === "dark") {
       return saved;
     }
   }
-  return "dark";
+  return "light";
 }
 
 export function setTheme(theme: Theme) {
   currentTheme = theme;
   if (typeof window !== "undefined") {
-    localStorage.setItem("streampulse_theme", theme);
+    localStorage.setItem("tilik_theme", theme);
     const root = document.documentElement;
     if (theme === "dark") {
       root.classList.add("dark");

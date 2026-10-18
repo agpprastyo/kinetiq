@@ -17,7 +17,7 @@
 
 <div
   class={cn(
-    "rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-sm text-[var(--text-primary)] transition-all duration-150",
+    "bento-card p-6 text-[var(--text-primary)] transition-all duration-150",
     hoverable && "hover:border-[var(--border-hover)] hover:bg-[var(--bg-surface-elevated)]",
     className
   )}

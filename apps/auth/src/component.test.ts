@@ -9,7 +9,7 @@ describe("Auth Component & Comprehensive Scenarios", () => {
     expect(swaggerRes.status).toBe(200);
     const schema = await swaggerRes.json();
     expect(schema.openapi).toBe("3.0.0");
-    expect(schema.info.title).toContain("StreamPulse Auth");
+    expect(schema.info.title).toContain("Tilik Auth");
 
     const docsRes = await app.request("/docs");
     expect(docsRes.status).toBe(200);

@@ -3,7 +3,7 @@
   import { cn } from "$lib/utils";
 
   interface Props {
-    variant?: "emerald" | "indigo" | "amber" | "rose" | "neutral";
+    variant?: "emerald" | "indigo" | "amber" | "rose" | "neutral" | "solid-emerald";
     pulse?: boolean;
     class?: string;
     children?: Snippet;
@@ -17,16 +17,18 @@
   }: Props = $props();
 
   const variantStyles = {
-    emerald: "bg-emerald-950/60 light:bg-emerald-50 text-emerald-400 light:text-emerald-700 border-emerald-500/30 light:border-emerald-200",
-    indigo: "bg-indigo-950/60 light:bg-indigo-50 text-indigo-400 light:text-indigo-700 border-indigo-500/30 light:border-indigo-200",
-    amber: "bg-amber-950/60 light:bg-amber-50 text-amber-400 light:text-amber-700 border-amber-500/30 light:border-amber-200",
-    rose: "bg-rose-950/60 light:bg-rose-50 text-rose-400 light:text-rose-700 border-rose-500/30 light:border-rose-200",
+    emerald: "bg-[var(--primary-tint)] text-[var(--primary-emerald)] border-emerald-500/20",
+    "solid-emerald": "bg-[var(--primary-emerald)] text-white border-transparent",
+    indigo: "bg-[var(--primary-tint)] text-[var(--primary-emerald)] border-emerald-500/20",
+    amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+    rose: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
     neutral: "bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] border-[var(--border-subtle)]"
   };
 
   const dotStyles = {
-    emerald: "bg-emerald-500",
-    indigo: "bg-indigo-500",
+    emerald: "bg-[var(--primary-emerald)]",
+    "solid-emerald": "bg-white",
+    indigo: "bg-[var(--primary-emerald)]",
     amber: "bg-amber-500",
     rose: "bg-rose-500",
     neutral: "bg-slate-400"
@@ -35,7 +37,7 @@
 
 <span
   class={cn(
-    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium border tracking-wide select-none",
+    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border tracking-wide select-none",
     variantStyles[variant],
     className
   )}

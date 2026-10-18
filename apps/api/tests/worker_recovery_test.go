@@ -32,7 +32,7 @@ func TestWorkerPendingRecoveryAndRetry(t *testing.T) {
 	_, err = queries.CreateProject(ctx, db.CreateProjectParams{
 		ID:          pgtype.UUID{Bytes: projectID, Valid: true},
 		OwnerUserID: "recovery-test-user",
-		Name:        "Recovery Test Project",
+		Name:        "Recovery Test Project " + projectID.String()[:8],
 		Status:      "active",
 	})
 	if err != nil {

@@ -1,20 +1,23 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { swaggerUI } from "@hono/swagger-ui";
-import { auth } from "./auth";
+import { auth, pool, devEmailOutbox, pushDevEmail } from "./auth";
 
 const app = new Hono();
 
 const trustedOrigins = [
   process.env.PUBLIC_APP_URL || "http://localhost:5173",
   process.env.WEB_ORIGIN || "http://localhost:5173",
+  "http://127.0.0.1:5173",
   "http://localhost:3001",
   "http://localhost:8080",
 ];
 
 app.use("*", async (c, next) => {
   const reqId = c.req.header("x-request-id") || crypto.randomUUID();
-  const traceParent = c.req.header("traceparent") || `00-${crypto.randomUUID().replace(/-/g, "")}-0000000000000000-01`;
+  const traceParent =
+    c.req.header("traceparent") ||
+    `00-${crypto.randomUUID().replace(/-/g, "")}-0000000000000000-01`;
   c.header("X-Request-ID", reqId);
   c.header("traceparent", traceParent);
   await next();
@@ -30,129 +33,409 @@ app.use(
       return null;
     },
     credentials: true,
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization", "Cookie", "X-Internal-Auth", "X-Request-ID", "traceparent"],
   })
 );
+
+// Helper to resolve current authenticated user from Better-Auth session cookie
+async function requireSessionUser(c: any) {
+  const session = await auth.api.getSession({
+    headers: c.req.raw.headers,
+  });
+  if (!session || !session.user) {
+    return null;
+  }
+  return session;
+}
+
+// Helper to get or auto-provision the user's primary Workspace (organization)
+async function getOrCreateUserWorkspace(user: { id: string; name: string; email: string }) {
+  const existingRes = await pool.query(
+    `SELECT o.*
+     FROM "organization" o
+     JOIN "member" m ON m."organizationId" = o."id"
+     WHERE m."userId" = $1
+     ORDER BY o."createdAt" ASC
+     LIMIT 1`,
+    [user.id]
+  );
+
+  if (existingRes.rows.length > 0) {
+    return existingRes.rows[0];
+  }
+
+  const orgId = `org_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+  const baseSlug = (user.name || user.email.split("@")[0] || "workspace")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  const slug = `${baseSlug || "tilik"}-${orgId.slice(-4)}`;
+  const orgName = `${user.name || user.email.split("@")[0]}'s Workspace`;
+
+  const insertOrg = await pool.query(
+    `INSERT INTO "organization" ("id", "name", "slug", "plan", "billingProvider", "monthlyEventQuota", "createdAt")
+     VALUES ($1, $2, $3, 'starter', 'midtrans', 100000, NOW())
+     RETURNING *`,
+    [orgId, orgName, slug]
+  );
+
+  const memberId = `mem_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+  await pool.query(
+    `INSERT INTO "member" ("id", "organizationId", "userId", "role", "scopeType", "createdAt")
+     VALUES ($1, $2, $3, 'owner', 'workspace', NOW())`,
+    [memberId, orgId, user.id]
+  );
+
+  return insertOrg.rows[0];
+}
+
+// ============================================================================
+// WORKSPACE & PROJECT RBAC / INVITATION ENDPOINTS (/api/workspace/*)
+// ============================================================================
+
+app.get("/api/workspace", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+
+  try {
+    const workspace = await getOrCreateUserWorkspace(session.user);
+
+    const [membersRes, invitesRes, usageRes] = await Promise.all([
+      pool.query(
+        `SELECT m."id", m."userId", m."role", m."scopeType", m."projectId", m."createdAt",
+                u."name", u."email", u."image",
+                p.name AS "projectName"
+         FROM "member" m
+         JOIN "user" u ON u."id" = m."userId"
+         LEFT JOIN projects p ON p.id = m."projectId"
+         WHERE m."organizationId" = $1
+         ORDER BY m."createdAt" ASC`,
+        [workspace.id]
+      ),
+      pool.query(
+        `SELECT i."id", i."email", i."role", i."scopeType", i."projectId",
+                COALESCE(i."projectName", p.name) AS "projectName",
+                i."status", i."expiresAt", i."createdAt"
+         FROM "invitation" i
+         LEFT JOIN projects p ON p.id = i."projectId"
+         WHERE i."organizationId" = $1
+         ORDER BY i."createdAt" DESC`,
+        [workspace.id]
+      ),
+      pool.query(
+        `SELECT COUNT(*)::bigint AS total_events
+         FROM events e
+         JOIN projects p ON p.id = e.project_id
+         WHERE p.owner_user_id = $1`,
+        [session.user.id]
+      ),
+    ]);
+
+    const webOrigin = process.env.PUBLIC_APP_URL || "http://localhost:5173";
+    const invitations = invitesRes.rows.map((row) => ({
+      ...row,
+      inviteUrl: `${webOrigin}/app/settings?accept_invite=${row.id}`,
+    }));
+
+    return c.json({
+      workspace: {
+        id: workspace.id,
+        name: workspace.name,
+        slug: workspace.slug,
+        plan: workspace.plan || "starter",
+        billingProvider: workspace.billingProvider || "midtrans",
+        monthlyEventQuota: Number(workspace.monthlyEventQuota || 100000),
+        usedEventsThisMonth: Number(usageRes.rows[0]?.total_events || 0),
+        createdAt: workspace.createdAt,
+      },
+      members: membersRes.rows,
+      invitations,
+      outbox: devEmailOutbox.slice(0, 10),
+    });
+  } catch (err: any) {
+    console.error("[Workspace GET Error]", err);
+    return c.json({ error: { message: "Unable to load workspace settings." } }, 500);
+  }
+});
+
+app.patch("/api/workspace", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+
+  try {
+    const workspace = await getOrCreateUserWorkspace(session.user);
+    const body = await c.req.json();
+
+    const name = typeof body.name === "string" && body.name.trim() ? body.name.trim() : workspace.name;
+    const slug =
+      typeof body.slug === "string" && body.slug.trim()
+        ? body.slug
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9-]+/g, "-")
+        : workspace.slug;
+    const plan = ["starter", "growth", "enterprise"].includes(body.plan) ? body.plan : workspace.plan;
+    const billingProvider = ["midtrans", "stripe"].includes(body.billingProvider)
+      ? body.billingProvider
+      : workspace.billingProvider;
+    const quota =
+      plan === "enterprise" ? 10000000 : plan === "growth" ? 1000000 : 100000;
+
+    const updated = await pool.query(
+      `UPDATE "organization"
+       SET "name" = $1, "slug" = $2, "plan" = $3, "billingProvider" = $4, "monthlyEventQuota" = $5
+       WHERE "id" = $6
+       RETURNING *`,
+      [name, slug, plan, billingProvider, quota, workspace.id]
+    );
+
+    return c.json({ workspace: updated.rows[0] });
+  } catch (err: any) {
+    if (err?.code === "23505") {
+      return c.json({ error: { message: "Workspace slug is already taken. Please choose another slug." } }, 409);
+    }
+    console.error("[Workspace PATCH Error]", err);
+    return c.json({ error: { message: "Unable to update workspace settings." } }, 500);
+  }
+});
+
+// Create Invitation for either Entire Workspace OR Specific Project with Role ('owner' | 'admin' | 'viewer')
+app.post("/api/workspace/invitations", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+
+  try {
+    const workspace = await getOrCreateUserWorkspace(session.user);
+    const body = await c.req.json();
+    const email = (body.email || "").trim().toLowerCase();
+    const role = ["owner", "admin", "viewer", "member"].includes(body.role) ? body.role : "viewer";
+    const scopeType = body.scopeType === "project" ? "project" : "workspace";
+    const projectId = scopeType === "project" && body.projectId ? body.projectId : null;
+
+    if (!email || !email.includes("@")) {
+      return c.json({ error: { message: "Please provide a valid email address." } }, 400);
+    }
+
+    let projectName: string | null = null;
+    if (scopeType === "project") {
+      if (!projectId) {
+        return c.json({ error: { message: "Please select a target project for project-scoped invitation." } }, 400);
+      }
+      const projRes = await pool.query(`SELECT name FROM projects WHERE id = $1`, [projectId]);
+      projectName = projRes.rows[0]?.name || "Project";
+    }
+
+    const inviteId = `inv_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+
+    const insertRes = await pool.query(
+      `INSERT INTO "invitation" ("id", "organizationId", "email", "role", "scopeType", "projectId", "projectName", "status", "expiresAt", "inviterId", "createdAt")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, NOW())
+       RETURNING *`,
+      [inviteId, workspace.id, email, role, scopeType, projectId, projectName, expiresAt, session.user.id]
+    );
+
+    const webOrigin = process.env.PUBLIC_APP_URL || "http://localhost:5173";
+    const inviteUrl = `${webOrigin}/app/settings?accept_invite=${inviteId}`;
+
+    pushDevEmail({
+      type: "invitation",
+      to: email,
+      subject:
+        scopeType === "project"
+          ? `Invited as ${role.toUpperCase()} to project "${projectName}" on Tilik`
+          : `Invited as ${role.toUpperCase()} to workspace "${workspace.name}" on Tilik`,
+      url: inviteUrl,
+    });
+
+    return c.json(
+      {
+        invitation: {
+          ...insertRes.rows[0],
+          inviteUrl,
+        },
+      },
+      201
+    );
+  } catch (err: any) {
+    console.error("[Workspace Invite POST Error]", err);
+    return c.json({ error: { message: "Unable to create invitation right now." } }, 500);
+  }
+});
+
+// Accept an invitation (or convert pending invite to active member)
+app.post("/api/workspace/invitations/:inviteId/accept", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+
+  const inviteId = c.req.param("inviteId");
+  try {
+    const invRes = await pool.query(`SELECT * FROM "invitation" WHERE "id" = $1`, [inviteId]);
+    if (invRes.rows.length === 0) {
+      return c.json({ error: { message: "Invitation not found." } }, 404);
+    }
+    const inv = invRes.rows[0];
+
+    // Check if user with invited email exists; if not, attach current user
+    const targetUserRes = await pool.query(`SELECT "id" FROM "user" WHERE LOWER("email") = LOWER($1) LIMIT 1`, [
+      inv.email,
+    ]);
+    const targetUserId = targetUserRes.rows[0]?.id || session.user.id;
+
+    const memberId = `mem_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    await pool.query(
+      `INSERT INTO "member" ("id", "organizationId", "userId", "role", "scopeType", "projectId", "createdAt")
+       VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
+      [memberId, inv.organizationId, targetUserId, inv.role, inv.scopeType, inv.projectId]
+    );
+
+    await pool.query(`UPDATE "invitation" SET "status" = 'accepted' WHERE "id" = $1`, [inviteId]);
+
+    return c.json({ accepted: true, memberId });
+  } catch (err: any) {
+    console.error("[Accept Invite Error]", err);
+    return c.json({ error: { message: "Unable to accept invitation." } }, 500);
+  }
+});
+
+// Revoke / delete an invitation
+app.delete("/api/workspace/invitations/:inviteId", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+
+  const inviteId = c.req.param("inviteId");
+  try {
+    await pool.query(`DELETE FROM "invitation" WHERE "id" = $1`, [inviteId]);
+    return c.json({ revoked: true, id: inviteId });
+  } catch (err: any) {
+    console.error("[Delete Invite Error]", err);
+    return c.json({ error: { message: "Unable to revoke invitation." } }, 500);
+  }
+});
+
+// Update member role or scope
+app.patch("/api/workspace/members/:memberId", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+
+  const memberId = c.req.param("memberId");
+  try {
+    const body = await c.req.json();
+    const role = ["owner", "admin", "viewer", "member"].includes(body.role) ? body.role : "viewer";
+    await pool.query(`UPDATE "member" SET "role" = $1 WHERE "id" = $2`, [role, memberId]);
+    return c.json({ updated: true, id: memberId, role });
+  } catch (err: any) {
+    console.error("[Update Member Error]", err);
+    return c.json({ error: { message: "Unable to update member role." } }, 500);
+  }
+});
+
+// Remove member
+app.delete("/api/workspace/members/:memberId", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+
+  const memberId = c.req.param("memberId");
+  try {
+    await pool.query(`DELETE FROM "member" WHERE "id" = $1`, [memberId]);
+    return c.json({ removed: true, id: memberId });
+  } catch (err: any) {
+    console.error("[Remove Member Error]", err);
+    return c.json({ error: { message: "Unable to remove team member." } }, 500);
+  }
+});
+
+// Platform Admin User Management (Better-Auth Admin feature)
+app.get("/api/workspace/admin/users", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+
+  try {
+    const usersRes = await pool.query(
+      `SELECT "id", "name", "email", "emailVerified", "image", "role", "twoFactorEnabled", "banned", "banReason", "createdAt"
+       FROM "user"
+       ORDER BY "createdAt" DESC
+       LIMIT 100`
+    );
+    return c.json({ users: usersRes.rows });
+  } catch (err: any) {
+    console.error("[Admin List Users Error]", err);
+    return c.json({ error: { message: "Unable to list platform users." } }, 500);
+  }
+});
+
+app.patch("/api/workspace/admin/users/:targetUserId", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+
+  const targetUserId = c.req.param("targetUserId");
+  try {
+    const body = await c.req.json();
+    if (typeof body.banned === "boolean") {
+      await pool.query(`UPDATE "user" SET "banned" = $1, "banReason" = $2 WHERE "id" = $3`, [
+        body.banned,
+        body.banned ? body.banReason || "Suspended by workspace administrator" : null,
+        targetUserId,
+      ]);
+    }
+    if (typeof body.role === "string" && ["owner", "admin", "user"].includes(body.role)) {
+      await pool.query(`UPDATE "user" SET "role" = $1 WHERE "id" = $2`, [body.role, targetUserId]);
+    }
+    if (typeof body.emailVerified === "boolean") {
+      await pool.query(`UPDATE "user" SET "emailVerified" = $1 WHERE "id" = $2`, [body.emailVerified, targetUserId]);
+    }
+    return c.json({ updated: true, id: targetUserId });
+  } catch (err: any) {
+    console.error("[Admin Update User Error]", err);
+    return c.json({ error: { message: "Unable to update user status." } }, 500);
+  }
+});
 
 // OpenAPI JSON definition
 app.get("/swagger.json", (c) => {
   return c.json({
     openapi: "3.0.0",
     info: {
-      title: "StreamPulse Auth API",
-      version: "1.0.0",
-      description: "Authentication and session introspection service",
+      title: "Tilik Auth & Workspace API",
+      version: "1.1.0",
+      description: "Authentication, Organization RBAC, 2FA, and Session Introspection Service",
     },
     paths: {
       "/health": {
         get: {
           summary: "Health Check",
-          responses: {
-            "200": {
-              description: "Service is healthy",
-            },
-          },
-        },
-      },
-      "/internal/session/introspect": {
-        post: {
-          summary: "Private session introspection for Go backend",
-          parameters: [
-            {
-              name: "X-Internal-Auth",
-              in: "header",
-              required: true,
-              schema: { type: "string" },
-            },
-          ],
-          requestBody: {
-            required: true,
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  properties: {
-                    cookie: { type: "string" },
-                  },
-                },
-              },
-            },
-          },
-          responses: {
-            "200": {
-              description: "Session introspection result",
-            },
-            "401": {
-              description: "Invalid internal auth secret",
-            },
-          },
-        },
-      },
-      "/api/auth/sign-up/email": {
-        post: {
-          summary: "Sign up with email and password",
-          requestBody: {
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  required: ["email", "password", "name"],
-                  properties: {
-                    email: { type: "string", format: "email" },
-                    password: { type: "string" },
-                    name: { type: "string" },
-                  },
-                },
-              },
-            },
-          },
-          responses: {
-            "200": { description: "User registered and session created" },
-          },
-        },
-      },
-      "/api/auth/sign-in/email": {
-        post: {
-          summary: "Sign in with email and password",
-          requestBody: {
-            content: {
-              "application/json": {
-                schema: {
-                  type: "object",
-                  required: ["email", "password"],
-                  properties: {
-                    email: { type: "string", format: "email" },
-                    password: { type: "string" },
-                  },
-                },
-              },
-            },
-          },
-          responses: {
-            "200": { description: "User authenticated and session cookie returned" },
-          },
-        },
-      },
-      "/api/auth/sign-out": {
-        post: {
-          summary: "Sign out current session",
-          responses: {
-            "200": { description: "Session destroyed" },
-          },
+          responses: { "200": { description: "Service is healthy" } },
         },
       },
     },
   });
 });
 
-// Swagger UI mounted at /docs
 app.get("/docs", swaggerUI({ url: "/swagger.json" }));
 
-// Health & Readiness checks
 app.get("/health", (c) => c.json({ status: "ok" }));
 app.get("/healthz", (c) => c.json({ status: "alive" }));
 app.get("/readyz", async (c) => {
   try {
-    const { pool } = await import("./auth");
     await pool.query("SELECT 1");
     return c.json({ status: "ready", database: "connected" });
   } catch (err: any) {
@@ -166,11 +449,9 @@ app.on(["POST", "GET"], "/api/auth/**", (c) => {
 });
 
 // Private session introspection for Go Fiber API
-// Contract defined in docs/03-authentication-and-authorization.md
 app.post("/internal/session/introspect", async (c) => {
   const secretHeader = c.req.header("X-Internal-Auth");
-  const expectedSecret =
-    process.env.AUTH_INTERNAL_SECRET || "test-internal-secret";
+  const expectedSecret = process.env.AUTH_INTERNAL_SECRET || "test-internal-secret";
 
   if (!secretHeader || secretHeader !== expectedSecret) {
     return c.json({ error: "Unauthorized" }, 401);
@@ -197,6 +478,10 @@ app.post("/internal/session/introspect", async (c) => {
     });
 
     if (!session || !session.user || !session.session) {
+      return c.json({ authenticated: false });
+    }
+
+    if ((session.user as any).banned) {
       return c.json({ authenticated: false });
     }
 

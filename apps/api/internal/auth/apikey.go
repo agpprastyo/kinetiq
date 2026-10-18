@@ -34,9 +34,9 @@ func NewProjectKeyValidator(queries *db.Queries, redisClient *redis.Client, logg
 	}
 }
 
-// ValidateKey validates rawKey (format: sp_live_<prefix>_<secret>)
+// ValidateKey validates rawKey (format: tlk_live_<prefix>_<secret> or legacy sp_live_<prefix>_<secret>)
 func (v *ProjectKeyValidator) ValidateKey(ctx context.Context, rawKey string) (uuid.UUID, error) {
-	if !strings.HasPrefix(rawKey, "sp_live_") {
+	if !strings.HasPrefix(rawKey, "tlk_live_") && !strings.HasPrefix(rawKey, "tlk_test_") && !strings.HasPrefix(rawKey, "sp_live_") {
 		return uuid.Nil, fmt.Errorf("invalid api key prefix format")
 	}
 

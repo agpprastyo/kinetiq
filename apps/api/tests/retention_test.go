@@ -29,7 +29,7 @@ func TestPurgeExpiredEvents(t *testing.T) {
 	_, err = queries.CreateProject(ctx, db.CreateProjectParams{
 		ID:          pgtype.UUID{Bytes: projectID, Valid: true},
 		OwnerUserID: "user-1-id",
-		Name:        "Retention Project",
+		Name:        "Retention Project " + projectID.String()[:8],
 		Status:      "active",
 	})
 	if err != nil {

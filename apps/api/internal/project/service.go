@@ -13,7 +13,13 @@ type Service interface {
 	Create(ctx context.Context, ownerUserID, name string) (*Project, error)
 	List(ctx context.Context, ownerUserID string) ([]Project, error)
 	Get(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error)
+	Update(ctx context.Context, ownerUserID string, projectID uuid.UUID, input UpdateProjectInput) (*Project, error)
+	Delete(ctx context.Context, ownerUserID string, projectID uuid.UUID) error
+	PurgeEvents(ctx context.Context, ownerUserID string, projectID uuid.UUID) (int64, error)
 	RotateKey(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, string, error)
+	ListKeys(ctx context.Context, ownerUserID string, projectID uuid.UUID) ([]APIKeyInfo, error)
+	CreateKey(ctx context.Context, ownerUserID string, projectID uuid.UUID, name, env string) (*APIKeyInfo, error)
+	RevokeKey(ctx context.Context, ownerUserID string, projectID, keyID uuid.UUID) error
 	CanUserManageOrg(ctx context.Context, userID, orgID string) (bool, error)
 }
 
@@ -65,6 +71,18 @@ func (s *ProjectService) Get(ctx context.Context, ownerUserID string, projectID 
 	return s.repo.GetProject(ctx, ownerUserID, projectID)
 }
 
+func (s *ProjectService) Update(ctx context.Context, ownerUserID string, projectID uuid.UUID, input UpdateProjectInput) (*Project, error) {
+	return s.repo.UpdateProject(ctx, ownerUserID, projectID, input)
+}
+
+func (s *ProjectService) Delete(ctx context.Context, ownerUserID string, projectID uuid.UUID) error {
+	return s.repo.DeleteProject(ctx, ownerUserID, projectID)
+}
+
+func (s *ProjectService) PurgeEvents(ctx context.Context, ownerUserID string, projectID uuid.UUID) (int64, error) {
+	return s.repo.PurgeEvents(ctx, ownerUserID, projectID)
+}
+
 func (s *ProjectService) RotateKey(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, string, error) {
 	if s.logger != nil {
 		s.logger.InfoContext(ctx, "rotating project API key",
@@ -74,6 +92,19 @@ func (s *ProjectService) RotateKey(ctx context.Context, ownerUserID string, proj
 	}
 	return s.repo.RotateAPIKey(ctx, ownerUserID, projectID)
 }
+
+func (s *ProjectService) ListKeys(ctx context.Context, ownerUserID string, projectID uuid.UUID) ([]APIKeyInfo, error) {
+	return s.repo.ListAPIKeys(ctx, ownerUserID, projectID)
+}
+
+func (s *ProjectService) CreateKey(ctx context.Context, ownerUserID string, projectID uuid.UUID, name, env string) (*APIKeyInfo, error) {
+	return s.repo.CreateAPIKey(ctx, ownerUserID, projectID, name, env)
+}
+
+func (s *ProjectService) RevokeKey(ctx context.Context, ownerUserID string, projectID, keyID uuid.UUID) error {
+	return s.repo.RevokeAPIKey(ctx, ownerUserID, projectID, keyID)
+}
+
 func (s *ProjectService) CanUserManageOrg(ctx context.Context, userID, orgID string) (bool, error) {
 	return s.repo.CanUserManageOrg(ctx, userID, orgID)
 }

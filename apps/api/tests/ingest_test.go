@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"streampulse/internal/app"
 )
 
@@ -60,7 +62,7 @@ func TestIngestSeam(t *testing.T) {
 
 	t.Run("valid API key with valid single event returns 202 Accepted and enqueues to Redis", func(t *testing.T) {
 		// 1. Create a project to obtain valid API key
-		projBody, _ := json.Marshal(map[string]string{"name": "Ingestion Test Project"})
+		projBody, _ := json.Marshal(map[string]string{"name": "Ingestion Test Project " + uuid.NewString()[:8]})
 		createReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(projBody))
 		createReq.Header.Set("Content-Type", "application/json")
 		createReq.Header.Set("Cookie", "user1_session_cookie")
@@ -134,7 +136,7 @@ func TestIngestSeam(t *testing.T) {
 
 	t.Run("atomic batch validation: any invalid event rejects the whole batch", func(t *testing.T) {
 		// Use a valid API key
-		projBody, _ := json.Marshal(map[string]string{"name": "Batch Test Project"})
+		projBody, _ := json.Marshal(map[string]string{"name": "Batch Test Project " + uuid.NewString()[:8]})
 		createReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(projBody))
 		createReq.Header.Set("Content-Type", "application/json")
 		createReq.Header.Set("Cookie", "user1_session_cookie")

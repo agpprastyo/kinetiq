@@ -1,6 +1,7 @@
 package project
 
 import (
+	"errors"
 	"log/slog"
 
 	"github.com/gofiber/fiber/v2"
@@ -14,11 +15,18 @@ type CreateProjectRequest struct {
 	Name string `json:"name" validate:"required,min=1,max=100" example:"My Web App"`
 }
 
+type CreateAPIKeyRequest struct {
+	Name        string `json:"name" validate:"required,min=1,max=100" example:"Production Web SDK"`
+	Environment string `json:"environment" example:"live"`
+}
+
 type ProjectResponse struct {
-	ID        string `json:"id" example:"a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"`
-	Name      string `json:"name" example:"My Web App"`
-	CreatedAt string `json:"created_at" example:"2026-10-14T12:00:00Z"`
-	APIKey    string `json:"api_key,omitempty" example:"sp_live_abcdef123456_7890abcdef"`
+	ID        string   `json:"id" example:"a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"`
+	Name      string   `json:"name" example:"My Web App"`
+	Status    string   `json:"status" example:"active"`
+	CreatedAt string   `json:"created_at" example:"2026-10-14T12:00:00Z"`
+	APIKey    string   `json:"api_key,omitempty" example:"sp_live_abcdef123456_7890abcdef"`
+	Project   *Project `json:"project,omitempty"`
 }
 
 type Handler struct {
@@ -45,6 +53,7 @@ func NewHandler(service Service, v *validator.CustomValidator, logger *slog.Logg
 // @Success 201 {object} ProjectResponse
 // @Failure 400 {object} map[string]interface{}
 // @Failure 401 {object} map[string]string
+// @Failure 409 {object} map[string]string
 // @Failure 500 {object} map[string]string
 // @Router /api/v1/projects [post]
 func (h *Handler) CreateProject(c *fiber.Ctx) error {
@@ -69,16 +78,25 @@ func (h *Handler) CreateProject(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Validation failed", details...)
 	}
 
-	project, err := h.service.Create(c.UserContext(), userID, req.Name)
+	proj, err := h.service.Create(c.UserContext(), userID, req.Name)
 	if err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", err.Error())
+		if errors.Is(err, ErrDuplicateProjectName) {
+			return response.Error(c, fiber.StatusConflict, "DUPLICATE_PROJECT_NAME", "A project with this name already exists in your workspace")
+		}
+		h.logger.Error("failed to create project", slog.String("error", err.Error()))
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Unable to create project. Please check your input and try again.")
 	}
 
+	projCopy := *proj
+	projCopy.APIKey = ""
+
 	return response.Success(c, fiber.StatusCreated, ProjectResponse{
-		ID:        project.ID.String(),
-		Name:      project.Name,
-		CreatedAt: project.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		APIKey:    project.APIKey,
+		ID:        proj.ID.String(),
+		Name:      proj.Name,
+		Status:    proj.Status,
+		CreatedAt: proj.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		APIKey:    proj.APIKey,
+		Project:   &projCopy,
 	})
 }
 
@@ -128,15 +146,112 @@ func (h *Handler) GetProject(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
 	}
 
-	project, err := h.service.Get(c.UserContext(), userID, projectID)
+	proj, err := h.service.Get(c.UserContext(), userID, projectID)
 	if err != nil {
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Unable to load project details")
 	}
-	if project == nil {
+	if proj == nil {
 		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
 	}
 
-	return response.Success(c, fiber.StatusOK, project)
+	return response.Success(c, fiber.StatusOK, proj)
+}
+
+// UpdateProject godoc
+// @Summary Update project settings and name
+// @Tags projects
+// @Accept json
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Success 200 {object} response.Response
+// @Router /api/v1/projects/{projectID} [patch]
+func (h *Handler) UpdateProject(c *fiber.Ctx) error {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
+	}
+
+	projectID, err := uuid.Parse(c.Params("projectID"))
+	if err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+
+	var input UpdateProjectInput
+	if err := c.BodyParser(&input); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "INVALID_BODY", "Invalid project settings format")
+	}
+
+	updated, err := h.service.Update(c.UserContext(), userID, projectID, input)
+	if err != nil {
+		if errors.Is(err, ErrProjectNotFound) {
+			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+		}
+		if errors.Is(err, ErrDuplicateProjectName) {
+			return response.Error(c, fiber.StatusConflict, "DUPLICATE_PROJECT_NAME", "A project with this name already exists in your workspace")
+		}
+		h.logger.Error("failed to update project", slog.String("error", err.Error()))
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Unable to update project settings. Please check your configuration values.")
+	}
+
+	return response.Success(c, fiber.StatusOK, updated)
+}
+
+// DeleteProject godoc
+// @Summary Delete a project permanently
+// @Tags projects
+// @Param projectID path string true "Project UUID"
+// @Success 200 {object} response.Response
+// @Router /api/v1/projects/{projectID} [delete]
+func (h *Handler) DeleteProject(c *fiber.Ctx) error {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
+	}
+
+	projectID, err := uuid.Parse(c.Params("projectID"))
+	if err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+
+	if err := h.service.Delete(c.UserContext(), userID, projectID); err != nil {
+		if errors.Is(err, ErrProjectNotFound) {
+			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to delete project")
+	}
+
+	return response.Success(c, fiber.StatusOK, fiber.Map{"deleted": true, "id": projectID.String()})
+}
+
+// PurgeEvents godoc
+// @Summary Purge all events for a project without deleting the project
+// @Tags projects
+// @Param projectID path string true "Project UUID"
+// @Success 200 {object} response.Response
+// @Router /api/v1/projects/{projectID}/purge-events [post]
+func (h *Handler) PurgeEvents(c *fiber.Ctx) error {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
+	}
+
+	projectID, err := uuid.Parse(c.Params("projectID"))
+	if err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+
+	deletedCount, err := h.service.PurgeEvents(c.UserContext(), userID, projectID)
+	if err != nil {
+		if errors.Is(err, ErrProjectNotFound) {
+			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to purge events")
+	}
+
+	return response.Success(c, fiber.StatusOK, fiber.Map{
+		"purged_events": deletedCount,
+		"purged_count":  deletedCount,
+	})
 }
 
 // RotateKey godoc
@@ -164,11 +279,125 @@ func (h *Handler) RotateKey(c *fiber.Ctx) error {
 
 	proj, newKey, err := h.service.RotateKey(c.UserContext(), userID, projectID)
 	if err != nil {
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to rotate API key: "+err.Error())
+		if errors.Is(err, ErrProjectNotFound) {
+			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+		}
+		h.logger.Error("failed to rotate API key", slog.String("error", err.Error()))
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Unable to rotate API key right now")
 	}
 
 	return response.Success(c, fiber.StatusOK, fiber.Map{
 		"project": proj,
 		"api_key": newKey,
 	})
+}
+
+// ListAPIKeys godoc
+// @Summary List all API keys for a project
+// @Tags projects
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Success 200 {object} response.Response
+// @Router /api/v1/projects/{projectID}/keys [get]
+func (h *Handler) ListAPIKeys(c *fiber.Ctx) error {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
+	}
+
+	projectID, err := uuid.Parse(c.Params("projectID"))
+	if err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+
+	keys, err := h.service.ListKeys(c.UserContext(), userID, projectID)
+	if err != nil {
+		if errors.Is(err, ErrProjectNotFound) {
+			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to list API keys")
+	}
+
+	return response.Success(c, fiber.StatusOK, keys)
+}
+
+// CreateAPIKey godoc
+// @Summary Create an additional named API key for a project
+// @Tags projects
+// @Accept json
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Success 201 {object} response.Response
+// @Router /api/v1/projects/{projectID}/keys [post]
+func (h *Handler) CreateAPIKey(c *fiber.Ctx) error {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
+	}
+
+	projectID, err := uuid.Parse(c.Params("projectID"))
+	if err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+
+	var req CreateAPIKeyRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "INVALID_BODY", "Invalid request body")
+	}
+
+	created, err := h.service.CreateKey(c.UserContext(), userID, projectID, req.Name, req.Environment)
+	if err != nil {
+		if errors.Is(err, ErrProjectNotFound) {
+			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+		}
+		h.logger.Error("failed to create API key", slog.String("error", err.Error()))
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Unable to create API key")
+	}
+
+	return response.Success(c, fiber.StatusCreated, fiber.Map{
+		"id":          created.ID,
+		"project_id":  created.ProjectID,
+		"name":        created.Name,
+		"key_prefix":  created.KeyPrefix,
+		"environment": created.Environment,
+		"created_at":  created.CreatedAt,
+		"raw_key":     created.RawKey,
+		"api_key":     created.RawKey,
+		"key":         created,
+	})
+}
+
+// RevokeAPIKey godoc
+// @Summary Revoke a specific API key by ID
+// @Tags projects
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Param keyID path string true "Key UUID"
+// @Success 200 {object} response.Response
+// @Router /api/v1/projects/{projectID}/keys/{keyID} [delete]
+func (h *Handler) RevokeAPIKey(c *fiber.Ctx) error {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
+	}
+
+	projectID, err := uuid.Parse(c.Params("projectID"))
+	if err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+
+	keyID, err := uuid.Parse(c.Params("keyID"))
+	if err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "API key not found")
+	}
+
+	if err := h.service.RevokeKey(c.UserContext(), userID, projectID, keyID); err != nil {
+		if errors.Is(err, ErrProjectNotFound) {
+			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+		}
+		h.logger.Error("failed to revoke API key", slog.String("error", err.Error()))
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Unable to revoke API key")
+	}
+
+	return response.Success(c, fiber.StatusOK, fiber.Map{"revoked": true, "key_id": keyID.String()})
 }

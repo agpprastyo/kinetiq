@@ -33,7 +33,7 @@ func TestWorkerSeam(t *testing.T) {
 	_, err = queries.CreateProject(ctx, db.CreateProjectParams{
 		ID:          pgtype.UUID{Bytes: projectID, Valid: true},
 		OwnerUserID: "worker-test-user",
-		Name:        "Worker Test Project",
+		Name:        "Worker Test Project " + projectID.String()[:8],
 		Status:      "active",
 	})
 	if err != nil {

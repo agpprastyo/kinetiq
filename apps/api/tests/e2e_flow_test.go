@@ -35,7 +35,7 @@ func TestEndToEndGoldenFlowAndEdgeCases(t *testing.T) {
 	// ---------------------------------------------------------
 	t.Run("E2E Golden Flow: User Journey from Project creation to Analytics verification", func(t *testing.T) {
 		// Step A: Create Project
-		projectName := "E2E Platform Project"
+		projectName := "E2E Platform Project " + uuid.NewString()[:8]
 		createBody, _ := json.Marshal(map[string]string{"name": projectName})
 		reqCreate := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(createBody))
 		reqCreate.Header.Set("Content-Type", "application/json")
@@ -237,7 +237,7 @@ func TestEndToEndGoldenFlowAndEdgeCases(t *testing.T) {
 	// ---------------------------------------------------------
 	t.Run("Edge Case: Analytics respects exact [from, to) boundaries where 'to' is exclusive", func(t *testing.T) {
 		// Project setup
-		createBody, _ := json.Marshal(map[string]string{"name": "Boundary Test Project"})
+		createBody, _ := json.Marshal(map[string]string{"name": "Boundary Test Project " + uuid.NewString()[:8]})
 		reqCreate := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(createBody))
 		reqCreate.Header.Set("Content-Type", "application/json")
 		reqCreate.Header.Set("Cookie", userCookie)
@@ -321,7 +321,7 @@ func TestEndToEndGoldenFlowAndEdgeCases(t *testing.T) {
 	// ---------------------------------------------------------
 	t.Run("Security: Another authenticated user cannot access or query foreign project", func(t *testing.T) {
 		// User 1 creates project
-		pName := "User1 Private Project"
+		pName := "User1 Private Project " + uuid.NewString()[:8]
 		body, _ := json.Marshal(map[string]string{"name": pName})
 		reqCreate := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(body))
 		reqCreate.Header.Set("Content-Type", "application/json")

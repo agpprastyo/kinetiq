@@ -14,16 +14,16 @@
 
 <svelte:head>
   <link rel="icon" href={favicon} />
-  <title>StreamPulse - Real-Time Product Analytics</title>
+  <title>Tilik — Real-Time Product Analytics</title>
   <script>
     try {
-      const theme = localStorage.getItem('streampulse_theme') || 'dark';
-      if (theme === 'light') {
-        document.documentElement.classList.add('light');
-        document.documentElement.classList.remove('dark');
-      } else {
+      const theme = localStorage.getItem('tilik_theme') || 'light';
+      if (theme === 'dark') {
         document.documentElement.classList.add('dark');
         document.documentElement.classList.remove('light');
+      } else {
+        document.documentElement.classList.add('light');
+        document.documentElement.classList.remove('dark');
       }
     } catch (_) {}
   </script>

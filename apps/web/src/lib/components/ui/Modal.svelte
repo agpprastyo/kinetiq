@@ -37,9 +37,10 @@
 <svelte:window onkeydown={handleKeydown} />
 
 {#if open}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-xs animate-in fade-in duration-150">
     <div
-      class="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-2xl animate-in zoom-in-95 duration-150 text-[var(--text-primary)]"
+      class="w-full max-w-md rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 animate-in zoom-in-95 duration-150 text-[var(--text-primary)]"
+      style="box-shadow: var(--shadow-dropdown);"
       role="dialog"
       aria-modal="true"
     >
@@ -48,7 +49,7 @@
         {#if oncancel}
           <button
             type="button"
-            class="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1 rounded-md transition-colors"
+            class="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1.5 rounded-full hover:bg-[var(--bg-surface-elevated)] transition-colors cursor-pointer"
             onclick={oncancel}
             aria-label="Close"
           >
@@ -69,7 +70,7 @@
       <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
         {#if oncancel}
           <Button variant="secondary" size="md" onclick={oncancel} disabled={confirmLoading}>
-            Cancel
+            Batal
           </Button>
         {/if}
         {#if onconfirm}

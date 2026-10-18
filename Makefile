@@ -1,4 +1,60 @@
-.PHONY: dev infra-up infra-down clean test lint
+.PHONY: help run dev dev-all stop status seed run-auth run-api run-worker run-web infra-up infra-down clean test lint
+
+help:
+	@echo "================================================================="
+	@echo "  Perintah Makefile yang Tersedia:"
+	@echo "================================================================="
+	@echo "  make run          - Jalankan SELURUH project (DB + Redis + Migrasi + Auth + API + Worker + Web)"
+	@echo "  make stop         - Hentikan semua proses aplikasi (Auth, API, Worker, Web)"
+	@echo "  make status       - Cek status kesehatan (healthcheck) seluruh servis"
+	@echo "  make seed         - Buat akun & project demo beserta sample data"
+	@echo "  make infra-up     - Nyalakan container PostgreSQL & Redis saja"
+	@echo "  make infra-down   - Matikan container PostgreSQL & Redis"
+	@echo "  make migrate-up   - Jalankan migrasi database SQL"
+	@echo "  make test         - Jalankan seluruh unit & component test"
+	@echo "  make lint         - Jalankan seluruh linter & typecheck (Go + Auth + Web)"
+	@echo "================================================================="
+
+# Menjalankan seluruh project dalam 1 perintah (Ctrl+C untuk mematikan semua)
+run:
+	@chmod +x scripts/run-all.sh
+	@bash scripts/run-all.sh
+
+dev-all: run
+
+# Menjalankan servis secara individual jika dibutuhkan
+run-auth:
+	@cd apps/auth && PORT=3001 bun run src/index.ts
+
+run-api:
+	@cd apps/api && go run cmd/api/main.go
+
+run-worker:
+	@cd apps/api && go run cmd/worker/main.go
+
+run-web:
+	@cd apps/web && bun run dev --port 5173
+
+# Menghentikan seluruh servis aplikasi yang berjalan di background/port
+stop:
+	@echo "Menghentikan servis pada port 3001, 8080, 5173 dan worker..."
+	@-fuser -k 3001/tcp 2>/dev/null || true
+	@-fuser -k 8080/tcp 2>/dev/null || true
+	@-fuser -k 5173/tcp 2>/dev/null || true
+	@-pkill -f "cmd/worker/main.go" 2>/dev/null || true
+	@echo "Seluruh servis aplikasi dihentikan."
+
+# Cek status kesehatan seluruh komponen
+status:
+	@echo "=== Status Infrastruktur & Servis ==="
+	@docker ps --filter "name=streampulse-" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+	@echo ""
+	@printf "Auth Service (:3001) : " && (curl -s http://localhost:3001/healthz || echo "OFFLINE")
+	@printf "API Server   (:8080) : " && (curl -s http://localhost:8080/readyz || echo "OFFLINE")
+	@printf "Web UI       (:5173) : " && (curl -s -o /dev/null -w "HTTP %{http_code}\n" http://localhost:5173 || echo "OFFLINE")
+
+seed:
+	@cd apps/api && go run cmd/seed/main.go
 
 infra-up:
 	docker compose up -d
@@ -8,6 +64,7 @@ infra-down:
 
 dev: infra-up
 	@echo "Local infrastructure running. Postgres: 5432, Redis: 6379"
+	@echo "Tip: Gunakan 'make run' untuk menjalankan seluruh aplikasi sekaligus."
 
 MIGRATE_CMD = export PATH=$$PATH:$$(go env GOPATH)/bin && migrate -path migrations/app -database "postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable"
 SQLC_CMD = export PATH=$$PATH:$$(go env GOPATH)/bin && sqlc
