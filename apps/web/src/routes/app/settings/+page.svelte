@@ -307,64 +307,60 @@
     }
   }
 
-  async function handleReplayDLQ(id: number) {
-    dlqActionLoading = id;
+  async function runDLQAction(
+    loadingKey: number | "all" | "purge-all",
+    action: () => Promise<string>,
+    confirmMsg?: string
+  ) {
+    if (confirmMsg && !confirm(confirmMsg)) return;
+    dlqActionLoading = loadingKey;
     feedback = null;
     try {
+      const msg = await action();
+      await fetchDLQ();
+      feedback = { type: "success", text: msg };
+    } catch (err: any) {
+      feedback = { type: "error", text: toSafeUserMessage(err, "Action failed.") };
+    } finally {
+      dlqActionLoading = null;
+    }
+  }
+
+  const handleReplayDLQ = (id: number) =>
+    runDLQAction(id, async () => {
       await dlqApi.replayDeadLetter(id);
-      await fetchDLQ();
-      feedback = { type: "success", text: `Dead-letter message #${id} re-enqueued to stream.` };
-    } catch (err: any) {
-      feedback = { type: "error", text: toSafeUserMessage(err, "Failed to replay message.") };
-    } finally {
-      dlqActionLoading = null;
-    }
-  }
+      return `Dead-letter message #${id} re-enqueued to stream.`;
+    });
 
-  async function handleReplayAllDLQ() {
-    if (!confirm("Replay all pending dead-letter messages to ingestion stream?")) return;
-    dlqActionLoading = "all";
-    feedback = null;
-    try {
-      const res = await dlqApi.replayAllDeadLetters();
-      await fetchDLQ();
-      feedback = { type: "success", text: `Successfully reenqueued ${res.count} dead-letter messages to stream.` };
-    } catch (err: any) {
-      feedback = { type: "error", text: toSafeUserMessage(err, "Failed to replay dead letters.") };
-    } finally {
-      dlqActionLoading = null;
-    }
-  }
+  const handleReplayAllDLQ = () =>
+    runDLQAction(
+      "all",
+      async () => {
+        const res = await dlqApi.replayAllDeadLetters();
+        return `Successfully reenqueued ${res.count} dead-letter messages to stream.`;
+      },
+      "Replay all pending dead-letter messages to ingestion stream?"
+    );
 
-  async function handlePurgeDLQ(id: number) {
-    if (!confirm(`Permanently purge dead-letter record #${id}?`)) return;
-    dlqActionLoading = id;
-    feedback = null;
-    try {
-      await dlqApi.purgeDeadLetter(id);
-      await fetchDLQ();
-      feedback = { type: "success", text: `Dead-letter record #${id} purged permanently.` };
-    } catch (err: any) {
-      feedback = { type: "error", text: toSafeUserMessage(err, "Failed to purge dead letter.") };
-    } finally {
-      dlqActionLoading = null;
-    }
-  }
+  const handlePurgeDLQ = (id: number) =>
+    runDLQAction(
+      id,
+      async () => {
+        await dlqApi.purgeDeadLetter(id);
+        return `Dead-letter record #${id} purged permanently.`;
+      },
+      `Permanently purge dead-letter record #${id}?`
+    );
 
-  async function handlePurgeAllDLQ() {
-    if (!confirm("Permanently purge ALL dead-letter queue records? This action cannot be undone.")) return;
-    dlqActionLoading = "purge-all";
-    feedback = null;
-    try {
-      await dlqApi.purgeAllDeadLetters();
-      await fetchDLQ();
-      feedback = { type: "success", text: "All dead-letter items have been purged." };
-    } catch (err: any) {
-      feedback = { type: "error", text: toSafeUserMessage(err, "Failed to purge dead-letter queue.") };
-    } finally {
-      dlqActionLoading = null;
-    }
-  }
+  const handlePurgeAllDLQ = () =>
+    runDLQAction(
+      "purge-all",
+      async () => {
+        await dlqApi.purgeAllDeadLetters();
+        return "All dead-letter items have been purged.";
+      },
+      "Permanently purge ALL dead-letter queue records? This action cannot be undone."
+    );
 
   const quotaPct = $derived.by(() => {
     if (!workspace || !workspace.monthlyEventQuota) return 0;
