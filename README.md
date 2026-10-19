@@ -246,6 +246,18 @@ make lint
 
 ---
 
+## Documentation
+
+Detailed technical architecture, data models, API specs, and QA matrices are available in the [**docs/ directory**](docs/README.md):
+- [**Full Documentation Index**](docs/README.md)
+- [**Master Product Roadmap (Phases 0 - 5)**](docs/ROADMAP.md)
+- [**Architecture & Service Boundaries**](docs/01-architecture.md)
+- [**QA Workflow & Anti-Redundant Rule**](docs/QA_WORKFLOW.md)
+- [**Load Test Benchmark Report**](docs/BENCHMARK_REPORT.md)
+
+---
+
 ## License
 
 StreamPulse MVP is open-source software licensed under the [MIT License](LICENSE).
+
