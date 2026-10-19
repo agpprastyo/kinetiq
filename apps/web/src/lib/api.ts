@@ -429,3 +429,52 @@ export const billingApi = {
     request<ProjectQuota>(`/projects/${projectId}/quota`, { signal }),
 };
 
+export interface DeadLetterItem {
+  id: number;
+  project_id?: string | null;
+  project_name?: string | null;
+  event_id?: string | null;
+  reason: string;
+  payload: any;
+  attempts: number;
+  status: "failed" | "replayed";
+  failed_at: string;
+  replayed_at?: string | null;
+}
+
+export interface DLQSummary {
+  total_items: number;
+  pending_items: number;
+  replayed_items: number;
+}
+
+export interface DLQResponse {
+  items: DeadLetterItem[];
+  summary: DLQSummary;
+}
+
+export const dlqApi = {
+  listDeadLetters: (limit = 50, offset = 0, signal?: AbortSignal) =>
+    request<DLQResponse>(`/admin/dlq?limit=${limit}&offset=${offset}`, { signal }),
+
+  replayDeadLetter: (id: number) =>
+    request<{ replayed: boolean; id: number }>(`/admin/dlq/replay/${id}`, {
+      method: "POST",
+    }),
+
+  replayAllDeadLetters: () =>
+    request<{ count: number; status: string }>("/admin/dlq/replay-all", {
+      method: "POST",
+    }),
+
+  purgeDeadLetter: (id: number) =>
+    request<{ purged: boolean; id: number }>(`/admin/dlq/${id}`, {
+      method: "DELETE",
+    }),
+
+  purgeAllDeadLetters: () =>
+    request<{ purged: boolean }>("/admin/dlq", {
+      method: "DELETE",
+    }),
+};
+

@@ -201,6 +201,9 @@ func (w *ConsumerWorker) ProcessBatch(ctx context.Context) (int, error) {
 		processedCount++
 	}
 
+	// Rolling stream trimming: keep approx up to 500k events in the stream buffer to avoid unbounded memory growth
+	_ = w.redis.XTrimMaxLenApprox(ctx, w.cfg.StreamKey, 500000, 0).Err()
+
 	return processedCount, nil
 }
 

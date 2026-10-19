@@ -13,6 +13,7 @@ import (
 	"streampulse/internal/auth"
 	"streampulse/internal/billing"
 	"streampulse/internal/config"
+	"streampulse/internal/dlq"
 	"streampulse/internal/export"
 	"streampulse/internal/ingestion"
 	"streampulse/internal/live"
@@ -44,6 +45,8 @@ type Container struct {
 	QuotaEnforcer    billing.QuotaEnforcer
 	PaymentService   *billing.PaymentService
 	BillingHandler   *billing.Handler
+	DLQService       dlq.Service
+	DLQHandler       *dlq.Handler
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -93,6 +96,9 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	liveHandler := live.NewHandler(rdb, logger)
 	exportHandler := export.NewHandler(pool, projectService, logger)
 
+	dlqService := dlq.NewService(pool, rdb, logger)
+	dlqHandler := dlq.NewHandler(dlqService, logger)
+
 	return &Container{
 		Config:           cfg,
 		Logger:           logger,
@@ -116,5 +122,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		QuotaEnforcer:    quotaEnforcer,
 		PaymentService:   paymentService,
 		BillingHandler:   billingHandler,
+		DLQService:       dlqService,
+		DLQHandler:       dlqHandler,
 	}, nil
 }

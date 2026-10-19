@@ -144,6 +144,15 @@ func SetupWithContainer(c *Container) *fiber.App {
 		protected.Get("/projects/:projectID/quota", c.BillingHandler.GetQuota)
 	}
 
+	// Protected DLQ & Resilience endpoints
+	if c.DLQHandler != nil {
+		protected.Get("/admin/dlq", c.DLQHandler.ListDeadLetters)
+		protected.Post("/admin/dlq/replay/:id", c.DLQHandler.ReplayMessage)
+		protected.Post("/admin/dlq/replay-all", c.DLQHandler.ReplayAllMessages)
+		protected.Delete("/admin/dlq/:id", c.DLQHandler.PurgeMessage)
+		protected.Delete("/admin/dlq", c.DLQHandler.PurgeAllMessages)
+	}
+
 	return app
 }
 

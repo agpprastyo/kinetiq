@@ -9,7 +9,16 @@
     type OutboxEmailItem,
     type PlatformAdminUser,
   } from "$lib/auth-client";
-  import { api, billingApi, toSafeUserMessage, type Project, type PaymentTransaction } from "$lib/api";
+  import {
+    api,
+    billingApi,
+    dlqApi,
+    toSafeUserMessage,
+    type Project,
+    type PaymentTransaction,
+    type DeadLetterItem,
+    type DLQSummary
+  } from "$lib/api";
   import { getUserAvatar } from "$lib/user.svelte";
   import { copyToClipboard } from "$lib/utils";
   import Card from "$lib/components/ui/Card.svelte";
@@ -30,10 +39,14 @@
     Globe,
     Sparkles,
     Save,
-    ExternalLink
+    ExternalLink,
+    RefreshCw,
+    Activity,
+    Code,
+    DatabaseZap
   } from "lucide-svelte";
 
-  let activeSection = $state<"team" | "general" | "admin">("team");
+  let activeSection = $state<"team" | "general" | "admin" | "dlq">("team");
 
   let workspace = $state<WorkspaceInfo | null>(null);
   let members = $state<WorkspaceMember[]>([]);
@@ -41,6 +54,13 @@
   let outbox = $state<OutboxEmailItem[]>([]);
   let projects = $state<Project[]>([]);
   let adminUsers = $state<PlatformAdminUser[]>([]);
+
+  // DLQ Backoffice State
+  let dlqItems = $state<DeadLetterItem[]>([]);
+  let dlqSummary = $state<DLQSummary>({ total_items: 0, pending_items: 0, replayed_items: 0 });
+  let dlqLoading = $state(false);
+  let dlqActionLoading = $state<number | "all" | "purge-all" | null>(null);
+  let inspectItem = $state<DeadLetterItem | null>(null);
 
   let loading = $state(true);
   let error = $state<string | null>(null);
@@ -274,6 +294,78 @@
     }
   }
 
+  async function fetchDLQ() {
+    dlqLoading = true;
+    try {
+      const res = await dlqApi.listDeadLetters(100, 0);
+      dlqItems = res.items || [];
+      dlqSummary = res.summary || { total_items: 0, pending_items: 0, replayed_items: 0 };
+    } catch (err: any) {
+      feedback = { type: "error", text: toSafeUserMessage(err, "Failed to load Dead-Letter Queue items.") };
+    } finally {
+      dlqLoading = false;
+    }
+  }
+
+  async function handleReplayDLQ(id: number) {
+    dlqActionLoading = id;
+    feedback = null;
+    try {
+      await dlqApi.replayDeadLetter(id);
+      await fetchDLQ();
+      feedback = { type: "success", text: `Dead-letter message #${id} re-enqueued to stream.` };
+    } catch (err: any) {
+      feedback = { type: "error", text: toSafeUserMessage(err, "Failed to replay message.") };
+    } finally {
+      dlqActionLoading = null;
+    }
+  }
+
+  async function handleReplayAllDLQ() {
+    if (!confirm("Replay all pending dead-letter messages to ingestion stream?")) return;
+    dlqActionLoading = "all";
+    feedback = null;
+    try {
+      const res = await dlqApi.replayAllDeadLetters();
+      await fetchDLQ();
+      feedback = { type: "success", text: `Successfully reenqueued ${res.count} dead-letter messages to stream.` };
+    } catch (err: any) {
+      feedback = { type: "error", text: toSafeUserMessage(err, "Failed to replay dead letters.") };
+    } finally {
+      dlqActionLoading = null;
+    }
+  }
+
+  async function handlePurgeDLQ(id: number) {
+    if (!confirm(`Permanently purge dead-letter record #${id}?`)) return;
+    dlqActionLoading = id;
+    feedback = null;
+    try {
+      await dlqApi.purgeDeadLetter(id);
+      await fetchDLQ();
+      feedback = { type: "success", text: `Dead-letter record #${id} purged permanently.` };
+    } catch (err: any) {
+      feedback = { type: "error", text: toSafeUserMessage(err, "Failed to purge dead letter.") };
+    } finally {
+      dlqActionLoading = null;
+    }
+  }
+
+  async function handlePurgeAllDLQ() {
+    if (!confirm("Permanently purge ALL dead-letter queue records? This action cannot be undone.")) return;
+    dlqActionLoading = "purge-all";
+    feedback = null;
+    try {
+      await dlqApi.purgeAllDeadLetters();
+      await fetchDLQ();
+      feedback = { type: "success", text: "All dead-letter items have been purged." };
+    } catch (err: any) {
+      feedback = { type: "error", text: toSafeUserMessage(err, "Failed to purge dead-letter queue.") };
+    } finally {
+      dlqActionLoading = null;
+    }
+  }
+
   const quotaPct = $derived.by(() => {
     if (!workspace || !workspace.monthlyEventQuota) return 0;
     return Math.min(100, (workspace.usedEventsThisMonth / workspace.monthlyEventQuota) * 100);
@@ -327,6 +419,21 @@
       >
         <ShieldCheck class="w-3.5 h-3.5" />
         Admin & Outbox
+      </button>
+
+      <button
+        type="button"
+        onclick={() => {
+          activeSection = "dlq";
+          fetchDLQ();
+        }}
+        class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 {activeSection === 'dlq' ? 'bg-[var(--brand-primary)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+      >
+        <DatabaseZap class="w-3.5 h-3.5" />
+        Resilience & DLQ
+        {#if dlqSummary.pending_items > 0}
+          <span class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-rose-500 text-white font-bold">{dlqSummary.pending_items}</span>
+        {/if}
       </button>
     </div>
   </div>
@@ -1036,6 +1143,225 @@
               </div>
             {/if}
           </Card>
+        {/if}
+
+        <!-- 4. RESILIENCE & DEAD-LETTER QUEUE (DLQ) SECTION -->
+        {#if activeSection === "dlq"}
+          <!-- DLQ Stats Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Card class="space-y-1 bg-gradient-to-br from-rose-500/10 to-transparent border-rose-500/20">
+              <span class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">Pending Failures</span>
+              <div class="text-2xl font-black text-[var(--text-primary)]">{dlqSummary.pending_items}</div>
+              <p class="text-[10px] text-[var(--text-muted)]">Unresolved poisoned / failed events</p>
+            </Card>
+
+            <Card class="space-y-1 bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-500/20">
+              <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Replayed to Stream</span>
+              <div class="text-2xl font-black text-[var(--text-primary)]">{dlqSummary.replayed_items}</div>
+              <p class="text-[10px] text-[var(--text-muted)]">Recovered & enqueued back</p>
+            </Card>
+
+            <Card class="space-y-1 bg-[var(--bg-surface-muted)]">
+              <span class="text-[11px] font-semibold text-[var(--text-secondary)]">Total Recorded</span>
+              <div class="text-2xl font-black text-[var(--text-primary)]">{dlqSummary.total_items}</div>
+              <p class="text-[10px] text-[var(--text-muted)]">Lifetime captured dead letters</p>
+            </Card>
+          </div>
+
+          <!-- DLQ Management Card -->
+          <Card class="space-y-4">
+            <div class="pb-3 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                  <DatabaseZap class="w-4 h-4 text-rose-500" />
+                  Dead-Letter Queue (DLQ) & Poison Message Engine
+                </h2>
+                <p class="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Inspect failed payloads, retry processing after fixing schema or network issues, or purge irrecoverable poison pills.
+                </p>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  loading={dlqLoading}
+                  onclick={fetchDLQ}
+                >
+                  <RefreshCw class="w-3.5 h-3.5" />
+                  Refresh
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={dlqActionLoading === "all"}
+                  disabled={dlqSummary.pending_items === 0}
+                  onclick={handleReplayAllDLQ}
+                >
+                  <RefreshCw class="w-3.5 h-3.5" />
+                  Replay All ({dlqSummary.pending_items})
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  loading={dlqActionLoading === "purge-all"}
+                  disabled={dlqItems.length === 0}
+                  onclick={handlePurgeAllDLQ}
+                >
+                  <Trash2 class="w-3.5 h-3.5" />
+                  Purge All
+                </Button>
+              </div>
+            </div>
+
+            {#if dlqLoading && dlqItems.length === 0}
+              <div class="py-12 text-center text-xs text-[var(--text-muted)] flex flex-col items-center justify-center gap-2">
+                <RefreshCw class="w-6 h-6 animate-spin text-[var(--brand-primary)]" />
+                Loading Dead-Letter Queue records...
+              </div>
+            {:else if dlqItems.length === 0}
+              <div class="py-12 text-center text-xs text-[var(--text-muted)] space-y-1">
+                <div class="font-bold text-[var(--text-primary)] text-sm">Dead-Letter Queue is empty! 🎉</div>
+                <p>All ingestion messages processed cleanly. No poisoned payloads detected.</p>
+              </div>
+            {:else}
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="border-b border-[var(--border-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    <tr>
+                      <th class="pb-3 pr-3">ID / Time</th>
+                      <th class="pb-3 px-3">Project</th>
+                      <th class="pb-3 px-3">Failure Reason</th>
+                      <th class="pb-3 px-3">Status</th>
+                      <th class="pb-3 px-3">Retries</th>
+                      <th class="pb-3 pl-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[var(--border-subtle)]">
+                    {#each dlqItems as item (item.id)}
+                      <tr class="hover:bg-[var(--bg-surface-muted)]/50 transition-colors">
+                        <td class="py-3.5 pr-3 font-mono">
+                          <span class="font-bold text-[var(--text-primary)]">#{item.id}</span>
+                          <div class="text-[10px] text-[var(--text-muted)]">
+                            {new Date(item.failed_at).toLocaleString()}
+                          </div>
+                        </td>
+                        <td class="py-3.5 px-3">
+                          <span class="font-bold text-[var(--text-primary)]">{item.project_name || "Unknown"}</span>
+                          <div class="text-[10px] font-mono text-[var(--text-muted)]">
+                            {item.project_id ? item.project_id.slice(0, 8) + '...' : 'N/A'}
+                          </div>
+                        </td>
+                        <td class="py-3.5 px-3 max-w-xs">
+                          <span class="text-rose-600 dark:text-rose-400 font-mono text-[11px] break-words line-clamp-2">
+                            {item.reason}
+                          </span>
+                        </td>
+                        <td class="py-3.5 px-3">
+                          {#if item.status === "replayed"}
+                            <Badge variant="emerald">Replayed</Badge>
+                          {:else}
+                            <Badge variant="rose">Failed</Badge>
+                          {/if}
+                        </td>
+                        <td class="py-3.5 px-3 font-mono text-[11px] text-[var(--text-secondary)]">
+                          {item.attempts}
+                        </td>
+                        <td class="py-3.5 pl-3 text-right whitespace-nowrap space-x-1">
+                          <button
+                            type="button"
+                            onclick={() => (inspectItem = item)}
+                            class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--bg-surface-muted)] text-[var(--text-primary)] hover:bg-[var(--border-subtle)] cursor-pointer inline-flex items-center gap-1"
+                          >
+                            <Code class="w-3 h-3" />
+                            Payload
+                          </button>
+                          {#if item.status !== "replayed"}
+                            <button
+                              type="button"
+                              disabled={dlqActionLoading === item.id}
+                              onclick={() => handleReplayDLQ(item.id)}
+                              class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] hover:opacity-90 cursor-pointer inline-flex items-center gap-1"
+                            >
+                              <RefreshCw class="w-3 h-3 {dlqActionLoading === item.id ? 'animate-spin' : ''}" />
+                              Replay
+                            </button>
+                          {/if}
+                          <button
+                            type="button"
+                            disabled={dlqActionLoading === item.id}
+                            onclick={() => handlePurgeDLQ(item.id)}
+                            class="px-2 py-1 rounded-full text-[11px] font-semibold text-rose-600 hover:bg-rose-500/10 cursor-pointer"
+                            title="Delete permanently"
+                          >
+                            <Trash2 class="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            {/if}
+          </Card>
+
+          <!-- Inspect Payload Modal -->
+          {#if inspectItem}
+            <div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+              <div class="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+                  <div>
+                    <h3 class="text-base font-bold text-[var(--text-primary)]">
+                      DLQ Payload Inspector: Record #{inspectItem.id}
+                    </h3>
+                    <p class="text-xs text-[var(--text-muted)] font-mono">
+                      Event ID: {inspectItem.event_id || 'N/A'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onclick={() => (inspectItem = null)}
+                    class="p-1 rounded-full hover:bg-[var(--bg-surface-muted)] text-[var(--text-muted)] cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div class="space-y-1.5">
+                  <div class="text-[11px] font-semibold text-[var(--text-secondary)]">Error Reason:</div>
+                  <div class="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 font-mono text-xs break-words">
+                    {inspectItem.reason}
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <div class="text-[11px] font-semibold text-[var(--text-secondary)]">Raw JSON Payload:</div>
+                  <pre class="p-3 rounded-2xl bg-[var(--bg-surface-muted)] font-mono text-xs text-[var(--text-primary)] overflow-x-auto max-h-72 border border-[var(--border-subtle)] select-all">{JSON.stringify(inspectItem.payload, null, 2)}</pre>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                  <Button variant="outline" size="sm" onclick={() => (inspectItem = null)}>
+                    Close
+                  </Button>
+                  {#if inspectItem.status !== "replayed"}
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={dlqActionLoading === inspectItem.id}
+                      onclick={async () => {
+                        const id = inspectItem!.id;
+                        await handleReplayDLQ(id);
+                        inspectItem = null;
+                      }}
+                    >
+                      <RefreshCw class="w-3.5 h-3.5" />
+                      Replay Message Now
+                    </Button>
+                  {/if}
+                </div>
+              </div>
+            </div>
+          {/if}
         {/if}
       </div>
 
