@@ -57,6 +57,8 @@
   let funnelStep1 = $state("page_view");
   let funnelStep2 = $state("signup");
   let funnelStep3 = $state("");
+  let funnelStep4 = $state("");
+  let funnelStep5 = $state("");
 
   let breakdownEvent = $state("page_view");
   let breakdownProp = $state("browser");
@@ -197,7 +199,7 @@
       }
 
       await Promise.all([
-        loadFunnel(signal),
+        loadFunnel(undefined, signal),
         loadBreakdown(breakdownEvent, breakdownProp, signal),
       ]);
     } catch (err: any) {
@@ -211,12 +213,17 @@
     }
   }
 
-  async function loadFunnel(signal?: AbortSignal) {
-    const steps = [funnelStep1.trim(), funnelStep2.trim()];
-    if (funnelStep3.trim()) {
-      steps.push(funnelStep3.trim());
+  async function loadFunnel(customSteps?: string[], signal?: AbortSignal) {
+    let steps: string[];
+    if (customSteps && Array.isArray(customSteps)) {
+      steps = customSteps.filter(Boolean);
+    } else {
+      steps = [funnelStep1.trim(), funnelStep2.trim()];
+      if (funnelStep3.trim()) steps.push(funnelStep3.trim());
+      if (funnelStep4.trim()) steps.push(funnelStep4.trim());
+      if (funnelStep5.trim()) steps.push(funnelStep5.trim());
     }
-    if (steps.filter(Boolean).length >= 2) {
+    if (steps.length >= 2) {
       funnelLoading = true;
       const { from, to } = getDateRange(selectedRange);
       try {
@@ -829,7 +836,10 @@
       bind:step1={funnelStep1}
       bind:step2={funnelStep2}
       bind:step3={funnelStep3}
-      onCalculate={() => loadFunnel()}
+      bind:step4={funnelStep4}
+      bind:step5={funnelStep5}
+      availableEvents={topEvents.map((t) => t.event_name)}
+      onCalculate={(steps) => loadFunnel(steps)}
     />
 
     <PropertyBreakdown

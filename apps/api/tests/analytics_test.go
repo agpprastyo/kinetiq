@@ -242,7 +242,7 @@ func TestAnalyticsSeam(t *testing.T) {
 		}
 	})
 
-	t.Run("GET funnel rejects invalid step counts (<2 or >3)", func(t *testing.T) {
+	t.Run("GET funnel rejects invalid step counts (<2 or >5)", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/funnel?from=%s&to=%s&steps=page_view", projectID1.String(), fromStr, toStr), nil)
 		req.Header.Set("Cookie", user1Cookie)
 		resp, _ := server.Test(req)
@@ -250,11 +250,11 @@ func TestAnalyticsSeam(t *testing.T) {
 			t.Errorf("expected 400 Bad Request for single step funnel, got %d", resp.StatusCode)
 		}
 
-		req4 := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/funnel?from=%s&to=%s&steps=s1,s2,s3,s4", projectID1.String(), fromStr, toStr), nil)
-		req4.Header.Set("Cookie", user1Cookie)
-		resp4, _ := server.Test(req4)
-		if resp4.StatusCode != http.StatusBadRequest {
-			t.Errorf("expected 400 Bad Request for 4 steps funnel, got %d", resp4.StatusCode)
+		req6 := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/funnel?from=%s&to=%s&steps=s1,s2,s3,s4,s5,s6", projectID1.String(), fromStr, toStr), nil)
+		req6.Header.Set("Cookie", user1Cookie)
+		resp6, _ := server.Test(req6)
+		if resp6.StatusCode != http.StatusBadRequest {
+			t.Errorf("expected 400 Bad Request for 6 steps funnel, got %d", resp6.StatusCode)
 		}
 	})
 

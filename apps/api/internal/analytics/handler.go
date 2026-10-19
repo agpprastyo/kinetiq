@@ -207,8 +207,8 @@ func (h *Handler) GetFunnel(c *fiber.Ctx) error {
 		}
 	}
 
-	if len(steps) < 2 || len(steps) > 3 {
-		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Funnel steps must contain between 2 and 3 comma-separated event names")
+	if len(steps) < 2 || len(steps) > 5 {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Funnel steps must contain between 2 and 5 comma-separated event names")
 	}
 
 	funnel, err := h.analyticsService.GetFunnel(c.UserContext(), projectID, from, to, steps)

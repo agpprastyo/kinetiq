@@ -2,7 +2,7 @@
   import Card from "$lib/components/ui/Card.svelte";
   import Badge from "$lib/components/ui/Badge.svelte";
   import Button from "$lib/components/ui/Button.svelte";
-  import { Filter, ArrowDownRight } from "lucide-svelte";
+  import { Filter, ArrowDownRight, Plus, X } from "lucide-svelte";
   import type { FunnelData } from "$lib/api";
 
   interface Props {
@@ -10,8 +10,11 @@
     loading?: boolean;
     step1: string;
     step2: string;
-    step3: string;
-    onCalculate: (s1: string, s2: string, s3: string) => void;
+    step3?: string;
+    step4?: string;
+    step5?: string;
+    availableEvents?: string[];
+    onCalculate: (steps: string[]) => void;
   }
 
   let {
@@ -19,13 +22,23 @@
     loading = false,
     step1 = $bindable(),
     step2 = $bindable(),
-    step3 = $bindable(),
+    step3 = $bindable(""),
+    step4 = $bindable(""),
+    step5 = $bindable(""),
+    availableEvents = [],
     onCalculate
   }: Props = $props();
 
+  let showStep4 = $state(false);
+  let showStep5 = $state(false);
+
   function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
-    onCalculate(step1, step2, step3);
+    const steps = [step1.trim(), step2.trim()];
+    if (step3 && step3.trim()) steps.push(step3.trim());
+    if (showStep4 && step4 && step4.trim()) steps.push(step4.trim());
+    if (showStep5 && step5 && step5.trim()) steps.push(step5.trim());
+    onCalculate(steps);
   }
 
   const stepStats = $derived.by(() => {
@@ -63,6 +76,13 @@
     </div>
   </div>
 
+  <!-- Datalist for fast event selection -->
+  <datalist id="funnel-events-list">
+    {#each availableEvents as ev}
+      <option value={ev}></option>
+    {/each}
+  </datalist>
+
   <!-- Funnel Configuration Form -->
   <form onsubmit={handleSubmit} class="p-3.5 rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] space-y-3">
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -71,6 +91,7 @@
         <input
           id="funnel-s1"
           type="text"
+          list="funnel-events-list"
           bind:value={step1}
           placeholder="e.g. page_view"
           class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
@@ -82,6 +103,7 @@
         <input
           id="funnel-s2"
           type="text"
+          list="funnel-events-list"
           bind:value={step2}
           placeholder="e.g. signup"
           class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
@@ -93,14 +115,83 @@
         <input
           id="funnel-s3"
           type="text"
+          list="funnel-events-list"
           bind:value={step3}
           placeholder="e.g. checkout"
           class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
         />
       </div>
+
+      {#if showStep4}
+        <div class="space-y-1">
+          <div class="flex items-center justify-between">
+            <label for="funnel-s4" class="text-[11px] font-medium text-[var(--text-muted)]">Step 4 (Opsional)</label>
+            <button
+              type="button"
+              onclick={() => { showStep4 = false; step4 = ""; if (showStep5) { showStep5 = false; step5 = ""; } }}
+              class="text-[10px] text-rose-500 hover:underline"
+            >
+              Hapus
+            </button>
+          </div>
+          <input
+            id="funnel-s4"
+            type="text"
+            list="funnel-events-list"
+            bind:value={step4}
+            placeholder="e.g. payment_success"
+            class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
+          />
+        </div>
+      {/if}
+
+      {#if showStep5}
+        <div class="space-y-1">
+          <div class="flex items-center justify-between">
+            <label for="funnel-s5" class="text-[11px] font-medium text-[var(--text-muted)]">Step 5 (Opsional)</label>
+            <button
+              type="button"
+              onclick={() => { showStep5 = false; step5 = ""; }}
+              class="text-[10px] text-rose-500 hover:underline"
+            >
+              Hapus
+            </button>
+          </div>
+          <input
+            id="funnel-s5"
+            type="text"
+            list="funnel-events-list"
+            bind:value={step5}
+            placeholder="e.g. referral"
+            class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
+          />
+        </div>
+      {/if}
     </div>
 
-    <div class="flex justify-end">
+    <div class="flex items-center justify-between pt-1">
+      <div class="flex items-center gap-2">
+        {#if !showStep4}
+          <button
+            type="button"
+            onclick={() => (showStep4 = true)}
+            class="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--primary-emerald)] hover:underline cursor-pointer"
+          >
+            <Plus class="w-3.5 h-3.5" />
+            <span>Tambah Step 4</span>
+          </button>
+        {:else if !showStep5}
+          <button
+            type="button"
+            onclick={() => (showStep5 = true)}
+            class="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--primary-emerald)] hover:underline cursor-pointer"
+          >
+            <Plus class="w-3.5 h-3.5" />
+            <span>Tambah Step 5</span>
+          </button>
+        {/if}
+      </div>
+
       <Button type="submit" variant="primary" size="sm" {loading}>
         Hitung Funnel
       </Button>
