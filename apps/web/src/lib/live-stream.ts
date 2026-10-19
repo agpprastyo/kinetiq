@@ -1,3 +1,5 @@
+import { API_BASE_URL } from "./api";
+
 export interface LiveEvent {
   event_id: string;
   name: string;
@@ -12,7 +14,7 @@ export function connectLiveStream(
   projectId: string,
   onEvent: (event: LiveEvent) => void
 ): () => void {
-  const url = `/api/v1/projects/${projectId}/live`;
+  const url = `${API_BASE_URL}/projects/${projectId}/live`;
   const es = new EventSource(url, { withCredentials: true });
 
   es.onmessage = (event: MessageEvent) => {

@@ -13,12 +13,14 @@ export class TilikClient {
   private queue: IngestEvent[] = [];
   private flushTimer: ReturnType<typeof setInterval> | null = null;
   private maxBatchSize: number;
+  private maxQueueSize: number;
   private currentUserId?: string;
 
   constructor(config: TilikConfig) {
     this.apiKey = config.apiKey;
     this.endpoint = (config.endpoint || 'http://localhost:8080').replace(/\/$/, '');
     this.maxBatchSize = config.maxBatchSize || 50;
+    this.maxQueueSize = config.maxQueueSize && config.maxQueueSize > 0 ? config.maxQueueSize : 1000;
     this.currentUserId = config.defaultUserId;
 
     if (config.flushIntervalMs && config.flushIntervalMs > 0) {
@@ -52,6 +54,11 @@ export class TilikClient {
       properties: properties || {},
     });
 
+    if (this.queue.length > this.maxQueueSize) {
+      // Drop oldest events to prevent memory leak
+      this.queue = this.queue.slice(this.queue.length - this.maxQueueSize);
+    }
+
     if (this.queue.length >= this.maxBatchSize) {
       void this.flush();
     }
@@ -81,12 +88,24 @@ export class TilikClient {
       });
 
       if (!response.ok) {
-        // Re-queue on non-2xx failure
-        this.queue.unshift(...batch);
+        // Distinguish retryable vs non-retryable errors
+        // 429 (Rate limited) and 5xx (Server error) are retryable
+        // 4xx client errors (e.g. 400 Bad Request, 401 Unauthorized, 403 Forbidden) are dropped
+        const isRetryable = response.status === 429 || response.status >= 500;
+        if (isRetryable) {
+          this.requeue(batch);
+        }
       }
     } catch {
-      // Re-queue on network error
-      this.queue.unshift(...batch);
+      // Re-queue on network/connection failure
+      this.requeue(batch);
+    }
+  }
+
+  private requeue(batch: IngestEvent[]): void {
+    this.queue.unshift(...batch);
+    if (this.queue.length > this.maxQueueSize) {
+      this.queue = this.queue.slice(0, this.maxQueueSize);
     }
   }
 

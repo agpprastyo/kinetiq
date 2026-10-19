@@ -3,6 +3,7 @@ export interface TilikConfig {
   endpoint?: string;
   flushIntervalMs?: number;
   maxBatchSize?: number;
+  maxQueueSize?: number;
   defaultUserId?: string;
 }
 

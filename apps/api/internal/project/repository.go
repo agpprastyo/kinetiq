@@ -445,7 +445,7 @@ func (r *SQLCRepository) UpdateProject(ctx context.Context, ownerUserID string, 
 	}
 
 	newStatus := existing.Status
-	if input.Status != nil && (*input.Status == "active" || *input.Status == "archived") {
+	if input.Status != nil && (*input.Status == "active" || *input.Status == "paused" || *input.Status == "archived") {
 		newStatus = *input.Status
 	}
 

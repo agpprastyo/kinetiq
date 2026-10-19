@@ -159,10 +159,11 @@ func TestProjectSeam(t *testing.T) {
 			t.Errorf("expected status 404 for cross-user project access, got %d", respAccessOther.StatusCode)
 		}
 
-		// 6. User 1 updates project settings (rename & retention) and manages multiple API keys
+		// 6. User 1 updates project settings (rename, status to paused & retention) and manages multiple API keys
 		renamed := "Project Alpha Renamed " + uniqueSuffix
 		patchBody, _ := json.Marshal(map[string]interface{}{
 			"name":               renamed,
+			"status":             "paused",
 			"retention_days":     180,
 			"allowed_origins":    "https://tilik.dev",
 			"rate_limit_per_sec": 1000,
@@ -174,6 +175,15 @@ func TestProjectSeam(t *testing.T) {
 		patchResp, _ := server.Test(patchReq)
 		if patchResp.StatusCode != http.StatusOK {
 			t.Errorf("expected 200 OK on project PATCH, got %d", patchResp.StatusCode)
+		}
+		var patchRespData struct {
+			Data struct {
+				Status string `json:"status"`
+			} `json:"data"`
+		}
+		_ = json.NewDecoder(patchResp.Body).Decode(&patchRespData)
+		if patchRespData.Data.Status != "paused" {
+			t.Errorf("expected project status 'paused', got '%s'", patchRespData.Data.Status)
 		}
 
 		// 7. Create a second API key for the same project

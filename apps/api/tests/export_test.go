@@ -83,4 +83,32 @@ func TestCSVExportStream(t *testing.T) {
 	if !strings.Contains(content, "cust_42") {
 		t.Errorf("expected body to contain cust_42, got %s", content)
 	}
+
+	// Test date filtering: matching range includes event
+	fromValid := now.Add(-10 * time.Minute).Format(time.RFC3339)
+	toValid := now.Add(10 * time.Minute).Format(time.RFC3339)
+	reqFiltered := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/export?format=csv&from=%s&to=%s", projectID.String(), fromValid, toValid), nil)
+	reqFiltered.Header.Set("Cookie", "user1_session_cookie")
+	respFiltered, err := server.Test(reqFiltered)
+	if err != nil || respFiltered.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK on filtered export, got %d", respFiltered.StatusCode)
+	}
+	bodyFiltered, _ := io.ReadAll(respFiltered.Body)
+	if !strings.Contains(string(bodyFiltered), "purchase_completed") {
+		t.Errorf("expected filtered export to contain purchase_completed")
+	}
+
+	// Test date filtering: past range excludes event
+	fromPast := now.Add(-2 * time.Hour).Format(time.RFC3339)
+	toPast := now.Add(-1 * time.Hour).Format(time.RFC3339)
+	reqPast := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/export?format=csv&from=%s&to=%s", projectID.String(), fromPast, toPast), nil)
+	reqPast.Header.Set("Cookie", "user1_session_cookie")
+	respPast, err := server.Test(reqPast)
+	if err != nil || respPast.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK on past filtered export, got %d", respPast.StatusCode)
+	}
+	bodyPast, _ := io.ReadAll(respPast.Body)
+	if strings.Contains(string(bodyPast), "purchase_completed") {
+		t.Errorf("expected past filtered export to exclude purchase_completed, got %s", string(bodyPast))
+	}
 }
