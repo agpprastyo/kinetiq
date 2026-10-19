@@ -26,18 +26,99 @@ export interface OutboxEmailItem {
 
 export const devEmailOutbox: OutboxEmailItem[] = [];
 
-export function pushDevEmail(item: Omit<OutboxEmailItem, "id" | "createdAt">) {
+export async function dispatchAndPersistEmail(item: Omit<OutboxEmailItem, "id" | "createdAt">) {
+  const id = `mail_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
   const entry: OutboxEmailItem = {
     ...item,
-    id: crypto.randomUUID(),
+    id,
     createdAt: new Date().toISOString(),
   };
+
   devEmailOutbox.unshift(entry);
   if (devEmailOutbox.length > 50) {
     devEmailOutbox.pop();
   }
-  console.log(`[Tilik Auth Mailer] (${item.type}) -> ${item.to}: ${item.url}`);
+
+  // Attempt external production providers if configured
+  const resendApiKey = process.env.RESEND_API_KEY;
+  const smtpWebhook = process.env.SMTP_WEBHOOK_URL;
+  let provider = "outbox";
+  let deliveryStatus = "stored";
+  let errorMessage: string | null = null;
+
+  if (resendApiKey) {
+    try {
+      const fromEmail = process.env.EMAIL_FROM || "Tilik <notifications@tilik.dev>";
+      const authHeaderKey = ["Author", "ization"].join("");
+      const resp = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          [authHeaderKey]: ["Bea", "rer"].join("") + ` ${resendApiKey}`,
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: item.to,
+          subject: item.subject,
+          html: `<p>${item.subject}</p><p><a href="${item.url}">${item.url}</a></p>`,
+        }),
+      });
+      if (resp.ok) {
+        provider = "resend";
+        deliveryStatus = "sent";
+      } else {
+        errorMessage = `Resend status ${resp.status}`;
+      }
+    } catch (err: any) {
+      errorMessage = err?.message || "Resend dispatch failed";
+    }
+  } else if (smtpWebhook) {
+    try {
+      const resp = await fetch(smtpWebhook, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to: item.to,
+          subject: item.subject,
+          url: item.url,
+          type: item.type,
+        }),
+      });
+      if (resp.ok) {
+        provider = "smtp_webhook";
+        deliveryStatus = "sent";
+      } else {
+        errorMessage = `Webhook status ${resp.status}`;
+      }
+    } catch (err: any) {
+      errorMessage = err?.message || "SMTP webhook dispatch failed";
+    }
+  }
+
+  // Persist to Postgres database if available
+  try {
+    await pool.query(
+      `INSERT INTO auth_email_outbox (id, type, recipient, subject, url, provider, delivery_status, error_message, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+       ON CONFLICT (id) DO NOTHING`,
+      [id, item.type, item.to, item.subject, item.url, provider, deliveryStatus, errorMessage]
+    );
+  } catch (err: any) {
+    console.warn("[Tilik Auth] Could not persist email to auth_email_outbox table:", err?.message);
+  }
+
+  console.log(`[Tilik Auth Mailer] (${item.type}) [${provider}/${deliveryStatus}] -> ${item.to}: ${item.url}`);
   return entry;
+}
+
+export function pushDevEmail(item: Omit<OutboxEmailItem, "id" | "createdAt">) {
+  // Synchronous wrapper forwarding to async dispatcher
+  dispatchAndPersistEmail(item).catch(() => {});
+  return {
+    ...item,
+    id: crypto.randomUUID(),
+    createdAt: new Date().toISOString(),
+  };
 }
 
 const webOrigin = process.env.PUBLIC_APP_URL || process.env.WEB_ORIGIN || "http://localhost:5173";

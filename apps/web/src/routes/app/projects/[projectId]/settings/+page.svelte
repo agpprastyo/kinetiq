@@ -1,7 +1,14 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { api, toSafeUserMessage, type Project, type ProjectApiKey } from "$lib/api";
+  import {
+    api,
+    toSafeUserMessage,
+    type Project,
+    type ProjectApiKey,
+    type AlertRule,
+    type CreateAlertRulePayload
+  } from "$lib/api";
   import { copyToClipboard } from "$lib/utils";
   import Card from "$lib/components/ui/Card.svelte";
   import Button from "$lib/components/ui/Button.svelte";
@@ -12,6 +19,7 @@
     RefreshCw,
     Copy,
     Check,
+    CheckCircle,
     AlertTriangle,
     ShieldAlert,
     Plus,
@@ -23,7 +31,9 @@
     Gauge,
     ArrowLeft,
     Send,
-    Terminal
+    Terminal,
+    Bell,
+    Radio
   } from "lucide-svelte";
 
   const projectId = $derived(page.params.projectId as string);
@@ -57,6 +67,23 @@
   let testingKey = $state(false);
   let testKeySuccess = $state(false);
 
+  // Multi-Channel Alert Rules states
+  let alertRules = $state<AlertRule[]>([]);
+  let isCreateAlertModalOpen = $state(false);
+  let newAlertName = $state("");
+  let newAlertEvent = $state("*");
+  let newAlertCondition = $state<"spike_gt" | "drop_lt">("spike_gt");
+  let newAlertThreshold = $state(100);
+  let newAlertWindow = $state(5);
+  let newAlertChannel = $state<"slack" | "discord" | "telegram" | "webhook">("slack");
+  let newAlertWebhookUrl = $state("");
+  let newAlertWebhookSecret = $state("");
+  let newAlertTelegramChatId = $state("");
+  let newAlertCooldown = $state(15);
+  let creatingAlert = $state(false);
+  let testingAlertId = $state<string | null>(null);
+  let alertTestSuccessId = $state<string | null>(null);
+
   // Revoke & Rotate Modal states
   let keyToRevoke = $state<ProjectApiKey | null>(null);
   let revokingKey = $state(false);
@@ -87,14 +114,16 @@
     loading = true;
     error = null;
     try {
-      const [proj, keys, projectsList] = await Promise.all([
+      const [proj, keys, projectsList, rules] = await Promise.all([
         api.getProject(projectId),
         api.listApiKeys(projectId).catch(() => []),
         api.getProjects().catch(() => []),
+        api.listAlertRules(projectId).catch(() => []),
       ]);
       project = proj;
       apiKeys = Array.isArray(keys) ? keys : [];
       allProjects = Array.isArray(projectsList) ? projectsList : [];
+      alertRules = Array.isArray(rules) ? rules : [];
 
       projectName = proj.name || "";
       projectStatus = proj.status === "paused" ? "paused" : "active";
@@ -106,6 +135,88 @@
       error = toSafeUserMessage(e, "Unable to load project settings right now.");
     } finally {
       loading = false;
+    }
+  }
+
+  async function handleCreateAlertRule() {
+    if (!projectId) return;
+    const name = newAlertName.trim();
+    if (!name || !newAlertWebhookUrl.trim()) return;
+
+    creatingAlert = true;
+    try {
+      const payload: CreateAlertRulePayload = {
+        name,
+        event_name: newAlertEvent.trim() || "*",
+        condition: newAlertCondition,
+        threshold_count: Number(newAlertThreshold),
+        window_minutes: Number(newAlertWindow),
+        channel_type: newAlertChannel,
+        webhook_url: newAlertWebhookUrl.trim(),
+        webhook_secret: newAlertWebhookSecret.trim() || undefined,
+        telegram_chat_id: newAlertChannel === "telegram" ? newAlertTelegramChatId.trim() : undefined,
+        cooldown_minutes: Number(newAlertCooldown) || 15,
+        is_active: true,
+      };
+
+      await api.createAlertRule(projectId, payload);
+      alertRules = await api.listAlertRules(projectId);
+      isCreateAlertModalOpen = false;
+      newAlertName = "";
+      newAlertWebhookUrl = "";
+      newAlertWebhookSecret = "";
+      newAlertTelegramChatId = "";
+    } catch (err: any) {
+      settingsMessage = {
+        type: "error",
+        text: toSafeUserMessage(err, "Failed to create alert rule.")
+      };
+      isCreateAlertModalOpen = false;
+    } finally {
+      creatingAlert = false;
+    }
+  }
+
+  async function handleToggleAlertRule(rule: AlertRule) {
+    try {
+      await api.toggleAlertRule(projectId, rule.id, !rule.is_active);
+      alertRules = await api.listAlertRules(projectId);
+    } catch (err: any) {
+      settingsMessage = {
+        type: "error",
+        text: toSafeUserMessage(err, "Failed to toggle alert rule status.")
+      };
+    }
+  }
+
+  async function handleDeleteAlertRule(ruleId: string) {
+    try {
+      await api.deleteAlertRule(projectId, ruleId);
+      alertRules = alertRules.filter((r) => r.id !== ruleId);
+    } catch (err: any) {
+      settingsMessage = {
+        type: "error",
+        text: toSafeUserMessage(err, "Failed to delete alert rule.")
+      };
+    }
+  }
+
+  async function handleTestAlertRule(ruleId: string) {
+    testingAlertId = ruleId;
+    alertTestSuccessId = null;
+    try {
+      await api.testAlertRule(projectId, ruleId);
+      alertTestSuccessId = ruleId;
+      setTimeout(() => {
+        if (alertTestSuccessId === ruleId) alertTestSuccessId = null;
+      }, 3000);
+    } catch (err: any) {
+      settingsMessage = {
+        type: "error",
+        text: toSafeUserMessage(err, "Failed to dispatch test notification.")
+      };
+    } finally {
+      testingAlertId = null;
     }
   }
 
@@ -677,6 +788,101 @@
             </div>
           </form>
         </Card>
+
+        <!-- 3. Multi-Channel Alert Rules Section -->
+        <Card class="p-6 sm:p-7 space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] flex items-center justify-center">
+                  <Bell class="w-4 h-4" />
+                </div>
+                <h2 class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+                  Multi-Channel Alert Rules
+                </h2>
+              </div>
+              <p class="text-xs text-[var(--text-muted)]">
+                Dapatkan notifikasi instan via Slack, Discord, Telegram, atau custom Webhook saat terjadi lonjakan traffic atau penurunan event drastis.
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              onclick={() => { isCreateAlertModalOpen = true; }}
+            >
+              <Plus class="w-3.5 h-3.5 mr-1" />
+              New Alert Rule
+            </Button>
+          </div>
+
+          {#if alertRules.length === 0}
+            <div class="p-6 rounded-2xl border border-dashed border-[var(--border-subtle)] text-center space-y-2">
+              <p class="text-xs font-semibold text-[var(--text-secondary)]">Belum ada rule alert yang dibuat</p>
+              <p class="text-[11px] text-[var(--text-muted)] max-w-md mx-auto">
+                Konfigurasikan webhook monitoring agar tim Anda segera tahu saat volume event mencapai batas threshold.
+              </p>
+            </div>
+          {:else}
+            <div class="divide-y divide-[var(--border-subtle)] border border-[var(--border-subtle)] rounded-2xl overflow-hidden">
+              {#each alertRules as rule}
+                <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] transition-colors">
+                  <div class="space-y-1">
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-xs text-[var(--text-primary)]">{rule.name}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
+                        {rule.channel_type}
+                      </span>
+                      {#if !rule.is_active}
+                        <span class="px-2 py-0.5 rounded-full text-[10px] bg-slate-500/10 text-slate-400">
+                          Paused
+                        </span>
+                      {/if}
+                    </div>
+                    <div class="text-[11px] text-[var(--text-muted)] flex items-center gap-2 flex-wrap">
+                      <span>Event: <code class="font-mono text-[var(--text-secondary)]">{rule.event_name}</code></span>
+                      <span>·</span>
+                      <span>Kondisi: <code class="font-mono">{rule.condition} {rule.threshold_count}</code> dlm {rule.window_minutes}m</span>
+                      <span>·</span>
+                      <span>Cooldown: {rule.cooldown_minutes}m</span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2 self-end sm:self-center">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onclick={() => handleTestAlertRule(rule.id)}
+                      loading={testingAlertId === rule.id}
+                      title="Test send payload to webhook"
+                    >
+                      {#if alertTestSuccessId === rule.id}
+                        <CheckCircle class="w-3.5 h-3.5 text-emerald-500 mr-1" />
+                        <span class="text-emerald-500">Sent!</span>
+                      {:else}
+                        <Send class="w-3.5 h-3.5 mr-1" />
+                        Test
+                      {/if}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onclick={() => handleToggleAlertRule(rule)}
+                    >
+                      {rule.is_active ? "Pause" : "Enable"}
+                    </Button>
+                    <button
+                      onclick={() => handleDeleteAlertRule(rule.id)}
+                      class="p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      title="Delete rule"
+                    >
+                      <Trash2 class="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </Card>
       </div>
 
       <!-- RIGHT COLUMN (4 cols): Project Summary, Quick Reference & Danger Zone -->
@@ -890,5 +1096,144 @@ Authorization: Bearer {primaryActivePrefix}••••</pre>
       placeholder={project?.name}
       class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-rose-500"
     />
+  </div>
+</Modal>
+
+<!-- Create Alert Rule Modal -->
+<Modal
+  open={isCreateAlertModalOpen}
+  title="Create Alert Rule"
+  confirmText="Save Alert Rule"
+  confirmVariant="primary"
+  confirmLoading={creatingAlert}
+  onconfirm={handleCreateAlertRule}
+  oncancel={() => (isCreateAlertModalOpen = false)}
+>
+  <div class="space-y-4">
+    <div class="space-y-1.5">
+      <label for="alertNameInput" class="text-xs font-semibold text-[var(--text-secondary)]">Rule Name</label>
+      <input
+        id="alertNameInput"
+        type="text"
+        bind:value={newAlertName}
+        placeholder="e.g. Traffic Spike Alert"
+        class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+      />
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div class="space-y-1.5">
+        <label for="alertEventInput" class="text-xs font-semibold text-[var(--text-secondary)]">Event Name</label>
+        <input
+          id="alertEventInput"
+          type="text"
+          bind:value={newAlertEvent}
+          placeholder="* or page_view"
+          class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="alertConditionSelect" class="text-xs font-semibold text-[var(--text-secondary)]">Condition</label>
+        <select
+          id="alertConditionSelect"
+          bind:value={newAlertCondition}
+          class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+        >
+          <option value="spike_gt">Spike Greater Than (&gt;)</option>
+          <option value="drop_lt">Drop Less Than (&lt;)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-3">
+      <div class="space-y-1.5">
+        <label for="alertThresholdInput" class="text-xs font-semibold text-[var(--text-secondary)]">Threshold Count</label>
+        <input
+          id="alertThresholdInput"
+          type="number"
+          min="1"
+          bind:value={newAlertThreshold}
+          class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="alertWindowInput" class="text-xs font-semibold text-[var(--text-secondary)]">Window (Mins)</label>
+        <input
+          id="alertWindowInput"
+          type="number"
+          min="1"
+          max="60"
+          bind:value={newAlertWindow}
+          class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+        />
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="alertCooldownInput" class="text-xs font-semibold text-[var(--text-secondary)]">Cooldown (Mins)</label>
+        <input
+          id="alertCooldownInput"
+          type="number"
+          min="1"
+          max="1440"
+          bind:value={newAlertCooldown}
+          class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+        />
+      </div>
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="alertChannelSelect" class="text-xs font-semibold text-[var(--text-secondary)]">Destination Channel</label>
+      <select
+        id="alertChannelSelect"
+        bind:value={newAlertChannel}
+        class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+      >
+        <option value="slack">Slack Webhook</option>
+        <option value="discord">Discord Webhook</option>
+        <option value="telegram">Telegram Bot</option>
+        <option value="webhook">Custom HMAC Webhook</option>
+      </select>
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="alertWebhookUrlInput" class="text-xs font-semibold text-[var(--text-secondary)]">
+        {newAlertChannel === "telegram" ? "Telegram Bot Token / API URL" : "Webhook URL"}
+      </label>
+      <input
+        id="alertWebhookUrlInput"
+        type="text"
+        bind:value={newAlertWebhookUrl}
+        placeholder={newAlertChannel === "slack" ? "https://hooks.slack.com/services/..." : newAlertChannel === "discord" ? "https://discord.com/api/webhooks/..." : newAlertChannel === "telegram" ? "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11" : "https://api.yourdomain.com/webhooks/alerts"}
+        class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+      />
+    </div>
+
+    {#if newAlertChannel === "telegram"}
+      <div class="space-y-1.5">
+        <label for="alertChatIdInput" class="text-xs font-semibold text-[var(--text-secondary)]">Telegram Chat ID</label>
+        <input
+          id="alertChatIdInput"
+          type="text"
+          bind:value={newAlertTelegramChatId}
+          placeholder="-1001234567890"
+          class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+        />
+      </div>
+    {/if}
+
+    {#if newAlertChannel === "webhook"}
+      <div class="space-y-1.5">
+        <label for="alertSecretInput" class="text-xs font-semibold text-[var(--text-secondary)]">Webhook HMAC Secret (Optional)</label>
+        <input
+          id="alertSecretInput"
+          type="password"
+          bind:value={newAlertWebhookSecret}
+          placeholder="whsec_..."
+          class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+        />
+      </div>
+    {/if}
   </div>
 </Modal>

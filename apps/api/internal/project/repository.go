@@ -22,12 +22,14 @@ import (
 var (
 	ErrDuplicateProjectName = errors.New("project with this name already exists")
 	ErrProjectNotFound      = errors.New("project not found or unauthorized")
+	ErrForbidden            = errors.New("forbidden: insufficient project permissions")
 )
 
 type Project struct {
 	ID              uuid.UUID `json:"id"`
 	OwnerUserID     string    `json:"owner_user_id,omitempty"`
 	Name            string    `json:"name"`
+	Role            string    `json:"role,omitempty"` // owner, admin, viewer
 	Status          string    `json:"status"`
 	RetentionDays   int       `json:"retention_days"`
 	AllowedOrigins  string    `json:"allowed_origins"`
@@ -208,37 +210,80 @@ func (r *SQLCRepository) CreateProject(ctx context.Context, ownerUserID, name st
 }
 
 func (r *SQLCRepository) ListProjects(ctx context.Context, ownerUserID string) ([]Project, error) {
+	// Query projects owned directly OR shared via Better-Auth "member" table
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, owner_user_id, name, status,
-		       COALESCE(retention_days, 90),
-		       COALESCE(allowed_origins, '*'),
-		       COALESCE(rate_limit_per_sec, 500),
-		       COALESCE(anonymize_ip, true),
-		       created_at, updated_at
-		FROM projects
-		WHERE owner_user_id = $1
-		ORDER BY created_at DESC
+		SELECT p.id, p.owner_user_id, p.name, p.status,
+		       COALESCE(p.retention_days, 90),
+		       COALESCE(p.allowed_origins, '*'),
+		       COALESCE(p.rate_limit_per_sec, 500),
+		       COALESCE(p.anonymize_ip, true),
+		       p.created_at, p.updated_at,
+		       COALESCE(
+		           CASE WHEN p.owner_user_id = $1 THEN 'owner' ELSE NULL END,
+		           m.role,
+		           'viewer'
+		       ) AS user_role
+		FROM projects p
+		LEFT JOIN "member" m ON (
+		    m."userId" = $1 AND (
+		        (m."scopeType" = 'project' AND m."projectId" = p.id) OR
+		        (m."scopeType" = 'workspace' AND m."organizationId" IN (
+		            SELECT "id" FROM "organization" WHERE "metadata" ILIKE '%' || p.owner_user_id || '%' OR "id" = m."organizationId"
+		        ))
+		    )
+		)
+		WHERE p.owner_user_id = $1 OR m."id" IS NOT NULL
+		ORDER BY p.created_at DESC
 	`, ownerUserID)
 	if err != nil {
-		// Fallback to sqlc query if migration 000006 columns are not yet applied in test DB
-		sqlcRows, fallbackErr := r.queries.ListProjectsByOwner(ctx, ownerUserID)
-		if fallbackErr != nil {
-			return nil, err
+		// Fallback for test databases or before member table queries
+		fallbackRows, err2 := r.pool.Query(ctx, `
+			SELECT id, owner_user_id, name, status,
+			       COALESCE(retention_days, 90),
+			       COALESCE(allowed_origins, '*'),
+			       COALESCE(rate_limit_per_sec, 500),
+			       COALESCE(anonymize_ip, true),
+			       created_at, updated_at
+			FROM projects
+			WHERE owner_user_id = $1
+			ORDER BY created_at DESC
+		`, ownerUserID)
+		if err2 != nil {
+			sqlcRows, fallbackErr := r.queries.ListProjectsByOwner(ctx, ownerUserID)
+			if fallbackErr != nil {
+				return nil, err
+			}
+			projects := make([]Project, 0, len(sqlcRows))
+			for _, row := range sqlcRows {
+				projects = append(projects, Project{
+					ID:              toUUID(row.ID),
+					OwnerUserID:     row.OwnerUserID,
+					Name:            row.Name,
+					Role:            "owner",
+					Status:          row.Status,
+					RetentionDays:   90,
+					AllowedOrigins:  "*",
+					RateLimitPerSec: 500,
+					AnonymizeIP:     true,
+					CreatedAt:       row.CreatedAt.Time,
+					UpdatedAt:       row.UpdatedAt.Time,
+				})
+			}
+			return projects, nil
 		}
-		projects := make([]Project, 0, len(sqlcRows))
-		for _, row := range sqlcRows {
-			projects = append(projects, Project{
-				ID:              toUUID(row.ID),
-				OwnerUserID:     row.OwnerUserID,
-				Name:            row.Name,
-				Status:          row.Status,
-				RetentionDays:   90,
-				AllowedOrigins:  "*",
-				RateLimitPerSec: 500,
-				AnonymizeIP:     true,
-				CreatedAt:       row.CreatedAt.Time,
-				UpdatedAt:       row.UpdatedAt.Time,
-			})
+		defer fallbackRows.Close()
+		projects := make([]Project, 0)
+		for fallbackRows.Next() {
+			var p Project
+			if err := fallbackRows.Scan(
+				&p.ID, &p.OwnerUserID, &p.Name, &p.Status,
+				&p.RetentionDays, &p.AllowedOrigins, &p.RateLimitPerSec, &p.AnonymizeIP,
+				&p.CreatedAt, &p.UpdatedAt,
+			); err != nil {
+				return nil, err
+			}
+			p.Role = "owner"
+			projects = append(projects, p)
 		}
 		return projects, nil
 	}
@@ -258,6 +303,7 @@ func (r *SQLCRepository) ListProjects(ctx context.Context, ownerUserID string) (
 			&p.AnonymizeIP,
 			&p.CreatedAt,
 			&p.UpdatedAt,
+			&p.Role,
 		); err != nil {
 			return nil, err
 		}
@@ -269,14 +315,27 @@ func (r *SQLCRepository) ListProjects(ctx context.Context, ownerUserID string) (
 func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error) {
 	var p Project
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, owner_user_id, name, status,
-		       COALESCE(retention_days, 90),
-		       COALESCE(allowed_origins, '*'),
-		       COALESCE(rate_limit_per_sec, 500),
-		       COALESCE(anonymize_ip, true),
-		       created_at, updated_at
-		FROM projects
-		WHERE id = $1 AND owner_user_id = $2
+		SELECT p.id, p.owner_user_id, p.name, p.status,
+		       COALESCE(p.retention_days, 90),
+		       COALESCE(p.allowed_origins, '*'),
+		       COALESCE(p.rate_limit_per_sec, 500),
+		       COALESCE(p.anonymize_ip, true),
+		       p.created_at, p.updated_at,
+		       COALESCE(
+		           CASE WHEN p.owner_user_id = $2 THEN 'owner' ELSE NULL END,
+		           m.role,
+		           'viewer'
+		       ) AS user_role
+		FROM projects p
+		LEFT JOIN "member" m ON (
+		    m."userId" = $2 AND (
+		        (m."scopeType" = 'project' AND m."projectId" = p.id) OR
+		        (m."scopeType" = 'workspace' AND m."organizationId" IN (
+		            SELECT "id" FROM "organization" WHERE "metadata" ILIKE '%' || p.owner_user_id || '%' OR "id" = m."organizationId"
+		        ))
+		    )
+		)
+		WHERE p.id = $1 AND (p.owner_user_id = $2 OR m."id" IS NOT NULL)
 	`, projectID, ownerUserID).Scan(
 		&p.ID,
 		&p.OwnerUserID,
@@ -288,37 +347,64 @@ func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, pro
 		&p.AnonymizeIP,
 		&p.CreatedAt,
 		&p.UpdatedAt,
+		&p.Role,
 	)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
+		// Fallback for simple owner check
+		fallbackErr := r.pool.QueryRow(ctx, `
+			SELECT id, owner_user_id, name, status,
+			       COALESCE(retention_days, 90),
+			       COALESCE(allowed_origins, '*'),
+			       COALESCE(rate_limit_per_sec, 500),
+			       COALESCE(anonymize_ip, true),
+			       created_at, updated_at
+			FROM projects
+			WHERE id = $1 AND owner_user_id = $2
+		`, projectID, ownerUserID).Scan(
+			&p.ID, &p.OwnerUserID, &p.Name, &p.Status,
+			&p.RetentionDays, &p.AllowedOrigins, &p.RateLimitPerSec, &p.AnonymizeIP,
+			&p.CreatedAt, &p.UpdatedAt,
+		)
+		if fallbackErr == nil {
+			p.Role = "owner"
+			return &p, nil
 		}
-		// Fallback to sqlc query if new columns don't exist
-		row, fallbackErr := r.queries.GetProjectByIDAndOwner(ctx, db.GetProjectByIDAndOwnerParams{
-			ID:          toPgUUID(projectID),
-			OwnerUserID: ownerUserID,
-		})
-		if fallbackErr != nil {
-			if errors.Is(fallbackErr, pgx.ErrNoRows) {
+
+		if errors.Is(err, pgx.ErrNoRows) || errors.Is(fallbackErr, pgx.ErrNoRows) {
+			// Fallback to sqlc query
+			row, sqlcErr := r.queries.GetProjectByIDAndOwner(ctx, db.GetProjectByIDAndOwnerParams{
+				ID:          toPgUUID(projectID),
+				OwnerUserID: ownerUserID,
+			})
+			if sqlcErr != nil {
 				return nil, nil
 			}
-			return nil, err
+			return &Project{
+				ID:              toUUID(row.ID),
+				OwnerUserID:     row.OwnerUserID,
+				Name:            row.Name,
+				Role:            "owner",
+				Status:          row.Status,
+				RetentionDays:   90,
+				AllowedOrigins:  "*",
+				RateLimitPerSec: 500,
+				AnonymizeIP:     true,
+				CreatedAt:       row.CreatedAt.Time,
+				UpdatedAt:       row.UpdatedAt.Time,
+			}, nil
 		}
-		return &Project{
-			ID:              toUUID(row.ID),
-			OwnerUserID:     row.OwnerUserID,
-			Name:            row.Name,
-			Status:          row.Status,
-			RetentionDays:   90,
-			AllowedOrigins:  "*",
-			RateLimitPerSec: 500,
-			AnonymizeIP:     true,
-			CreatedAt:       row.CreatedAt.Time,
-			UpdatedAt:       row.UpdatedAt.Time,
-		}, nil
+		return nil, err
 	}
 
 	return &p, nil
+}
+
+func canManageProject(p *Project) bool {
+	if p == nil {
+		return false
+	}
+	r := strings.ToLower(p.Role)
+	return r == "owner" || r == "admin"
 }
 
 func (r *SQLCRepository) UpdateProject(ctx context.Context, ownerUserID string, projectID uuid.UUID, input UpdateProjectInput) (*Project, error) {
@@ -328,6 +414,9 @@ func (r *SQLCRepository) UpdateProject(ctx context.Context, ownerUserID string, 
 	}
 	if existing == nil {
 		return nil, ErrProjectNotFound
+	}
+	if !canManageProject(existing) {
+		return nil, ErrForbidden
 	}
 
 	newName := existing.Name
@@ -345,7 +434,7 @@ func (r *SQLCRepository) UpdateProject(ctx context.Context, ownerUserID string, 
 			SELECT COUNT(*)
 			FROM projects
 			WHERE owner_user_id = $1 AND id <> $2 AND LOWER(TRIM(name)) = LOWER(TRIM($3))
-		`, ownerUserID, projectID, trimmed).Scan(&dupCount)
+		`, existing.OwnerUserID, projectID, trimmed).Scan(&dupCount)
 		if err != nil {
 			return nil, err
 		}
@@ -386,16 +475,16 @@ func (r *SQLCRepository) UpdateProject(ctx context.Context, ownerUserID string, 
 	var updated Project
 	err = r.pool.QueryRow(ctx, `
 		UPDATE projects
-		SET name = $3,
-		    status = $4,
-		    retention_days = $5,
-		    allowed_origins = $6,
-		    rate_limit_per_sec = $7,
-		    anonymize_ip = $8,
+		SET name = $2,
+		    status = $3,
+		    retention_days = $4,
+		    allowed_origins = $5,
+		    rate_limit_per_sec = $6,
+		    anonymize_ip = $7,
 		    updated_at = NOW()
-		WHERE id = $1 AND owner_user_id = $2
+		WHERE id = $1
 		RETURNING id, owner_user_id, name, status, retention_days, allowed_origins, rate_limit_per_sec, anonymize_ip, created_at, updated_at
-	`, projectID, ownerUserID, newName, newStatus, newRetention, newOrigins, newRateLimit, newAnonymize).Scan(
+	`, projectID, newName, newStatus, newRetention, newOrigins, newRateLimit, newAnonymize).Scan(
 		&updated.ID,
 		&updated.OwnerUserID,
 		&updated.Name,
@@ -413,14 +502,25 @@ func (r *SQLCRepository) UpdateProject(ctx context.Context, ownerUserID string, 
 		}
 		return nil, err
 	}
+	updated.Role = existing.Role
 
 	return &updated, nil
 }
 
 func (r *SQLCRepository) DeleteProject(ctx context.Context, ownerUserID string, projectID uuid.UUID) error {
-	tag, err := r.pool.Exec(ctx, `
-		DELETE FROM projects WHERE id = $1 AND owner_user_id = $2
-	`, projectID, ownerUserID)
+	existing, err := r.GetProject(ctx, ownerUserID, projectID)
+	if err != nil {
+		return err
+	}
+	if existing == nil {
+		return ErrProjectNotFound
+	}
+	// Only direct project owner can delete project permanently
+	if strings.ToLower(existing.Role) != "owner" && existing.OwnerUserID != ownerUserID {
+		return ErrForbidden
+	}
+
+	tag, err := r.pool.Exec(ctx, `DELETE FROM projects WHERE id = $1`, projectID)
 	if err != nil {
 		return err
 	}
@@ -438,6 +538,9 @@ func (r *SQLCRepository) PurgeEvents(ctx context.Context, ownerUserID string, pr
 	if existing == nil {
 		return 0, ErrProjectNotFound
 	}
+	if !canManageProject(existing) {
+		return 0, ErrForbidden
+	}
 
 	tag, err := r.pool.Exec(ctx, `DELETE FROM events WHERE project_id = $1`, projectID)
 	if err != nil {
@@ -447,6 +550,17 @@ func (r *SQLCRepository) PurgeEvents(ctx context.Context, ownerUserID string, pr
 }
 
 func (r *SQLCRepository) RotateAPIKey(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, string, error) {
+	existing, err := r.GetProject(ctx, ownerUserID, projectID)
+	if err != nil {
+		return nil, "", err
+	}
+	if existing == nil {
+		return nil, "", ErrProjectNotFound
+	}
+	if !canManageProject(existing) {
+		return nil, "", ErrForbidden
+	}
+
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, "", err
@@ -454,17 +568,6 @@ func (r *SQLCRepository) RotateAPIKey(ctx context.Context, ownerUserID string, p
 	defer tx.Rollback(ctx)
 
 	qtx := r.queries.WithTx(tx)
-
-	pRow, err := qtx.GetProjectByIDAndOwner(ctx, db.GetProjectByIDAndOwnerParams{
-		ID:          toPgUUID(projectID),
-		OwnerUserID: ownerUserID,
-	})
-	if err != nil {
-		if err == pgx.ErrNoRows {
-			return nil, "", ErrProjectNotFound
-		}
-		return nil, "", err
-	}
 
 	// Revoke old active keys
 	if err := qtx.RevokeActiveKeysForProject(ctx, toPgUUID(projectID)); err != nil {
@@ -480,7 +583,7 @@ func (r *SQLCRepository) RotateAPIKey(ctx context.Context, ownerUserID string, p
 	keyID := uuid.New()
 	_, err = qtx.CreateProjectAPIKey(ctx, db.CreateProjectAPIKeyParams{
 		ID:        toPgUUID(keyID),
-		ProjectID: pRow.ID,
+		ProjectID: toPgUUID(projectID),
 		KeyPrefix: prefix,
 		KeyHash:   keyHash,
 	})
@@ -494,11 +597,12 @@ func (r *SQLCRepository) RotateAPIKey(ctx context.Context, ownerUserID string, p
 
 	return &Project{
 		ID:          projectID,
-		OwnerUserID: ownerUserID,
-		Name:        pRow.Name,
-		Status:      pRow.Status,
-		CreatedAt:   pRow.CreatedAt.Time,
-		UpdatedAt:   pRow.UpdatedAt.Time,
+		OwnerUserID: existing.OwnerUserID,
+		Name:        existing.Name,
+		Role:        existing.Role,
+		Status:      existing.Status,
+		CreatedAt:   existing.CreatedAt,
+		UpdatedAt:   time.Now(),
 		APIKey:      rawKey,
 	}, rawKey, nil
 }
@@ -556,6 +660,9 @@ func (r *SQLCRepository) CreateAPIKey(ctx context.Context, ownerUserID string, p
 	if existing == nil {
 		return nil, ErrProjectNotFound
 	}
+	if !canManageProject(existing) {
+		return nil, ErrForbidden
+	}
 
 	trimmedName := strings.TrimSpace(name)
 	if trimmedName == "" {
@@ -601,6 +708,9 @@ func (r *SQLCRepository) RevokeAPIKey(ctx context.Context, ownerUserID string, p
 	}
 	if existing == nil {
 		return ErrProjectNotFound
+	}
+	if !canManageProject(existing) {
+		return ErrForbidden
 	}
 
 	tag, err := r.pool.Exec(ctx, `

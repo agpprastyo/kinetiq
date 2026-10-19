@@ -16,6 +16,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	db "streampulse/db/sqlc"
+	"streampulse/internal/alerting"
 	"streampulse/internal/ingestion"
 	"streampulse/internal/observability"
 )
@@ -62,11 +63,16 @@ func DefaultConfig() Config {
 }
 
 type ConsumerWorker struct {
-	pool    *pgxpool.Pool
-	queries *db.Queries
-	redis   *redis.Client
-	logger  *slog.Logger
-	cfg     Config
+	pool        *pgxpool.Pool
+	queries     *db.Queries
+	redis       *redis.Client
+	logger      *slog.Logger
+	cfg         Config
+	alertingSvc alerting.Service
+}
+
+func (w *ConsumerWorker) SetAlertingService(svc alerting.Service) {
+	w.alertingSvc = svc
 }
 
 func NewConsumerWorker(pool *pgxpool.Pool, redisClient *redis.Client, logger *slog.Logger, cfg Config) (*ConsumerWorker, error) {
@@ -275,6 +281,15 @@ func (w *ConsumerWorker) processMessage(ctx context.Context, msg redis.XMessage)
 		Timestamp:  envelope.OccurredAt.UTC().Format(time.RFC3339),
 	}
 	_ = PublishLiveEvent(ctx, w.redis, envelope.ProjectID.String(), liveEvt)
+
+	// Evaluate alert rules if alerting engine is enabled
+	if w.alertingSvc != nil {
+		go func(pID uuid.UUID, evName string) {
+			evalCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = w.alertingSvc.TrackEventAndEvaluate(evalCtx, pID, evName)
+		}(envelope.ProjectID, envelope.EventName)
+	}
 
 	// Acknowledge after successful commit
 	if err := w.redis.XAck(ctx, w.cfg.StreamKey, w.cfg.GroupName, msg.ID).Err(); err != nil {

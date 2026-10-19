@@ -140,6 +140,24 @@ app.get("/api/workspace", async (c) => {
       inviteUrl: `${webOrigin}/app/settings?accept_invite=${row.id}`,
     }));
 
+    // Query persisted email outbox from Postgres, fallback to devEmailOutbox
+    let persistedOutbox: any[] = [];
+    try {
+      const outboxRes = await pool.query(
+        `SELECT id, type, recipient AS to, subject, url, provider, delivery_status, created_at AS "createdAt"
+         FROM auth_email_outbox
+         ORDER BY created_at DESC
+         LIMIT 20`
+      );
+      if (outboxRes.rows.length > 0) {
+        persistedOutbox = outboxRes.rows;
+      }
+    } catch {
+      // fallback
+    }
+
+    const finalOutbox = persistedOutbox.length > 0 ? persistedOutbox : devEmailOutbox.slice(0, 20);
+
     return c.json({
       workspace: {
         id: workspace.id,
@@ -153,7 +171,7 @@ app.get("/api/workspace", async (c) => {
       },
       members: membersRes.rows,
       invitations,
-      outbox: devEmailOutbox.slice(0, 10),
+      outbox: finalOutbox,
     });
   } catch (err: any) {
     console.error("[Workspace GET Error]", err);

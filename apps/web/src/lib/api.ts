@@ -3,6 +3,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080/api/
 export interface Project {
   id: string;
   name: string;
+  role?: "owner" | "admin" | "viewer" | string;
   status: string;
   retention_days?: number;
   allowed_origins?: string | string[];
@@ -10,6 +11,39 @@ export interface Project {
   anonymize_ip?: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface AlertRule {
+  id: string;
+  project_id: string;
+  name: string;
+  event_name: string;
+  condition: "spike_gt" | "drop_lt" | string;
+  threshold_count: number;
+  window_minutes: number;
+  webhook_url: string;
+  webhook_secret?: string;
+  channel_type: "slack" | "discord" | "telegram" | "webhook" | string;
+  telegram_chat_id?: string;
+  is_active: boolean;
+  cooldown_minutes: number;
+  last_triggered_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateAlertRulePayload {
+  name: string;
+  event_name: string;
+  condition: "spike_gt" | "drop_lt";
+  threshold_count: number;
+  window_minutes: number;
+  webhook_url: string;
+  webhook_secret?: string;
+  channel_type: "slack" | "discord" | "telegram" | "webhook";
+  telegram_chat_id?: string;
+  is_active?: boolean;
+  cooldown_minutes?: number;
 }
 
 export interface UpdateProjectPayload {
@@ -300,4 +334,35 @@ export const api = {
     }
     return res.blob();
   },
+
+  listAlertRules: (projectId: string, signal?: AbortSignal) =>
+    request<AlertRule[]>(`/projects/${projectId}/alerts`, { signal }),
+
+  createAlertRule: (projectId: string, payload: CreateAlertRulePayload) =>
+    request<AlertRule>(`/projects/${projectId}/alerts`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateAlertRule: (projectId: string, ruleId: string, payload: Partial<CreateAlertRulePayload>) =>
+    request<AlertRule>(`/projects/${projectId}/alerts/${ruleId}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  toggleAlertRule: (projectId: string, ruleId: string, isActive: boolean) =>
+    request<AlertRule>(`/projects/${projectId}/alerts/${ruleId}`, {
+      method: "PUT",
+      body: JSON.stringify({ is_active: isActive }),
+    }),
+
+  deleteAlertRule: (projectId: string, ruleId: string) =>
+    request<{ deleted: boolean; id: string }>(`/projects/${projectId}/alerts/${ruleId}`, {
+      method: "DELETE",
+    }),
+
+  testAlertRule: (projectId: string, ruleId: string) =>
+    request<{ tested: boolean; id: string }>(`/projects/${projectId}/alerts/${ruleId}/test`, {
+      method: "POST",
+    }),
 };

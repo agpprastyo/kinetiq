@@ -37,6 +37,9 @@ func main() {
 		container.Logger.Error("failed to create consumer worker", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
+	if container.AlertingService != nil {
+		consumer.SetAlertingService(container.AlertingService)
+	}
 
 	// Handle graceful shutdown
 	shutdown := make(chan os.Signal, 1)

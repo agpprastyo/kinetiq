@@ -186,6 +186,9 @@ func (h *Handler) UpdateProject(c *fiber.Ctx) error {
 		if errors.Is(err, ErrProjectNotFound) {
 			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
 		}
+		if errors.Is(err, ErrForbidden) {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "You do not have permission to modify settings for this project")
+		}
 		if errors.Is(err, ErrDuplicateProjectName) {
 			return response.Error(c, fiber.StatusConflict, "DUPLICATE_PROJECT_NAME", "A project with this name already exists in your workspace")
 		}
@@ -217,6 +220,9 @@ func (h *Handler) DeleteProject(c *fiber.Ctx) error {
 		if errors.Is(err, ErrProjectNotFound) {
 			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
 		}
+		if errors.Is(err, ErrForbidden) {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owners can permanently delete a project")
+		}
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to delete project")
 	}
 
@@ -244,6 +250,9 @@ func (h *Handler) PurgeEvents(c *fiber.Ctx) error {
 	if err != nil {
 		if errors.Is(err, ErrProjectNotFound) {
 			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+		}
+		if errors.Is(err, ErrForbidden) {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "You do not have permission to purge events for this project")
 		}
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to purge events")
 	}
@@ -281,6 +290,9 @@ func (h *Handler) RotateKey(c *fiber.Ctx) error {
 	if err != nil {
 		if errors.Is(err, ErrProjectNotFound) {
 			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+		}
+		if errors.Is(err, ErrForbidden) {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "You do not have permission to rotate API keys for this project")
 		}
 		h.logger.Error("failed to rotate API key", slog.String("error", err.Error()))
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Unable to rotate API key right now")
@@ -350,6 +362,9 @@ func (h *Handler) CreateAPIKey(c *fiber.Ctx) error {
 		if errors.Is(err, ErrProjectNotFound) {
 			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
 		}
+		if errors.Is(err, ErrForbidden) {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "You do not have permission to create API keys for this project")
+		}
 		h.logger.Error("failed to create API key", slog.String("error", err.Error()))
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Unable to create API key")
 	}
@@ -394,6 +409,9 @@ func (h *Handler) RevokeAPIKey(c *fiber.Ctx) error {
 	if err := h.service.RevokeKey(c.UserContext(), userID, projectID, keyID); err != nil {
 		if errors.Is(err, ErrProjectNotFound) {
 			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+		}
+		if errors.Is(err, ErrForbidden) {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "You do not have permission to revoke API keys for this project")
 		}
 		h.logger.Error("failed to revoke API key", slog.String("error", err.Error()))
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Unable to revoke API key")

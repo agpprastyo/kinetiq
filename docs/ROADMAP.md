@@ -13,8 +13,8 @@
 | :--- | :--- | :---: | :---: |
 | **Fase 0** | Core UX Remediation, Soft-Emerald Bento Redesign, 3-Tier Navigation, Profile & Project Settings Overhaul | ✅ **SELESAI** | **100%** |
 | **Fase 1** | Full SDK Rebrand (`@tilik/sdk`), Bilingual Commercial Landing Page (ID/EN) & 1-Click Self-Hosted Docker | ✅ **SELESAI** | **100%** |
-| **Fase 2** | Better-Auth 5 Plugins, Multi-Tenant Workspace/Project RBAC Invites & Transactional Mailer | 🟢 **HAMPIR SELESAI (85%)** | **85%** |
-| **Fase 3** | End-to-End Alerting Engine (Slack/Discord/Telegram/Webhook) & Real-Time Onboarding Detector | ⏳ **BELUM DIMULAI** | **0%** |
+| **Fase 2** | Better-Auth 5 Plugins, Multi-Tenant Workspace/Project RBAC Invites & Transactional Mailer | ✅ **SELESAI** | **100%** |
+| **Fase 3** | End-to-End Alerting Engine (Slack/Discord/Telegram/Webhook) & Real-Time Onboarding Detector | ✅ **SELESAI** | **100%** |
 | **Fase 4** | Cloud Monetization — Polymorphic Payment Gateway (Midtrans/Xendit + Stripe) & Redis Quota Enforcement | 🟡 **UI SIAP / BACKEND PENDING (25%)** | **25%** |
 | **Fase 5** | Dedicated Superadmin Backoffice (`/admin`), DLQ Replay UI & PostgreSQL Partitioning | 🟡 **USER ADMIN SIAP / DLQ PENDING (20%)** | **20%** |
 
@@ -41,7 +41,7 @@
 
 ---
 
-## 🟢 Fase 2: Multi-Tenant Organizations, Team RBAC & Better-Auth Suite *(85% SELESAI — Ditarik Maju)*
+## ✅ Fase 2: Multi-Tenant Organizations, Team RBAC & Better-Auth Suite *(100% SELESAI)*
 
 - [x] **1. Kelima Fitur Better-Auth Aktif** (`apps/auth/src/auth.ts`, `apps/auth/src/index.ts`, `migrations/app/000007_better_auth_plugins_and_project_invites.up.sql`):
   - `organization()` plugin + custom RBAC untuk **Workspace Invite** maupun **Per-Project Invite** dengan pilihan role `owner`, `admin`, `viewer`.
@@ -51,16 +51,22 @@
   - Social OAuth Providers (Google & GitHub).
 - [x] **2. Halaman Workspace Settings (`apps/web/src/routes/app/settings/+page.svelte`)**:
   - Tab **Team & Invites (RBAC)**, **Organization & Billing**, dan **Admin & Outbox**.
-- [ ] **3. Sisa Pekerjaan Fase 2 (15%)**:
+- [x] **3. Enforcement Akses RBAC & Transactional Mailer**:
   - Enforcement akses `member` (Workspace & Project RBAC) di endpoint Go API (`apps/api`) sehingga user yang di-invite ke Workspace atau Project langsung dapat mengakses project terkait sesuai rolenya (`owner`, `admin`, `viewer`).
-  - Adapter pengiriman email produksi (`SMTP` / `Resend`) di samping `auth_email_outbox`.
+  - Adapter pengiriman email produksi (`SMTP` / `Resend`) dan persistensi PostgreSQL `auth_email_outbox`.
 
 ---
 
-## ⏳ Fase 3: End-to-End Alerting Engine & Real-Time Onboarding *(0%)*
+## ✅ Fase 3: End-to-End Alerting Engine & Real-Time Onboarding *(100% SELESAI)*
 
-- [ ] **1. Alerting Engine (`apps/api/internal/alerting`)**: Webhook ke Slack, Discord, Telegram, dan Custom HMAC Webhook.
-- [ ] **2. Interactive Onboarding Detector**: Real-time SSE *"Listening for your first event..."*
+- [x] **1. Multi-Channel Alerting Engine (`apps/api/internal/alerting`)**:
+  - Multi-channel notification dispatcher untuk Slack (`mrkdwn` blocks), Discord (`rich embeds`), Telegram Bot (`Markdown parse_mode`), dan Custom Webhook (`X-Tilik-Signature` & `X-StreamPulse-Signature` HMAC SHA-256).
+  - Background sliding-window threshold evaluation & cooldown suppression di worker consumer.
+  - CRUD API & Test Dispatch endpoint (`/api/v1/projects/:projectID/alerts`).
+  - Web UI Settings Alert Rules table & interactive modal di `/app/projects/[projectId]/settings`.
+- [x] **2. Real-Time Interactive SSE Onboarding Detector**:
+  - Live SSE connection detector card pada project baru (0 event) di `/app/projects/[projectId]`.
+  - Copyable cURL snippet & One-click "Kirim Simulasi Event Pertama" button dengan instant real-time celebration.
 
 ---
 

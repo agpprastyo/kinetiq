@@ -122,6 +122,15 @@ func SetupWithContainer(c *Container) *fiber.App {
 	// Data export endpoint
 	protected.Get("/projects/:projectID/export", c.ExportHandler.ExportEvents)
 
+	// Alert rules endpoints
+	if c.AlertingHandler != nil {
+		protected.Get("/projects/:projectID/alerts", c.AlertingHandler.ListRules)
+		protected.Post("/projects/:projectID/alerts", c.AlertingHandler.CreateRule)
+		protected.Put("/projects/:projectID/alerts/:ruleID", c.AlertingHandler.UpdateRule)
+		protected.Delete("/projects/:projectID/alerts/:ruleID", c.AlertingHandler.DeleteRule)
+		protected.Post("/projects/:projectID/alerts/:ruleID/test", c.AlertingHandler.TestRule)
+	}
+
 	return app
 }
 

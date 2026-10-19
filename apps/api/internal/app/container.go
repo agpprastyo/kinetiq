@@ -8,6 +8,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	db "streampulse/db/sqlc"
+	"streampulse/internal/alerting"
 	"streampulse/internal/analytics"
 	"streampulse/internal/auth"
 	"streampulse/internal/config"
@@ -36,6 +37,9 @@ type Container struct {
 	AnalyticsHandler *analytics.Handler
 	LiveHandler      *live.Handler
 	ExportHandler    *export.Handler
+	AlertingRepo     alerting.Repository
+	AlertingService  alerting.Service
+	AlertingHandler  *alerting.Handler
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -67,6 +71,11 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	projectService := project.NewProjectService(projectRepo, logger)
 	projectHandler := project.NewHandler(projectService, v, logger)
 
+	alertingRepo := alerting.NewSQLRepository(pool)
+	alertingDispatcher := alerting.NewDispatcher()
+	alertingService := alerting.NewService(alertingRepo, alertingDispatcher, rdb, logger)
+	alertingHandler := alerting.NewHandler(alertingService, projectService, logger)
+
 	ingestionService := ingestion.NewIngestionService(rdb, logger)
 	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, logger, cfg.IngestionMaxBatchSize)
 
@@ -93,5 +102,8 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		AnalyticsHandler: analyticsHandler,
 		LiveHandler:      liveHandler,
 		ExportHandler:    exportHandler,
+		AlertingRepo:     alertingRepo,
+		AlertingService:  alertingService,
+		AlertingHandler:  alertingHandler,
 	}, nil
 }

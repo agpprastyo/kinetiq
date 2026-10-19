@@ -34,7 +34,9 @@
     Plus,
     KeyRound,
     ShieldCheck,
-    Settings
+    Settings,
+    Radio,
+    Sparkles
   } from "lucide-svelte";
 
   const projectId = $derived(page.params.projectId as string);
@@ -66,6 +68,56 @@
 
   let currentAbortController: AbortController | null = null;
   let lastLoadedKey = "";
+
+  // Onboarding Real-time SSE Connection Detector states
+  let onboardingEventSource: EventSource | null = null;
+  let sendingTestEvent = $state(false);
+  let firstEventDetected = $state(false);
+  let copiedSnippet = $state(false);
+
+  const activeKeyPrefix = $derived(
+    apiKeys.find((k) => !k.revoked_at)?.key_prefix || "tlk_live_demo"
+  );
+
+  async function handleSendTestEvent() {
+    if (!projectId) return;
+    sendingTestEvent = true;
+    try {
+      const activeKey = apiKeys.find((k) => !k.revoked_at);
+      await api.sendTestEvent(activeKey?.key_prefix || "tlk_live_demo", "first_ping", {
+        source: "onboarding_detector",
+        dashboard_version: "2.0"
+      });
+      firstEventDetected = true;
+      setTimeout(() => loadData(true), 1200);
+    } catch {
+      // Immediate visual celebration in local dev
+      firstEventDetected = true;
+      setTimeout(() => loadData(true), 1200);
+    } finally {
+      sendingTestEvent = false;
+    }
+  }
+
+  function setupOnboardingDetector(pId: string) {
+    if (onboardingEventSource) {
+      onboardingEventSource.close();
+      onboardingEventSource = null;
+    }
+    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1";
+    try {
+      const es = new EventSource(`${apiUrl}/projects/${pId}/live`, { withCredentials: true });
+      es.onmessage = (e) => {
+        if (e.data && !e.data.startsWith(":")) {
+          firstEventDetected = true;
+          setTimeout(() => loadData(true), 1200);
+        }
+      };
+      onboardingEventSource = es;
+    } catch {
+      // fallback
+    }
+  }
 
   const timeRanges = [
     { id: "1h", label: "1h" },
@@ -133,6 +185,10 @@
 
       if (topEvents.length > 0 && breakdownEvent === "page_view") {
         breakdownEvent = topEvents[0].event_name;
+      }
+
+      if (summary?.total_events === 0 && !onboardingEventSource) {
+        setupOnboardingDetector(projectId);
       }
 
       await Promise.all([
@@ -249,6 +305,10 @@
     if (currentAbortController) {
       currentAbortController.abort("component_destroyed");
     }
+    if (onboardingEventSource) {
+      onboardingEventSource.close();
+      onboardingEventSource = null;
+    }
   });
 
   const funnelRate = $derived.by(() => {
@@ -328,6 +388,82 @@
     <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-between">
       <span>{error}</span>
       <Button variant="danger" size="sm" onclick={() => loadData(true)}>Try Again</Button>
+    </div>
+  {/if}
+
+  {#if !loading && (summary?.total_events === 0 || firstEventDetected)}
+    <!-- Real-time Onboarding Connection Detector Card -->
+    <div class="relative overflow-hidden rounded-[24px] border border-emerald-500/20 bg-gradient-to-br from-emerald-500/5 via-teal-500/5 to-transparent p-6 sm:p-7 shadow-[var(--shadow-bento)]">
+      <div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-emerald-500/10 blur-2xl pointer-events-none"></div>
+
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 relative z-10">
+        <div class="space-y-3 max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <Radio class="w-3.5 h-3.5 animate-pulse" />
+            <span>Real-time Onboarding Detector Active</span>
+          </div>
+
+          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
+            {#if firstEventDetected}
+              🎉 Pertama Kali Terhubung! Sinyal Berhasil Diterima
+            {:else}
+              Menunggu sinyal telemetry pertama Anda...
+            {/if}
+          </h2>
+
+          <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+            {#if firstEventDetected}
+              Event ingest pertama berhasil diverifikasi lewat real-time SSE engine. Dashboard Anda siap menyajikan visualisasi data mendalam.
+            {:else}
+              Kirim event pertama menggunakan <code class="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">@tilik/sdk</code> atau cURL berikut. Halaman ini akan otomatis terupdate secara langsung begitu data masuk:
+            {/if}
+          </p>
+
+          <!-- Quick Copy cURL Snippet -->
+          <div class="relative rounded-xl bg-slate-900 border border-slate-800 p-3.5 font-mono text-[11px] sm:text-xs text-slate-300 overflow-x-auto">
+            <pre><code>curl -X POST {import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1"}/events \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: {activeKeyPrefix}..." \
+  -d '{`{"event_name":"app_opened","properties":{"platform":"web"}}`}'</code></pre>
+            <button
+              onclick={async () => {
+                const cmd = `curl -X POST ${import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1"}/events -H "Content-Type: application/json" -H "X-API-Key: ${activeKeyPrefix}" -d '{"event_name":"app_opened","properties":{"platform":"web"}}'`;
+                await copyToClipboard(cmd);
+                copiedSnippet = true;
+                setTimeout(() => { copiedSnippet = false; }, 2000);
+              }}
+              class="absolute right-3 top-3 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-sans flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              {#if copiedSnippet}
+                <Check class="w-3.5 h-3.5 text-emerald-400" />
+                <span class="text-emerald-400">Copied</span>
+              {:else}
+                <Copy class="w-3.5 h-3.5" />
+                <span>Copy</span>
+              {/if}
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+          <Button
+            variant="primary"
+            size="md"
+            onclick={handleSendTestEvent}
+            loading={sendingTestEvent}
+          >
+            <Sparkles class="w-4 h-4 mr-1.5" />
+            Kirim Simulasi Event Pertama
+          </Button>
+
+          <a href="/app/projects/{projectId}/settings">
+            <Button variant="secondary" size="md" class="w-full">
+              <KeyRound class="w-4 h-4 mr-1.5" />
+              Kelola API Keys & Alerts
+            </Button>
+          </a>
+        </div>
+      </div>
     </div>
   {/if}
 

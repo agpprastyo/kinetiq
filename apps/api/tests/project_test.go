@@ -342,4 +342,105 @@ func TestProjectSeam(t *testing.T) {
 			t.Fatalf("expected new distinct api_key, got %s (orig: %s)", rotData.Data.APIKey, origKey)
 		}
 	})
+
+	t.Run("alert_rules_CRUD_and_test_dispatch", func(t *testing.T) {
+		userCookie := "user1_session_cookie"
+
+		// 1. Create project
+		body, _ := json.Marshal(map[string]string{"name": "Alert Test Project " + uuid.NewString()[:8]})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Cookie", userCookie)
+		resp, err := server.Test(req)
+		if err != nil {
+			t.Fatalf("failed to create project: %v", err)
+		}
+
+		var createResp struct {
+			Data struct {
+				ID string `json:"id"`
+			} `json:"data"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&createResp)
+		projectID := createResp.Data.ID
+
+		// 2. Create alert rule
+		rulePayload, _ := json.Marshal(map[string]interface{}{
+			"name":             "High Traffic Spike",
+			"event_name":       "api_call",
+			"condition":        "spike_gt",
+			"threshold_count":  500,
+			"window_minutes":   5,
+			"channel_type":     "slack",
+			"webhook_url":      "https://example.com/slack/webhook",
+			"cooldown_minutes": 10,
+		})
+		ruleReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects/"+projectID+"/alerts", bytes.NewReader(rulePayload))
+		ruleReq.Header.Set("Content-Type", "application/json")
+		ruleReq.Header.Set("Cookie", userCookie)
+		ruleResp, err := server.Test(ruleReq)
+		if err != nil {
+			t.Fatalf("failed to create rule: %v", err)
+		}
+		if ruleResp.StatusCode != http.StatusCreated && ruleResp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 201 Created from create rule, got %d", ruleResp.StatusCode)
+		}
+
+		var createdRule struct {
+			Data struct {
+				ID string `json:"id"`
+			} `json:"data"`
+		}
+		_ = json.NewDecoder(ruleResp.Body).Decode(&createdRule)
+		ruleID := createdRule.Data.ID
+
+		// 3. List alert rules
+		listReq := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+projectID+"/alerts", nil)
+		listReq.Header.Set("Cookie", userCookie)
+		listResp, err := server.Test(listReq)
+		if err != nil {
+			t.Fatalf("failed to list alert rules: %v", err)
+		}
+		if listResp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 OK from list alert rules, got %d", listResp.StatusCode)
+		}
+
+		// 4. Update alert rule
+		updatePayload, _ := json.Marshal(map[string]interface{}{
+			"name":            "Updated High Traffic Spike",
+			"threshold_count": 1000,
+		})
+		updateReq := httptest.NewRequest(http.MethodPut, "/api/v1/projects/"+projectID+"/alerts/"+ruleID, bytes.NewReader(updatePayload))
+		updateReq.Header.Set("Content-Type", "application/json")
+		updateReq.Header.Set("Cookie", userCookie)
+		updateResp, err := server.Test(updateReq)
+		if err != nil {
+			t.Fatalf("failed to update alert rule: %v", err)
+		}
+		if updateResp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 OK from update alert rule, got %d", updateResp.StatusCode)
+		}
+
+		// 5. Test alert rule (dry-run bypass for example.com)
+		testReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects/"+projectID+"/alerts/"+ruleID+"/test", nil)
+		testReq.Header.Set("Cookie", userCookie)
+		testResp, err := server.Test(testReq)
+		if err != nil {
+			t.Fatalf("failed to test alert rule: %v", err)
+		}
+		if testResp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 OK from test alert rule, got %d", testResp.StatusCode)
+		}
+
+		// 6. Delete alert rule
+		delReq := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/"+projectID+"/alerts/"+ruleID, nil)
+		delReq.Header.Set("Cookie", userCookie)
+		delResp, err := server.Test(delReq)
+		if err != nil {
+			t.Fatalf("failed to delete alert rule: %v", err)
+		}
+		if delResp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 OK from delete alert rule, got %d", delResp.StatusCode)
+		}
+	})
 }
