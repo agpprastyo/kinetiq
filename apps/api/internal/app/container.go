@@ -11,6 +11,7 @@ import (
 	"streampulse/internal/alerting"
 	"streampulse/internal/analytics"
 	"streampulse/internal/auth"
+	"streampulse/internal/billing"
 	"streampulse/internal/config"
 	"streampulse/internal/export"
 	"streampulse/internal/ingestion"
@@ -40,6 +41,9 @@ type Container struct {
 	AlertingRepo     alerting.Repository
 	AlertingService  alerting.Service
 	AlertingHandler  *alerting.Handler
+	QuotaEnforcer    billing.QuotaEnforcer
+	PaymentService   *billing.PaymentService
+	BillingHandler   *billing.Handler
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -76,8 +80,12 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	alertingService := alerting.NewService(alertingRepo, alertingDispatcher, rdb, logger)
 	alertingHandler := alerting.NewHandler(alertingService, projectService, logger)
 
+	quotaEnforcer := billing.NewRedisQuotaEnforcer(pool, rdb, logger)
+	paymentService := billing.NewPaymentService(pool, logger)
+	billingHandler := billing.NewHandler(paymentService, quotaEnforcer, projectService, logger)
+
 	ingestionService := ingestion.NewIngestionService(rdb, logger)
-	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, logger, cfg.IngestionMaxBatchSize)
+	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, quotaEnforcer, logger, cfg.IngestionMaxBatchSize)
 
 	baseAnalyticsService := analytics.NewAnalyticsService(queries, logger)
 	cachedAnalyticsService := analytics.NewCachedAnalyticsService(baseAnalyticsService, rdb, logger)
@@ -105,5 +113,8 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		AlertingRepo:     alertingRepo,
 		AlertingService:  alertingService,
 		AlertingHandler:  alertingHandler,
+		QuotaEnforcer:    quotaEnforcer,
+		PaymentService:   paymentService,
+		BillingHandler:   billingHandler,
 	}, nil
 }

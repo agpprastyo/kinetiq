@@ -365,4 +365,67 @@ export const api = {
     request<{ tested: boolean; id: string }>(`/projects/${projectId}/alerts/${ruleId}/test`, {
       method: "POST",
     }),
+
+  getProjectQuota: (projectId: string, signal?: AbortSignal) =>
+    request<ProjectQuota>(`/projects/${projectId}/quota`, { signal }),
 };
+
+export interface CheckoutRequest {
+  plan: "growth" | "enterprise" | string;
+  provider: "midtrans" | "stripe" | string;
+  organization_id?: string;
+  success_redirect?: string;
+}
+
+export interface CheckoutResponse {
+  order_id: string;
+  provider: string;
+  plan: string;
+  amount: number;
+  currency: string;
+  payment_url: string;
+  snap_token?: string;
+}
+
+export interface PaymentTransaction {
+  id: string;
+  organization_id?: string | null;
+  user_id: string;
+  order_id: string;
+  provider: string;
+  plan: string;
+  amount: number;
+  currency: string;
+  status: "pending" | "settled" | "paid" | "expired" | "failed" | string;
+  payment_url: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectQuota {
+  project_id: string;
+  plan: string;
+  billing_provider: string;
+  monthly_limit: number;
+  used_this_month: number;
+  remaining: number;
+  usage_pct: number;
+  reset_time: string;
+}
+
+export const billingApi = {
+  createCheckout: (payload: CheckoutRequest) =>
+    request<CheckoutResponse>("/billing/checkout", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  listTransactions: (organizationId?: string, signal?: AbortSignal) => {
+    const query = organizationId ? `?organization_id=${encodeURIComponent(organizationId)}` : "";
+    return request<PaymentTransaction[]>(`/billing/transactions${query}`, { signal });
+  },
+
+  getProjectQuota: (projectId: string, signal?: AbortSignal) =>
+    request<ProjectQuota>(`/projects/${projectId}/quota`, { signal }),
+};
+

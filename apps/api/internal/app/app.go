@@ -96,6 +96,12 @@ func SetupWithContainer(c *Container) *fiber.App {
 	// Public ingestion endpoint authenticated by Project API Key
 	api.Post("/ingest", c.IngestionHandler.IngestEvents)
 
+	// Public billing webhooks (Midtrans IPN & Stripe)
+	if c.BillingHandler != nil {
+		api.Post("/billing/webhook/midtrans", c.BillingHandler.HandleMidtransWebhook)
+		api.Post("/billing/webhook/stripe", c.BillingHandler.HandleStripeWebhook)
+	}
+
 	// Protected browser session endpoints
 	protected := api.Group("", auth.SessionMiddleware(c.AuthClient))
 	protected.Post("/projects", c.ProjectHandler.CreateProject)
@@ -129,6 +135,13 @@ func SetupWithContainer(c *Container) *fiber.App {
 		protected.Put("/projects/:projectID/alerts/:ruleID", c.AlertingHandler.UpdateRule)
 		protected.Delete("/projects/:projectID/alerts/:ruleID", c.AlertingHandler.DeleteRule)
 		protected.Post("/projects/:projectID/alerts/:ruleID/test", c.AlertingHandler.TestRule)
+	}
+
+	// Protected billing & quota endpoints
+	if c.BillingHandler != nil {
+		protected.Post("/billing/checkout", c.BillingHandler.CreateCheckout)
+		protected.Get("/billing/transactions", c.BillingHandler.ListTransactions)
+		protected.Get("/projects/:projectID/quota", c.BillingHandler.GetQuota)
 	}
 
 	return app

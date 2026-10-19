@@ -11,6 +11,7 @@
     type FunnelData,
     type BreakdownItem,
     type ProjectApiKey,
+    type ProjectQuota,
   } from "$lib/api";
   import Button from "$lib/components/ui/Button.svelte";
   import Badge from "$lib/components/ui/Badge.svelte";
@@ -36,7 +37,8 @@
     ShieldCheck,
     Settings,
     Radio,
-    Sparkles
+    Sparkles,
+    AlertTriangle
   } from "lucide-svelte";
 
   const projectId = $derived(page.params.projectId as string);
@@ -49,6 +51,7 @@
   let volume = $state<VolumeData | null>(null);
   let funnel = $state<FunnelData | null>(null);
   let breakdown = $state<BreakdownItem[]>([]);
+  let quota = $state<ProjectQuota | null>(null);
 
   let selectedRange = $state("24h");
   let funnelStep1 = $state("page_view");
@@ -163,12 +166,13 @@
     const { from, to } = getDateRange(selectedRange);
 
     try {
-      const [projData, keysData, sumData, topData, volData] = await Promise.all([
+      const [projData, keysData, sumData, topData, volData, quotaData] = await Promise.all([
         api.getProject(projectId, signal),
         api.listApiKeys(projectId, signal).catch(() => []),
         api.getSummary(projectId, from, to, signal).catch(() => ({ total_events: 0, unique_distinct_ids: 0 })),
         api.getTopEvents(projectId, from, to, 10, signal).catch(() => []),
         api.getVolume(projectId, from, to, selectedRange === "1h" ? "minute" : "hour", signal).catch(() => ({ interval: "hour", points: [] })),
+        api.getProjectQuota(projectId, signal).catch(() => null),
       ]);
 
       if (signal.aborted) return;
@@ -176,6 +180,7 @@
       project = projData;
       apiKeys = keysData || [];
       summary = sumData;
+      quota = quotaData;
       topEvents = Array.isArray(topData)
         ? topData
         : topData && Array.isArray((topData as any).items)
@@ -388,6 +393,33 @@
     <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-between">
       <span>{error}</span>
       <Button variant="danger" size="sm" onclick={() => loadData(true)}>Try Again</Button>
+    </div>
+  {/if}
+
+  <!-- Monthly Event Quota Warning / Exceeded Alerts -->
+  {#if quota && quota.usage_pct >= 100}
+    <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-medium text-rose-600 dark:text-rose-400 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <AlertTriangle class="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+        <span>
+          <strong>Kuota Ingestion Bulanan Habis (100%):</strong> Anda telah menggunakan {quota.used_this_month.toLocaleString()} / {quota.monthly_limit.toLocaleString()} event. Ingest event baru sedang ditolak dengan HTTP 429.
+        </span>
+      </div>
+      <a href="/app/settings" class="shrink-0">
+        <Button variant="danger" size="sm">Upgrade Kuota Sekarang</Button>
+      </a>
+    </div>
+  {:else if quota && quota.usage_pct >= 80}
+    <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs font-medium text-amber-700 dark:text-amber-400 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <AlertTriangle class="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <span>
+          <strong>Peringatan Kuota ({quota.usage_pct.toFixed(1)}% Digunakan):</strong> Anda telah mencapai {quota.used_this_month.toLocaleString()} dari {quota.monthly_limit.toLocaleString()} event bulanan paket {quota.plan.toUpperCase()}.
+        </span>
+      </div>
+      <a href="/app/settings" class="shrink-0">
+        <Button variant="secondary" size="sm">Tingkatkan Paket</Button>
+      </a>
     </div>
   {/if}
 

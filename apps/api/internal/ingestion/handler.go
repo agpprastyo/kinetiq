@@ -2,11 +2,14 @@ package ingestion
 
 import (
 	"log/slog"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 
 	"streampulse/internal/auth"
+	"streampulse/internal/billing"
 	"streampulse/internal/observability"
 	"streampulse/internal/response"
 	"streampulse/internal/validator"
@@ -16,6 +19,7 @@ type Handler struct {
 	service     Service
 	keyAuth     auth.APIKeyValidator
 	validator   *validator.CustomValidator
+	quota       billing.QuotaEnforcer
 	logger      *slog.Logger
 	maxBatchLen int
 }
@@ -24,6 +28,7 @@ func NewHandler(
 	service Service,
 	keyAuth auth.APIKeyValidator,
 	v *validator.CustomValidator,
+	quota billing.QuotaEnforcer,
 	logger *slog.Logger,
 	maxBatchLen int,
 ) *Handler {
@@ -31,6 +36,7 @@ func NewHandler(
 		service:     service,
 		keyAuth:     keyAuth,
 		validator:   v,
+		quota:       quota,
 		logger:      logger,
 		maxBatchLen: maxBatchLen,
 	}
@@ -102,7 +108,31 @@ func (h *Handler) IngestEvents(c *fiber.Ctx) error {
 		}
 	}
 
-	// 5. Enqueue to Redis Stream
+	// 5. Monthly Event Quota Enforcement
+	if h.quota != nil {
+		res, err := h.quota.CheckAndRecordUsage(ctx, projectID, len(events))
+		if err == nil && res != nil {
+			c.Set("X-RateLimit-Limit", strconv.FormatInt(res.Limit, 10))
+			c.Set("X-RateLimit-Remaining", strconv.FormatInt(res.Remaining, 10))
+			c.Set("X-RateLimit-Reset", strconv.FormatInt(res.ResetTime.Unix(), 10))
+
+			if !res.Allowed {
+				retryAfter := int64(time.Until(res.ResetTime).Seconds())
+				if retryAfter < 1 {
+					retryAfter = 1
+				}
+				c.Set("Retry-After", strconv.FormatInt(retryAfter, 10))
+				observability.DefaultMetrics.IngestRequestRejected("quota_exceeded")
+				return response.Error(c, fiber.StatusTooManyRequests, "QUOTA_EXCEEDED", "Monthly event quota exceeded for this workspace plan. Please upgrade your plan in settings.")
+			}
+
+			if res.Warning80 {
+				c.Set("Warning", `299 - "Monthly event quota usage exceeded 80%"`)
+			}
+		}
+	}
+
+	// 6. Enqueue to Redis Stream
 	accepted, err := h.service.EnqueueEvents(ctx, projectID, events)
 	if err != nil {
 		observability.DefaultMetrics.IngestRequestRejected("queue_unavailable")

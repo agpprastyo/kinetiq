@@ -15,7 +15,7 @@
 | **Fase 1** | Full SDK Rebrand (`@tilik/sdk`), Bilingual Commercial Landing Page (ID/EN) & 1-Click Self-Hosted Docker | ✅ **SELESAI** | **100%** |
 | **Fase 2** | Better-Auth 5 Plugins, Multi-Tenant Workspace/Project RBAC Invites & Transactional Mailer | ✅ **SELESAI** | **100%** |
 | **Fase 3** | End-to-End Alerting Engine (Slack/Discord/Telegram/Webhook) & Real-Time Onboarding Detector | ✅ **SELESAI** | **100%** |
-| **Fase 4** | Cloud Monetization — Polymorphic Payment Gateway (Midtrans/Xendit + Stripe) & Redis Quota Enforcement | 🟡 **UI SIAP / BACKEND PENDING (25%)** | **25%** |
+| **Fase 4** | Cloud Monetization — Polymorphic Payment Gateway (Midtrans/Xendit + Stripe) & Redis Quota Enforcement | ✅ **SELESAI** | **100%** |
 | **Fase 5** | Dedicated Superadmin Backoffice (`/admin`), DLQ Replay UI & PostgreSQL Partitioning | 🟡 **USER ADMIN SIAP / DLQ PENDING (20%)** | **20%** |
 
 ---
@@ -70,11 +70,18 @@
 
 ---
 
-## 🟡 Fase 4: Cloud Monetization — Payment Gateway (Midtrans/Stripe) & Quota Enforcement *(25%)*
+## ✅ Fase 4: Cloud Monetization — Payment Gateway (Midtrans/Stripe) & Quota Enforcement *(100% SELESAI)*
 
-- [x] **UI Pemilihan Plan & Billing Provider (`midtrans` IDR / `stripe` USD)** di `/app/settings`.
-- [ ] **1. Backend Payment Webhook & Checkout (`apps/api/internal/billing`)**
-- [ ] **2. Real-Time Monthly Event Quota Enforcement (`429 Quota Exceeded` & Warning 80%/100%)**
+- [x] **1. UI Pemilihan Plan & Billing Provider (`midtrans` IDR / `stripe` USD)** di `/app/settings` + 1-Click Upgrade Checkout & Invoices Table.
+- [x] **2. Backend Polymorphic Payment Engine (`apps/api/internal/billing`)**:
+  - Checkout session creator untuk Midtrans Snap (QRIS/VA) & Stripe Checkout (USD Card).
+  - Signed webhook handlers: verifikasi SHA-512 signature Midtrans & HMAC Stripe-Signature, auto-upgrade plan dan kuota event bulanan saat status pembayaran `settled`/`paid`.
+  - Database schema & migration: tabel `payment_transactions`.
+- [x] **3. Real-Time Monthly Event Quota Enforcement (`apps/api/internal/ingestion`)**:
+  - Redis sliding-window event usage tracking `quota:usage:<projectID>:<YYYY-MM>`.
+  - HTTP rate limit headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`.
+  - HTTP `429 Too Many Requests` (`code: "QUOTA_EXCEEDED"`) dengan header `Retry-After` saat kuota 100% habis.
+  - Warning header `Warning: 299 - "Monthly event quota usage exceeded 80%"` serta banner peringatan kuota interaktif di dashboard overview.
 
 ---
 

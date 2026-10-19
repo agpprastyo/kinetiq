@@ -9,7 +9,7 @@
     type OutboxEmailItem,
     type PlatformAdminUser,
   } from "$lib/auth-client";
-  import { api, toSafeUserMessage, type Project } from "$lib/api";
+  import { api, billingApi, toSafeUserMessage, type Project, type PaymentTransaction } from "$lib/api";
   import { getUserAvatar } from "$lib/user.svelte";
   import { copyToClipboard } from "$lib/utils";
   import Card from "$lib/components/ui/Card.svelte";
@@ -60,15 +60,18 @@
   let wsPlan = $state<"starter" | "growth" | "enterprise">("starter");
   let wsBillingProvider = $state<"midtrans" | "stripe">("midtrans");
   let savingWorkspace = $state(false);
+  let checkingOut = $state(false);
+  let transactions = $state<PaymentTransaction[]>([]);
 
   async function loadAll() {
     loading = true;
     error = null;
     try {
-      const [overview, projList, usersRes] = await Promise.all([
+      const [overview, projList, usersRes, txList] = await Promise.all([
         workspaceApi.getOverview(),
         api.getProjects().catch(() => []),
         workspaceApi.listAdminUsers().catch(() => ({ users: [] })),
+        billingApi.listTransactions().catch(() => []),
       ]);
 
       workspace = overview.workspace;
@@ -77,6 +80,7 @@
       outbox = overview.outbox || [];
       projects = projList || [];
       adminUsers = usersRes.users || [];
+      transactions = txList || [];
 
       wsName = workspace.name;
       wsSlug = workspace.slug;
@@ -216,6 +220,32 @@
       feedback = { type: "error", text: toSafeUserMessage(err, "Unable to update workspace settings.") };
     } finally {
       savingWorkspace = false;
+    }
+  }
+
+  async function handleInitiateCheckout(plan: "growth" | "enterprise") {
+    checkingOut = true;
+    feedback = null;
+    try {
+      const res = await billingApi.createCheckout({
+        plan,
+        provider: wsBillingProvider,
+      });
+      if (res.payment_url) {
+        window.open(res.payment_url, "_blank");
+        feedback = {
+          type: "success",
+          text: `Checkout session created (${res.order_id}). Payment link opened in a new tab.`
+        };
+        await loadAll();
+      }
+    } catch (err: any) {
+      feedback = {
+        type: "error",
+        text: toSafeUserMessage(err, "Failed to initiate payment checkout session.")
+      };
+    } finally {
+      checkingOut = false;
     }
   }
 
@@ -712,6 +742,168 @@
                 </Button>
               </div>
             </form>
+          </Card>
+
+          <!-- 1-CLICK UPGRADE CHECKOUT CARDS -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Card class="p-5 border-[var(--border-subtle)] space-y-3">
+              <div class="flex items-start justify-between">
+                <div>
+                  <Badge variant="emerald">Recommended</Badge>
+                  <h3 class="text-base font-bold text-[var(--text-primary)] mt-1.5">Growth Pro</h3>
+                  <p class="text-xs text-[var(--text-secondary)]">Ideal for high-growth SaaS and active apps.</p>
+                </div>
+                <div class="text-right">
+                  <div class="text-lg font-black text-[var(--brand-primary)]">
+                    {wsBillingProvider === "midtrans" ? "Rp 299.000" : "$19"}
+                  </div>
+                  <div class="text-[10px] text-[var(--text-muted)]">/ bulan</div>
+                </div>
+              </div>
+              <ul class="text-xs text-[var(--text-secondary)] space-y-1.5 py-2 border-y border-[var(--border-subtle)]">
+                <li class="flex items-center gap-1.5">
+                  <Check class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                  <strong>1.000.000</strong> events / bulan
+                </li>
+                <li class="flex items-center gap-1.5">
+                  <Check class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                  Slack, Discord, Telegram & Webhook alerts
+                </li>
+                <li class="flex items-center gap-1.5">
+                  <Check class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                  Unlimited projects & team members
+                </li>
+              </ul>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                class="w-full justify-center"
+                loading={checkingOut}
+                onclick={() => handleInitiateCheckout("growth")}
+              >
+                <CreditCard class="w-3.5 h-3.5" />
+                Upgrade ke Growth Pro ({wsBillingProvider.toUpperCase()})
+              </Button>
+            </Card>
+
+            <Card class="p-5 border-[var(--border-subtle)] space-y-3">
+              <div class="flex items-start justify-between">
+                <div>
+                  <Badge variant="indigo">Scale & Custom</Badge>
+                  <h3 class="text-base font-bold text-[var(--text-primary)] mt-1.5">Enterprise Tier</h3>
+                  <p class="text-xs text-[var(--text-secondary)]">Dedicated high throughput and compliance SLA.</p>
+                </div>
+                <div class="text-right">
+                  <div class="text-lg font-black text-purple-600 dark:text-purple-400">
+                    {wsBillingProvider === "midtrans" ? "Rp 2.499.000" : "$149"}
+                  </div>
+                  <div class="text-[10px] text-[var(--text-muted)]">/ bulan</div>
+                </div>
+              </div>
+              <ul class="text-xs text-[var(--text-secondary)] space-y-1.5 py-2 border-y border-[var(--border-subtle)]">
+                <li class="flex items-center gap-1.5">
+                  <Check class="w-3.5 h-3.5 text-purple-600" />
+                  <strong>10.000.000+</strong> events / bulan
+                </li>
+                <li class="flex items-center gap-1.5">
+                  <Check class="w-3.5 h-3.5 text-purple-600" />
+                  Prioritized support & Custom SLA
+                </li>
+                <li class="flex items-center gap-1.5">
+                  <Check class="w-3.5 h-3.5 text-purple-600" />
+                  Direct database replication access
+                </li>
+              </ul>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                class="w-full justify-center"
+                loading={checkingOut}
+                onclick={() => handleInitiateCheckout("enterprise")}
+              >
+                <Sparkles class="w-3.5 h-3.5 text-purple-600" />
+                Upgrade ke Enterprise ({wsBillingProvider.toUpperCase()})
+              </Button>
+            </Card>
+          </div>
+
+          <!-- PAYMENT INVOICES & TRANSACTIONS TABLE -->
+          <Card class="space-y-4">
+            <div class="pb-3 border-b border-[var(--border-subtle)] flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                  <CreditCard class="w-4 h-4 text-[var(--brand-primary)]" />
+                  Payment Invoices & Transactions History
+                </h3>
+                <p class="text-xs text-[var(--text-secondary)] mt-0.5">
+                  List of payment orders, subscriptions, and receipts via Midtrans & Stripe.
+                </p>
+              </div>
+              <Badge variant="neutral">{transactions.length} Transactions</Badge>
+            </div>
+
+            {#if transactions.length === 0}
+              <div class="py-8 text-center text-xs text-[var(--text-muted)]">
+                No billing transactions recorded yet. When you upgrade your plan, payments will appear here.
+              </div>
+            {:else}
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="border-b border-[var(--border-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    <tr>
+                      <th class="pb-3 pr-4">Order ID</th>
+                      <th class="pb-3 px-3">Gateway</th>
+                      <th class="pb-3 px-3">Plan</th>
+                      <th class="pb-3 px-3">Amount</th>
+                      <th class="pb-3 px-3">Status</th>
+                      <th class="pb-3 px-3">Date</th>
+                      <th class="pb-3 pl-3 text-right">Receipt / Link</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[var(--border-subtle)]">
+                    {#each transactions as tx}
+                      <tr class="hover:bg-[var(--bg-surface-muted)] transition-colors">
+                        <td class="py-3 pr-4 font-mono font-bold text-[var(--text-primary)]">
+                          {tx.order_id}
+                        </td>
+                        <td class="py-3 px-3 capitalize font-semibold text-[var(--text-secondary)]">
+                          {tx.provider}
+                        </td>
+                        <td class="py-3 px-3 uppercase font-mono text-[11px] font-bold text-[var(--brand-primary)]">
+                          {tx.plan}
+                        </td>
+                        <td class="py-3 px-3 font-semibold text-[var(--text-primary)]">
+                          {tx.currency === "IDR" ? `Rp ${tx.amount.toLocaleString()}` : `$${tx.amount.toFixed(2)}`}
+                        </td>
+                        <td class="py-3 px-3">
+                          <Badge variant={tx.status === "settled" || tx.status === "paid" ? "emerald" : tx.status === "pending" ? "amber" : "rose"}>
+                            {tx.status}
+                          </Badge>
+                        </td>
+                        <td class="py-3 px-3 text-[11px] text-[var(--text-secondary)]">
+                          {new Date(tx.created_at).toLocaleDateString()}
+                        </td>
+                        <td class="py-3 pl-3 text-right">
+                          {#if tx.payment_url}
+                            <a
+                              href={tx.payment_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--brand-primary)]"
+                            >
+                              <span>{tx.status === "pending" ? "Pay Now" : "Invoice"}</span>
+                              <ExternalLink class="w-3 h-3" />
+                            </a>
+                          {/if}
+                        </td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            {/if}
           </Card>
         {:else}
           <!-- PLATFORM ADMIN (BETTER-AUTH ADMIN PLUGIN) & LOCAL DEV OUTBOX -->
