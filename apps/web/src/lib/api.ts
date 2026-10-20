@@ -553,6 +553,10 @@ export interface PlatformStaffMember {
   createdAt: string;
 }
 
+const AUTH_BASE_URL =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_AUTH_URL) ||
+  "http://localhost:3001";
+
 export const superadminApi = {
   getOverview: (signal?: AbortSignal) =>
     request<PlatformOverview>("/ops/overview", { signal }),
@@ -597,7 +601,7 @@ export const superadminApi = {
     ),
 
   listStaff: async () => {
-    const res = await fetch("http://localhost:3001/api/ops/staff", {
+    const res = await fetch(`${AUTH_BASE_URL}/api/ops/staff`, {
       credentials: "include",
     });
     if (!res.ok) throw new Error("Failed to list staff");
@@ -605,7 +609,7 @@ export const superadminApi = {
   },
 
   grantStaff: async (email: string, staffRole: string) => {
-    const res = await fetch("http://localhost:3001/api/ops/staff/grant", {
+    const res = await fetch(`${AUTH_BASE_URL}/api/ops/staff/grant`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -619,7 +623,7 @@ export const superadminApi = {
   },
 
   revokeStaff: async (userId: string) => {
-    const res = await fetch("http://localhost:3001/api/ops/staff/revoke", {
+    const res = await fetch(`${AUTH_BASE_URL}/api/ops/staff/revoke`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
