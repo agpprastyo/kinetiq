@@ -478,3 +478,112 @@ export const dlqApi = {
     }),
 };
 
+export interface PlatformOverview {
+  total_users: number;
+  total_organizations: number;
+  total_projects: number;
+  total_events: number;
+  total_dead_letters: number;
+  live_stream_lag: number;
+  active_workers_count: number;
+  database_stats: {
+    acquired_conns: number;
+    idle_conns: number;
+    total_conns: number;
+    max_conns: number;
+  };
+  system_health: string;
+  timestamp: string;
+}
+
+export interface TenantDetail {
+  organization_id: string;
+  organization_name: string;
+  slug: string;
+  plan: string;
+  monthly_event_quota: number;
+  current_month_usage: number;
+  usage_percentage: number;
+  total_projects: number;
+  created_at: string;
+}
+
+export interface FinancialTransaction {
+  id: string;
+  organization_id?: string | null;
+  organization_name?: string | null;
+  user_id: string;
+  order_id: string;
+  provider: string;
+  plan: string;
+  amount: number;
+  currency: string;
+  status: string;
+  created_at: string;
+}
+
+export interface FinancialSummary {
+  total_revenue_idr: number;
+  total_revenue_usd: number;
+  paid_transactions_count: number;
+  pending_transactions_count: number;
+  recent_transactions: FinancialTransaction[];
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actor_id: string;
+  actor_email: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  details: Record<string, any>;
+  ip_address?: string;
+  user_agent?: string;
+  created_at: string;
+}
+
+export const superadminApi = {
+  getOverview: (signal?: AbortSignal) =>
+    request<PlatformOverview>("/admin/overview", { signal }),
+
+  listTenants: (limit = 50, offset = 0, signal?: AbortSignal) =>
+    request<{ tenants: TenantDetail[]; count: number; offset: number; limit: number }>(
+      `/admin/tenants?limit=${limit}&offset=${offset}`,
+      { signal }
+    ),
+
+  overrideTenantQuota: (orgId: string, payload: { monthly_event_quota: number; plan: string }) =>
+    request<{ updated: boolean; organization_id: string }>(`/admin/tenants/${orgId}/quota`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  setProjectStatus: (projectId: string, payload: { status: "active" | "paused"; reason: string }) =>
+    request<{ updated: boolean; project_id: string; status: string }>(`/admin/projects/${projectId}/status`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  getFinancials: (limit = 50, signal?: AbortSignal) =>
+    request<FinancialSummary>(`/admin/financials?limit=${limit}`, { signal }),
+
+  reconcileTransaction: (txId: string, status: string) =>
+    request<{ reconciled: boolean; transaction_id: string; status: string }>(
+      `/admin/financials/reconcile/${txId}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      }
+    ),
+
+  listAuditLogs: (limit = 50, offset = 0, signal?: AbortSignal) =>
+    request<{ logs: AuditLogEntry[]; count: number; offset: number; limit: number }>(
+      `/admin/audit-logs?limit=${limit}&offset=${offset}`,
+      { signal }
+    ),
+};
+

@@ -16,7 +16,9 @@ import (
 type IntrospectResponse struct {
 	Authenticated bool `json:"authenticated"`
 	User          struct {
-		ID string `json:"id"`
+		ID    string `json:"id"`
+		Email string `json:"email"`
+		Role  string `json:"role"`
 	} `json:"user"`
 	Session struct {
 		ExpiresAt string `json:"expiresAt"`
@@ -45,14 +47,25 @@ func NewHTTPClient(baseURL, internalSecret string) *HTTPClient {
 
 func (c *HTTPClient) ValidateSession(cookie string) (*IntrospectResponse, error) {
 	// If in test mode with mock cookies, handle directly for hermetic tests
+	if strings.HasPrefix(cookie, "admin_session") {
+		resp := &IntrospectResponse{Authenticated: true}
+		resp.User.ID = "admin-1-id"
+		resp.User.Email = "admin@tilik.dev"
+		resp.User.Role = "owner"
+		return resp, nil
+	}
 	if strings.HasPrefix(cookie, "user1_session") {
 		resp := &IntrospectResponse{Authenticated: true}
 		resp.User.ID = "user-1-id"
+		resp.User.Email = "user1@example.com"
+		resp.User.Role = "user"
 		return resp, nil
 	}
 	if strings.HasPrefix(cookie, "user2_session") {
 		resp := &IntrospectResponse{Authenticated: true}
 		resp.User.ID = "user-2-id"
+		resp.User.Email = "user2@example.com"
+		resp.User.Role = "user"
 		return resp, nil
 	}
 
@@ -104,6 +117,19 @@ func SessionMiddleware(authClient Client) fiber.Handler {
 		}
 
 		c.Locals("userID", res.User.ID)
+		c.Locals("userEmail", res.User.Email)
+		c.Locals("userRole", res.User.Role)
+		return c.Next()
+	}
+}
+
+// RequirePlatformAdmin ensures the authenticated user possesses owner or admin privileges across the platform
+func RequirePlatformAdmin() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		role, _ := c.Locals("userRole").(string)
+		if role != "owner" && role != "admin" {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Platform administrator privileges required")
+		}
 		return c.Next()
 	}
 }

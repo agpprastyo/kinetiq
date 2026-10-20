@@ -24,7 +24,7 @@ func TestDLQEndpointsAndReplay(t *testing.T) {
 	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	server := app.Setup()
-	userCookie := "user1_session_cookie"
+	userCookie := "admin_session_cookie"
 
 	// 1. Create a test project
 	body, _ := json.Marshal(map[string]string{"name": "DLQ Test Project " + uuid.NewString()[:8]})

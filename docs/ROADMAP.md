@@ -16,7 +16,8 @@
 | **Fase 2** | Better-Auth 5 Plugins, Multi-Tenant Workspace/Project RBAC Invites & Transactional Mailer | ✅ **SELESAI** | **100%** |
 | **Fase 3** | End-to-End Alerting Engine (Slack/Discord/Telegram/Webhook) & Real-Time Onboarding Detector | ✅ **SELESAI** | **100%** |
 | **Fase 4** | Cloud Monetization — Polymorphic Payment Gateway (Midtrans/Xendit + Stripe) & Redis Quota Enforcement | ✅ **SELESAI** | **100%** |
-| **Fase 5** | Dedicated Superadmin Backoffice, DLQ Inspector & 1-Click Replay Engine, PostgreSQL BRIN & Redis Stream Trimming | ✅ **SELESAI** | **100%** |
+| **Fase 5** | Resilience Backoffice, DLQ Inspector & 1-Click Replay Engine, PostgreSQL BRIN & Redis Stream Trimming | ✅ **SELESAI** | **100%** |
+| **Fase 6** | Tilik Mission Control — Platform Owner Control Plane (Live Ingestion EPS, Tenant Directory, Quota Overrides, Impersonation & Financials) | 🚀 **IN PROGRESS** | **0%** |
 
 ---
 
@@ -95,3 +96,37 @@
   - PostgreSQL BRIN (Block Range Index) time-series index `idx_events_occurred_at_brin` untuk efisiensi kueri miliaran baris `events`.
   - Indeks komposit `idx_dead_letters_project_failed` dan status kolom `replayed_at` di `event_dead_letters`.
   - Rolling Redis stream trimming (`XTrimMaxLenApprox`) di worker ingestion consumer untuk membatasi konsumsi memori tak terbatas.
+
+---
+
+## 🚀 Fase 6: Tilik Mission Control — Platform Owner Control Plane *(0% IN PROGRESS)*
+
+Pusat kendali internal khusus **Pemilik Platform (Platform Owner / Founder)** untuk memonitor, mengaudit, dan mengintervensi operasional SaaS secara terpusat di `/app/admin`:
+
+- [ ] **1. Real-Time Platform Vitals & Ingestion Telemetry**:
+  - Live Ingestion Velocity (Throughput EPS - Events Per Second) di seluruh platform.
+  - Redis Stream saturation & worker consumer group lag status (`events:stream`).
+  - PostgreSQL pool health (Acquired, Idle, Max Connections) dan perkiraan ukuran database global.
+  - Endpoint backend: `GET /api/v1/admin/overview`.
+- [ ] **2. Tenant & Multi-Organization Governance**:
+  - Global tenant browser (seluruh workspace, owners, dan proyek).
+  - Proyek dengan traffic tertinggi (mendeteksi *spikes* dan *noisy neighbor*).
+  - Force-Pause / Resume proyek bermasalah langsung oleh platform owner.
+  - Endpoint backend: `GET /api/v1/admin/tenants`, `POST /api/v1/admin/projects/:id/force-pause`.
+- [ ] **3. Quota Overrides, Rate Limit Bypasses & Abuse Shield**:
+  - Manual monthly quota override per workspace untuk pelanggan enterprise / pilot trial tanpa perlu transaksi checkout.
+  - Custom data retention assignment.
+  - Endpoint backend: `PATCH /api/v1/admin/tenants/:orgId/quota`.
+- [ ] **4. Global Financial Ledger & Revenue Analytics**:
+  - Total omzet bulanan (split IDR via Midtrans & USD via Stripe).
+  - Monitoring transaksi pending, settled, expired, atau failed.
+  - Manual payment reconciliation activator (menandai transaksi paid secara darurat jika webhook gateway terputus).
+  - Endpoint backend: `GET /api/v1/admin/financials`, `POST /api/v1/admin/financials/reconcile/:id`.
+- [ ] **5. Security, User Impersonation & Audit Trail**:
+  - Better-Auth Admin Impersonation (`admin.impersonateUser`): masuk ke dashboard tenant sebagai user terkait untuk investigasi customer support tanpa membocorkan kata sandi.
+  - Reset 2FA darurat untuk user yang kehilangan authenticator & recovery key.
+  - Audit Trail Log: mencatat riwayat tindakan administratif internal (siapa mengubah apa, kapan, dan dari IP mana).
+  - Endpoint backend: `GET /api/v1/admin/audit-logs`, `POST /api/v1/admin/impersonate`.
+- [ ] **6. Dedicated Mission Control Web UI (`/app/admin`)**:
+  - Halaman command center mandiri bertema Emerald Command Grid, ticker status EPS real-time, tab navigasi komprehensif, dan security badge bagi pemegang platform role `owner`/`admin`.
+

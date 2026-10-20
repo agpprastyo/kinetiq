@@ -503,10 +503,13 @@ app.post("/internal/session/introspect", async (c) => {
       return c.json({ authenticated: false });
     }
 
+    const userRecord = session.user as any;
     return c.json({
       authenticated: true,
       user: {
         id: session.user.id,
+        email: session.user.email,
+        role: userRecord.role || "user",
       },
       session: {
         expiresAt: session.session.expiresAt,

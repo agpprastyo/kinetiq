@@ -21,7 +21,8 @@
     Check,
     User,
     LayoutGrid,
-    Building2
+    Building2,
+    ShieldCheck
   } from "lucide-svelte";
 
   let { children }: LayoutProps = $props();
@@ -114,6 +115,8 @@
     Boolean(activeRouteProjectId && pathname === `/app/projects/${activeRouteProjectId}/settings`)
   );
   const isProfileActive = $derived(pathname.startsWith("/app/profile"));
+  const isAdminActive = $derived(pathname.startsWith("/app/admin"));
+  const isPlatformAdmin = $derived(user?.role === "owner" || user?.role === "admin");
   let scrollY = $state(0);
   const isScrolled = $derived(scrollY > 16);
 </script>
@@ -271,6 +274,16 @@
             >
               Workspace Settings
             </a>
+            {#if isPlatformAdmin}
+              <a
+                href="/app/admin"
+                class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap {isAdminActive ? 'bg-amber-500/15 text-amber-400 font-semibold border border-amber-500/30' : 'text-amber-400/80 hover:text-amber-400'}"
+                title="Tilik Mission Control (Platform Owner Plane)"
+              >
+                <ShieldCheck class="w-3.5 h-3.5" />
+                Mission Control
+              </a>
+            {/if}
           {/if}
         </nav>
 

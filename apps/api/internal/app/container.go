@@ -19,6 +19,7 @@ import (
 	"streampulse/internal/live"
 	"streampulse/internal/observability"
 	"streampulse/internal/project"
+	"streampulse/internal/superadmin"
 	"streampulse/internal/validator"
 )
 
@@ -47,6 +48,9 @@ type Container struct {
 	BillingHandler   *billing.Handler
 	DLQService       dlq.Service
 	DLQHandler       *dlq.Handler
+	SuperadminRepo   superadmin.Repository
+	SuperadminSvc    superadmin.Service
+	SuperadminHandle *superadmin.Handler
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -99,6 +103,10 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	dlqService := dlq.NewService(pool, rdb, logger)
 	dlqHandler := dlq.NewHandler(dlqService, logger)
 
+	superadminRepo := superadmin.NewRepository(pool, rdb)
+	superadminSvc := superadmin.NewService(superadminRepo)
+	superadminHandler := superadmin.NewHandler(superadminSvc, logger)
+
 	return &Container{
 		Config:           cfg,
 		Logger:           logger,
@@ -124,5 +132,8 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		BillingHandler:   billingHandler,
 		DLQService:       dlqService,
 		DLQHandler:       dlqHandler,
+		SuperadminRepo:   superadminRepo,
+		SuperadminSvc:    superadminSvc,
+		SuperadminHandle: superadminHandler,
 	}, nil
 }

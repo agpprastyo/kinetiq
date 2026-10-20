@@ -144,13 +144,25 @@ func SetupWithContainer(c *Container) *fiber.App {
 		protected.Get("/projects/:projectID/quota", c.BillingHandler.GetQuota)
 	}
 
-	// Protected DLQ & Resilience endpoints
+	// Protected Superadmin Mission Control & DLQ endpoints (Role: owner/admin)
+	adminGroup := protected.Group("/admin", auth.RequirePlatformAdmin())
+
+	if c.SuperadminHandle != nil {
+		adminGroup.Get("/overview", c.SuperadminHandle.GetOverview)
+		adminGroup.Get("/tenants", c.SuperadminHandle.ListTenants)
+		adminGroup.Patch("/tenants/:orgID/quota", c.SuperadminHandle.OverrideQuota)
+		adminGroup.Post("/projects/:projectID/status", c.SuperadminHandle.SetProjectStatus)
+		adminGroup.Get("/financials", c.SuperadminHandle.GetFinancials)
+		adminGroup.Post("/financials/reconcile/:txID", c.SuperadminHandle.ReconcileTransaction)
+		adminGroup.Get("/audit-logs", c.SuperadminHandle.ListAuditLogs)
+	}
+
 	if c.DLQHandler != nil {
-		protected.Get("/admin/dlq", c.DLQHandler.ListDeadLetters)
-		protected.Post("/admin/dlq/replay/:id", c.DLQHandler.ReplayMessage)
-		protected.Post("/admin/dlq/replay-all", c.DLQHandler.ReplayAllMessages)
-		protected.Delete("/admin/dlq/:id", c.DLQHandler.PurgeMessage)
-		protected.Delete("/admin/dlq", c.DLQHandler.PurgeAllMessages)
+		adminGroup.Get("/dlq", c.DLQHandler.ListDeadLetters)
+		adminGroup.Post("/dlq/replay/:id", c.DLQHandler.ReplayMessage)
+		adminGroup.Post("/dlq/replay-all", c.DLQHandler.ReplayAllMessages)
+		adminGroup.Delete("/dlq/:id", c.DLQHandler.PurgeMessage)
+		adminGroup.Delete("/dlq", c.DLQHandler.PurgeAllMessages)
 	}
 
 	return app
