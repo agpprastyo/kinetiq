@@ -16,9 +16,11 @@ import (
 type IntrospectResponse struct {
 	Authenticated bool `json:"authenticated"`
 	User          struct {
-		ID    string `json:"id"`
-		Email string `json:"email"`
-		Role  string `json:"role"`
+		ID              string  `json:"id"`
+		Email           string  `json:"email"`
+		Role            string  `json:"role"`
+		IsPlatformStaff bool    `json:"isPlatformStaff"`
+		StaffRole       *string `json:"staffRole"`
 	} `json:"user"`
 	Session struct {
 		ExpiresAt string `json:"expiresAt"`
@@ -52,13 +54,27 @@ func (c *HTTPClient) ValidateSession(cookie string) (*IntrospectResponse, error)
 		resp.User.ID = "admin-1-id"
 		resp.User.Email = "admin@tilik.dev"
 		resp.User.Role = "owner"
+		resp.User.IsPlatformStaff = true
+		sRole := "superadmin"
+		resp.User.StaffRole = &sRole
+		return resp, nil
+	}
+	if strings.HasPrefix(cookie, "ops_session") {
+		resp := &IntrospectResponse{Authenticated: true}
+		resp.User.ID = "ops-1-id"
+		resp.User.Email = "ops@tilik.dev"
+		resp.User.Role = "user"
+		resp.User.IsPlatformStaff = true
+		sRole := "ops"
+		resp.User.StaffRole = &sRole
 		return resp, nil
 	}
 	if strings.HasPrefix(cookie, "user1_session") {
 		resp := &IntrospectResponse{Authenticated: true}
 		resp.User.ID = "user-1-id"
 		resp.User.Email = "user1@example.com"
-		resp.User.Role = "user"
+		resp.User.Role = "owner" // Tenant owner, NOT platform staff
+		resp.User.IsPlatformStaff = false
 		return resp, nil
 	}
 	if strings.HasPrefix(cookie, "user2_session") {
@@ -66,6 +82,7 @@ func (c *HTTPClient) ValidateSession(cookie string) (*IntrospectResponse, error)
 		resp.User.ID = "user-2-id"
 		resp.User.Email = "user2@example.com"
 		resp.User.Role = "user"
+		resp.User.IsPlatformStaff = false
 		return resp, nil
 	}
 
@@ -119,19 +136,49 @@ func SessionMiddleware(authClient Client) fiber.Handler {
 		c.Locals("userID", res.User.ID)
 		c.Locals("userEmail", res.User.Email)
 		c.Locals("userRole", res.User.Role)
+		c.Locals("isPlatformStaff", res.User.IsPlatformStaff)
+		if res.User.StaffRole != nil {
+			c.Locals("staffRole", *res.User.StaffRole)
+		} else {
+			c.Locals("staffRole", "")
+		}
 		return c.Next()
 	}
 }
 
-// RequirePlatformAdmin ensures the authenticated user possesses owner or admin privileges across the platform
-func RequirePlatformAdmin() fiber.Handler {
+// RequirePlatformStaff ensures the authenticated user is authorized as internal platform operations staff
+func RequirePlatformStaff(allowedStaffRoles ...string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		role, _ := c.Locals("userRole").(string)
-		if role != "owner" && role != "admin" {
-			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Platform administrator privileges required")
+		isStaff, _ := c.Locals("isPlatformStaff").(bool)
+		if !isStaff {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Tilik platform staff access required")
 		}
+
+		if len(allowedStaffRoles) > 0 {
+			userStaffRole, _ := c.Locals("staffRole").(string)
+			// 'superadmin' staff role always bypasses granular role restrictions
+			if userStaffRole == "superadmin" {
+				return c.Next()
+			}
+			matched := false
+			for _, r := range allowedStaffRoles {
+				if r == userStaffRole {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				return response.Error(c, fiber.StatusForbidden, "INSUFFICIENT_STAFF_PERMISSIONS", "Action not permitted for staff role: "+userStaffRole)
+			}
+		}
+
 		return c.Next()
 	}
+}
+
+// RequirePlatformAdmin ensures the authenticated user possesses owner or admin privileges across the platform (deprecated: use RequirePlatformStaff)
+func RequirePlatformAdmin() fiber.Handler {
+	return RequirePlatformStaff()
 }
 
 func VerifyInternalSecret(headerValue, expectedSecret string) bool {

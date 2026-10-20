@@ -144,25 +144,30 @@ func SetupWithContainer(c *Container) *fiber.App {
 		protected.Get("/projects/:projectID/quota", c.BillingHandler.GetQuota)
 	}
 
-	// Protected Superadmin Mission Control & DLQ endpoints (Role: owner/admin)
-	adminGroup := protected.Group("/admin", auth.RequirePlatformAdmin())
+	// Protected Ops Mission Control & DLQ endpoints (Air-gapped platform staff only)
+	opsGroup := protected.Group("/ops", auth.RequirePlatformStaff())
 
 	if c.SuperadminHandle != nil {
-		adminGroup.Get("/overview", c.SuperadminHandle.GetOverview)
-		adminGroup.Get("/tenants", c.SuperadminHandle.ListTenants)
-		adminGroup.Patch("/tenants/:orgID/quota", c.SuperadminHandle.OverrideQuota)
-		adminGroup.Post("/projects/:projectID/status", c.SuperadminHandle.SetProjectStatus)
-		adminGroup.Get("/financials", c.SuperadminHandle.GetFinancials)
-		adminGroup.Post("/financials/reconcile/:txID", c.SuperadminHandle.ReconcileTransaction)
-		adminGroup.Get("/audit-logs", c.SuperadminHandle.ListAuditLogs)
+		// Telemetry & Cluster overview (superadmin, ops, support)
+		opsGroup.Get("/overview", auth.RequirePlatformStaff("ops", "support"), c.SuperadminHandle.GetOverview)
+		// Tenant inspection (superadmin, ops, support)
+		opsGroup.Get("/tenants", auth.RequirePlatformStaff("ops", "support"), c.SuperadminHandle.ListTenants)
+		// Quota overrides & Project emergency status (superadmin only)
+		opsGroup.Patch("/tenants/:orgID/quota", auth.RequirePlatformStaff("superadmin"), c.SuperadminHandle.OverrideQuota)
+		opsGroup.Post("/projects/:projectID/status", auth.RequirePlatformStaff("superadmin", "ops"), c.SuperadminHandle.SetProjectStatus)
+		// Financials & Settlements (superadmin, finance)
+		opsGroup.Get("/financials", auth.RequirePlatformStaff("finance"), c.SuperadminHandle.GetFinancials)
+		opsGroup.Post("/financials/reconcile/:txID", auth.RequirePlatformStaff("finance", "superadmin"), c.SuperadminHandle.ReconcileTransaction)
+		// Audit logs (superadmin, ops)
+		opsGroup.Get("/audit-logs", auth.RequirePlatformStaff("ops"), c.SuperadminHandle.ListAuditLogs)
 	}
 
 	if c.DLQHandler != nil {
-		adminGroup.Get("/dlq", c.DLQHandler.ListDeadLetters)
-		adminGroup.Post("/dlq/replay/:id", c.DLQHandler.ReplayMessage)
-		adminGroup.Post("/dlq/replay-all", c.DLQHandler.ReplayAllMessages)
-		adminGroup.Delete("/dlq/:id", c.DLQHandler.PurgeMessage)
-		adminGroup.Delete("/dlq", c.DLQHandler.PurgeAllMessages)
+		opsGroup.Get("/dlq", auth.RequirePlatformStaff("ops"), c.DLQHandler.ListDeadLetters)
+		opsGroup.Post("/dlq/replay/:id", auth.RequirePlatformStaff("ops"), c.DLQHandler.ReplayMessage)
+		opsGroup.Post("/dlq/replay-all", auth.RequirePlatformStaff("ops"), c.DLQHandler.ReplayAllMessages)
+		opsGroup.Delete("/dlq/:id", auth.RequirePlatformStaff("ops"), c.DLQHandler.PurgeMessage)
+		opsGroup.Delete("/dlq", auth.RequirePlatformStaff("ops"), c.DLQHandler.PurgeAllMessages)
 	}
 
 	return app

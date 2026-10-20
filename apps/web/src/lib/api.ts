@@ -455,25 +455,25 @@ export interface DLQResponse {
 
 export const dlqApi = {
   listDeadLetters: (limit = 50, offset = 0, signal?: AbortSignal) =>
-    request<DLQResponse>(`/admin/dlq?limit=${limit}&offset=${offset}`, { signal }),
+    request<DLQResponse>(`/ops/dlq?limit=${limit}&offset=${offset}`, { signal }),
 
   replayDeadLetter: (id: number) =>
-    request<{ replayed: boolean; id: number }>(`/admin/dlq/replay/${id}`, {
+    request<{ replayed: boolean; id: number }>(`/ops/dlq/replay/${id}`, {
       method: "POST",
     }),
 
   replayAllDeadLetters: () =>
-    request<{ count: number; status: string }>("/admin/dlq/replay-all", {
+    request<{ count: number; status: string }>("/ops/dlq/replay-all", {
       method: "POST",
     }),
 
   purgeDeadLetter: (id: number) =>
-    request<{ purged: boolean; id: number }>(`/admin/dlq/${id}`, {
+    request<{ purged: boolean; id: number }>(`/ops/dlq/${id}`, {
       method: "DELETE",
     }),
 
   purgeAllDeadLetters: () =>
-    request<{ purged: boolean }>("/admin/dlq", {
+    request<{ purged: boolean }>("/ops/dlq", {
       method: "DELETE",
     }),
 };
@@ -543,36 +543,46 @@ export interface AuditLogEntry {
   created_at: string;
 }
 
+export interface PlatformStaffMember {
+  id: string;
+  name: string;
+  email: string;
+  image?: string | null;
+  isPlatformStaff: boolean;
+  staffRole: "superadmin" | "ops" | "finance" | "support" | string;
+  createdAt: string;
+}
+
 export const superadminApi = {
   getOverview: (signal?: AbortSignal) =>
-    request<PlatformOverview>("/admin/overview", { signal }),
+    request<PlatformOverview>("/ops/overview", { signal }),
 
   listTenants: (limit = 50, offset = 0, signal?: AbortSignal) =>
     request<{ tenants: TenantDetail[]; count: number; offset: number; limit: number }>(
-      `/admin/tenants?limit=${limit}&offset=${offset}`,
+      `/ops/tenants?limit=${limit}&offset=${offset}`,
       { signal }
     ),
 
   overrideTenantQuota: (orgId: string, payload: { monthly_event_quota: number; plan: string }) =>
-    request<{ updated: boolean; organization_id: string }>(`/admin/tenants/${orgId}/quota`, {
+    request<{ updated: boolean; organization_id: string }>(`/ops/tenants/${orgId}/quota`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }),
 
   setProjectStatus: (projectId: string, payload: { status: "active" | "paused"; reason: string }) =>
-    request<{ updated: boolean; project_id: string; status: string }>(`/admin/projects/${projectId}/status`, {
+    request<{ updated: boolean; project_id: string; status: string }>(`/ops/projects/${projectId}/status`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }),
 
   getFinancials: (limit = 50, signal?: AbortSignal) =>
-    request<FinancialSummary>(`/admin/financials?limit=${limit}`, { signal }),
+    request<FinancialSummary>(`/ops/financials?limit=${limit}`, { signal }),
 
   reconcileTransaction: (txId: string, status: string) =>
     request<{ reconciled: boolean; transaction_id: string; status: string }>(
-      `/admin/financials/reconcile/${txId}`,
+      `/ops/financials/reconcile/${txId}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -582,8 +592,44 @@ export const superadminApi = {
 
   listAuditLogs: (limit = 50, offset = 0, signal?: AbortSignal) =>
     request<{ logs: AuditLogEntry[]; count: number; offset: number; limit: number }>(
-      `/admin/audit-logs?limit=${limit}&offset=${offset}`,
+      `/ops/audit-logs?limit=${limit}&offset=${offset}`,
       { signal }
     ),
+
+  listStaff: async () => {
+    const res = await fetch("http://localhost:3001/api/ops/staff", {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error("Failed to list staff");
+    return res.json() as Promise<{ staff: PlatformStaffMember[] }>;
+  },
+
+  grantStaff: async (email: string, staffRole: string) => {
+    const res = await fetch("http://localhost:3001/api/ops/staff/grant", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, staffRole }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to grant staff role");
+    }
+    return res.json();
+  },
+
+  revokeStaff: async (userId: string) => {
+    const res = await fetch("http://localhost:3001/api/ops/staff/revoke", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to revoke staff role");
+    }
+    return res.json();
+  },
 };
 

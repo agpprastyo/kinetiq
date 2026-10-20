@@ -8,6 +8,8 @@ export const user = pgTable("user", {
   image: text("image"),
   twoFactorEnabled: boolean("twoFactorEnabled").notNull().default(false),
   role: text("role").notNull().default("owner"),
+  isPlatformStaff: boolean("isPlatformStaff").notNull().default(false),
+  staffRole: text("staffRole"),
   banned: boolean("banned").notNull().default(false),
   banReason: text("banReason"),
   banExpires: timestamp("banExpires"),

@@ -79,8 +79,8 @@ func TestDLQEndpointsAndReplay(t *testing.T) {
 		t.Fatalf("failed to seed test dead letter record: %v", err)
 	}
 
-	t.Run("GET /api/v1/admin/dlq returns list and summary", func(t *testing.T) {
-		listReq := httptest.NewRequest(http.MethodGet, "/api/v1/admin/dlq?limit=10&offset=0", nil)
+	t.Run("GET /api/v1/ops/dlq returns list and summary", func(t *testing.T) {
+		listReq := httptest.NewRequest(http.MethodGet, "/api/v1/ops/dlq?limit=10&offset=0", nil)
 		listReq.Header.Set("Cookie", userCookie)
 
 		listResp, err := server.Test(listReq)
@@ -119,8 +119,8 @@ func TestDLQEndpointsAndReplay(t *testing.T) {
 		}
 	})
 
-	t.Run("POST /api/v1/admin/dlq/replay/:id reenqueues to stream", func(t *testing.T) {
-		replayReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/admin/dlq/replay/%d", insertedID), nil)
+	t.Run("POST /api/v1/ops/dlq/replay/:id reenqueues to stream", func(t *testing.T) {
+		replayReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/ops/dlq/replay/%d", insertedID), nil)
 		replayReq.Header.Set("Cookie", userCookie)
 
 		replayResp, err := server.Test(replayReq)
@@ -142,7 +142,7 @@ func TestDLQEndpointsAndReplay(t *testing.T) {
 		}
 	})
 
-	t.Run("POST /api/v1/admin/dlq/replay-all reenqueues remaining messages", func(t *testing.T) {
+	t.Run("POST /api/v1/ops/dlq/replay-all reenqueues remaining messages", func(t *testing.T) {
 		// Insert another failed record
 		var batchID int64
 		_ = pool.QueryRow(context.Background(),
@@ -156,7 +156,7 @@ func TestDLQEndpointsAndReplay(t *testing.T) {
 			3,
 		).Scan(&batchID)
 
-		replayAllReq := httptest.NewRequest(http.MethodPost, "/api/v1/admin/dlq/replay-all", nil)
+		replayAllReq := httptest.NewRequest(http.MethodPost, "/api/v1/ops/dlq/replay-all", nil)
 		replayAllReq.Header.Set("Cookie", userCookie)
 
 		replayAllResp, err := server.Test(replayAllReq)
@@ -168,8 +168,8 @@ func TestDLQEndpointsAndReplay(t *testing.T) {
 		}
 	})
 
-	t.Run("DELETE /api/v1/admin/dlq/:id purges record", func(t *testing.T) {
-		deleteReq := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/v1/admin/dlq/%d", insertedID), nil)
+	t.Run("DELETE /api/v1/ops/dlq/:id purges record", func(t *testing.T) {
+		deleteReq := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/v1/ops/dlq/%d", insertedID), nil)
 		deleteReq.Header.Set("Cookie", userCookie)
 
 		deleteResp, err := server.Test(deleteReq)
@@ -187,8 +187,8 @@ func TestDLQEndpointsAndReplay(t *testing.T) {
 		}
 	})
 
-	t.Run("DELETE /api/v1/admin/dlq purges all records", func(t *testing.T) {
-		deleteAllReq := httptest.NewRequest(http.MethodDelete, "/api/v1/admin/dlq", nil)
+	t.Run("DELETE /api/v1/ops/dlq purges all records", func(t *testing.T) {
+		deleteAllReq := httptest.NewRequest(http.MethodDelete, "/api/v1/ops/dlq", nil)
 		deleteAllReq.Header.Set("Cookie", userCookie)
 
 		deleteAllResp, err := server.Test(deleteAllReq)

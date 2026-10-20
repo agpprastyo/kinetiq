@@ -74,8 +74,8 @@ func TestSuperadminMissionControl(t *testing.T) {
 	}
 
 	// 2. Test RBAC: Regular user must get 403 Forbidden
-	t.Run("RBAC: Regular user gets 403 Forbidden on /admin/overview", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/overview", nil)
+	t.Run("RBAC: Regular user gets 403 Forbidden on /ops/overview", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/ops/overview", nil)
 		req.Header.Set("Cookie", regularUserCookie)
 
 		resp, err := server.Test(req)
@@ -88,8 +88,8 @@ func TestSuperadminMissionControl(t *testing.T) {
 	})
 
 	// 3. Test Superadmin Overview: Platform metrics & health
-	t.Run("Superadmin: GET /api/v1/admin/overview returns platform telemetry", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/overview", nil)
+	t.Run("Superadmin: GET /api/v1/ops/overview returns platform telemetry", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/ops/overview", nil)
 		req.Header.Set("Cookie", adminCookie)
 
 		resp, err := server.Test(req)
@@ -116,9 +116,9 @@ func TestSuperadminMissionControl(t *testing.T) {
 	})
 
 	// 4. Test Superadmin Tenants Governance: List & Override Quota
-	t.Run("Superadmin: GET /api/v1/admin/tenants and PATCH quota override", func(t *testing.T) {
+	t.Run("Superadmin: GET /api/v1/ops/tenants and PATCH quota override", func(t *testing.T) {
 		// List
-		listReq := httptest.NewRequest(http.MethodGet, "/api/v1/admin/tenants?limit=10", nil)
+		listReq := httptest.NewRequest(http.MethodGet, "/api/v1/ops/tenants?limit=10", nil)
 		listReq.Header.Set("Cookie", adminCookie)
 
 		listResp, err := server.Test(listReq)
@@ -134,7 +134,7 @@ func TestSuperadminMissionControl(t *testing.T) {
 			"monthly_event_quota": 5000000,
 			"plan":                "enterprise",
 		})
-		patchReq := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/v1/admin/tenants/%s/quota", testOrgID), bytes.NewReader(quotaPayload))
+		patchReq := httptest.NewRequest(http.MethodPatch, fmt.Sprintf("/api/v1/ops/tenants/%s/quota", testOrgID), bytes.NewReader(quotaPayload))
 		patchReq.Header.Set("Content-Type", "application/json")
 		patchReq.Header.Set("Cookie", adminCookie)
 
@@ -165,7 +165,7 @@ func TestSuperadminMissionControl(t *testing.T) {
 			"status": "paused",
 			"reason": "Abusive event spam detected",
 		})
-		pauseReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/admin/projects/%s/status", testProjectID.String()), bytes.NewReader(pausePayload))
+		pauseReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/ops/projects/%s/status", testProjectID.String()), bytes.NewReader(pausePayload))
 		pauseReq.Header.Set("Content-Type", "application/json")
 		pauseReq.Header.Set("Cookie", adminCookie)
 
@@ -188,7 +188,7 @@ func TestSuperadminMissionControl(t *testing.T) {
 			"status": "active",
 			"reason": "Investigation resolved",
 		})
-		resumeReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/admin/projects/%s/status", testProjectID.String()), bytes.NewReader(resumePayload))
+		resumeReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/ops/projects/%s/status", testProjectID.String()), bytes.NewReader(resumePayload))
 		resumeReq.Header.Set("Content-Type", "application/json")
 		resumeReq.Header.Set("Cookie", adminCookie)
 
@@ -204,7 +204,7 @@ func TestSuperadminMissionControl(t *testing.T) {
 	// 6. Test Financials and Transaction Reconciliation
 	t.Run("Superadmin: Financials overview & manual reconciliation", func(t *testing.T) {
 		// Get Financials
-		finReq := httptest.NewRequest(http.MethodGet, "/api/v1/admin/financials", nil)
+		finReq := httptest.NewRequest(http.MethodGet, "/api/v1/ops/financials", nil)
 		finReq.Header.Set("Cookie", adminCookie)
 
 		finResp, err := server.Test(finReq)
@@ -219,7 +219,7 @@ func TestSuperadminMissionControl(t *testing.T) {
 		reconPayload, _ := json.Marshal(map[string]interface{}{
 			"status": "settled",
 		})
-		reconReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/admin/financials/reconcile/%s", testOrderID), bytes.NewReader(reconPayload))
+		reconReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/ops/financials/reconcile/%s", testOrderID), bytes.NewReader(reconPayload))
 		reconReq.Header.Set("Content-Type", "application/json")
 		reconReq.Header.Set("Cookie", adminCookie)
 
@@ -240,7 +240,7 @@ func TestSuperadminMissionControl(t *testing.T) {
 
 	// 7. Test Audit Logs: Ensure all administrative actions were recorded
 	t.Run("Superadmin: Audit trail inspection", func(t *testing.T) {
-		auditReq := httptest.NewRequest(http.MethodGet, "/api/v1/admin/audit-logs?limit=10", nil)
+		auditReq := httptest.NewRequest(http.MethodGet, "/api/v1/ops/audit-logs?limit=10", nil)
 		auditReq.Header.Set("Cookie", adminCookie)
 
 		auditResp, err := server.Test(auditReq)

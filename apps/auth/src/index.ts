@@ -378,6 +378,107 @@ app.delete("/api/workspace/members/:memberId", async (c) => {
   }
 });
 
+// Platform Staff Management (Ops Control Plane)
+app.get("/api/ops/staff", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff) {
+    return c.json({ error: { message: "Platform staff access required." } }, 403);
+  }
+
+  try {
+    const staffRes = await pool.query(
+      `SELECT "id", "name", "email", "image", "isPlatformStaff", "staffRole", "createdAt"
+       FROM "user"
+       WHERE "isPlatformStaff" = TRUE
+       ORDER BY "createdAt" ASC`
+    );
+    return c.json({ staff: staffRes.rows });
+  } catch (err: any) {
+    console.error("[Ops List Staff Error]", err);
+    return c.json({ error: { message: "Unable to list platform staff." } }, 500);
+  }
+});
+
+app.post("/api/ops/staff/grant", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff || userRecord.staffRole !== "superadmin") {
+    return c.json({ error: { message: "Superadmin role required to assign staff roles." } }, 403);
+  }
+
+  try {
+    const body = await c.req.json();
+    const email = body?.email?.toLowerCase().trim();
+    const staffRole = body?.staffRole || "support";
+    if (!email) {
+      return c.json({ error: { message: "User email is required." } }, 400);
+    }
+    if (!["superadmin", "ops", "finance", "support"].includes(staffRole)) {
+      return c.json({ error: { message: "Invalid staff role." } }, 400);
+    }
+
+    const updateRes = await pool.query(
+      `UPDATE "user"
+       SET "isPlatformStaff" = TRUE, "staffRole" = $1
+       WHERE LOWER("email") = $2
+       RETURNING "id", "name", "email", "isPlatformStaff", "staffRole"`,
+      [staffRole, email]
+    );
+
+    if (updateRes.rows.length === 0) {
+      return c.json({ error: { message: `User with email ${email} not found. Ensure they have signed up first.` } }, 404);
+    }
+
+    return c.json({ granted: true, staff: updateRes.rows[0] });
+  } catch (err: any) {
+    console.error("[Ops Grant Staff Error]", err);
+    return c.json({ error: { message: "Unable to grant staff access." } }, 500);
+  }
+});
+
+app.post("/api/ops/staff/revoke", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff || userRecord.staffRole !== "superadmin") {
+    return c.json({ error: { message: "Superadmin role required to revoke staff roles." } }, 403);
+  }
+
+  try {
+    const body = await c.req.json();
+    const targetUserId = body?.userId;
+    if (!targetUserId) {
+      return c.json({ error: { message: "Target userId is required." } }, 400);
+    }
+
+    // Protect against self-revoking the last superadmin
+    if (targetUserId === session.user.id) {
+      return c.json({ error: { message: "You cannot revoke your own superadmin access." } }, 400);
+    }
+
+    await pool.query(
+      `UPDATE "user"
+       SET "isPlatformStaff" = FALSE, "staffRole" = NULL
+       WHERE "id" = $1`,
+      [targetUserId]
+    );
+
+    return c.json({ revoked: true, userId: targetUserId });
+  } catch (err: any) {
+    console.error("[Ops Revoke Staff Error]", err);
+    return c.json({ error: { message: "Unable to revoke staff access." } }, 500);
+  }
+});
+
 // Platform Admin User Management (Better-Auth Admin feature)
 app.get("/api/workspace/admin/users", async (c) => {
   const session = await requireSessionUser(c);
@@ -510,6 +611,8 @@ app.post("/internal/session/introspect", async (c) => {
         id: session.user.id,
         email: session.user.email,
         role: userRecord.role || "user",
+        isPlatformStaff: Boolean(userRecord.isPlatformStaff),
+        staffRole: userRecord.staffRole || null,
       },
       session: {
         expiresAt: session.session.expiresAt,
