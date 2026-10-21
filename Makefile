@@ -108,6 +108,13 @@ test-coverage:
 test-clean-install:
 	@bash scripts/verify-clean-install.sh
 
+# Target untuk E2E AI Agent
+e2e-up:
+	docker compose -f docker-compose.e2e.yml up -d --build --wait
+
+e2e-down:
+	docker compose -f docker-compose.e2e.yml down -v --remove-orphans
+
 loadtest-seed:
 	@bash loadtest/setup-seed.sh
 
