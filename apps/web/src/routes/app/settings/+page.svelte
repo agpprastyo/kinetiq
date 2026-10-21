@@ -13,23 +13,28 @@
     api,
     billingApi,
     dlqApi,
+    rbacApi,
     toSafeUserMessage,
     type Project,
     type PaymentTransaction,
     type DeadLetterItem,
-    type DLQSummary
+    type DLQSummary,
+    type CustomRole,
+    type GranularPermission
   } from "$lib/api";
-  import { getUserAvatar } from "$lib/user.svelte";
+  import { getUserAvatar, userStore } from "$lib/user.svelte";
   import { copyToClipboard } from "$lib/utils";
   import Card from "$lib/components/ui/Card.svelte";
   import Button from "$lib/components/ui/Button.svelte";
   import Badge from "$lib/components/ui/Badge.svelte";
+  import WorkspaceRolesSection from "./WorkspaceRolesSection.svelte";
   import {
     Building2,
     Users,
     UserPlus,
     CreditCard,
     ShieldCheck,
+    Shield,
     Mail,
     Copy,
     Check,
@@ -46,7 +51,8 @@
     DatabaseZap
   } from "lucide-svelte";
 
-  let activeSection = $state<"team" | "general" | "admin" | "dlq">("team");
+  type SectionType = "team" | "roles" | "general" | "admin" | "dlq";
+  let activeSection = $state<SectionType>("team");
 
   let workspace = $state<WorkspaceInfo | null>(null);
   let members = $state<WorkspaceMember[]>([]);
@@ -82,6 +88,65 @@
   let savingWorkspace = $state(false);
   let checkingOut = $state(false);
   let transactions = $state<PaymentTransaction[]>([]);
+
+  // Workspace Custom Roles State
+  let customRoles = $state<CustomRole[]>([]);
+  let loadingRoles = $state(false);
+  let isOwner = $derived((userStore.current as any)?.role === "owner");
+  const wsAvailableResources = [
+    { resource: "analytics", label: "Analytics & Funnels", actions: ["read", "export"] },
+    { resource: "projects", label: "Projects & Streams", actions: ["create", "read", "update", "delete"] },
+    { resource: "api_keys", label: "Project API Keys", actions: ["create", "read", "update", "delete"] },
+    { resource: "webhooks", label: "Webhooks Dispatch", actions: ["create", "read", "update", "delete"] },
+    { resource: "alerts", label: "Notification Rules", actions: ["create", "read", "update", "delete"] },
+    { resource: "members", label: "Team Members", actions: ["create", "read", "update", "delete"] },
+    { resource: "billing", label: "Billing & Plans", actions: ["read", "update"] },
+  ];
+
+  async function loadRoles() {
+    loadingRoles = true;
+    try {
+      const res = await rbacApi.listWorkspaceRoles();
+      customRoles = res.roles || [];
+    } catch {
+      // ignore
+    } finally {
+      loadingRoles = false;
+    }
+  }
+
+  async function handleSaveWorkspaceRole(role: { id?: string; name: string; description?: string; permissions: GranularPermission[] }) {
+    try {
+      if (role.id) {
+        await rbacApi.updateWorkspaceRole(role.id, {
+          description: role.description,
+          permissions: role.permissions,
+        });
+        feedback = { type: "success", text: `Updated role ${role.name}.` };
+      } else {
+        await rbacApi.createWorkspaceRole({
+          name: role.name,
+          description: role.description,
+          permissions: role.permissions,
+        });
+        feedback = { type: "success", text: `Created custom role ${role.name}.` };
+      }
+      loadRoles();
+    } catch (err: any) {
+      feedback = { type: "error", text: err.message || "Failed to save role" };
+    }
+  }
+
+  async function handleDeleteWorkspaceRole(roleId: string, name: string) {
+    if (!confirm(`Delete custom workspace role "${name}"?`)) return;
+    try {
+      await rbacApi.deleteWorkspaceRole(roleId);
+      feedback = { type: "success", text: `Deleted custom role ${name}.` };
+      loadRoles();
+    } catch (err: any) {
+      feedback = { type: "error", text: err.message || "Failed to delete role" };
+    }
+  }
 
   async function loadAll() {
     loading = true;
@@ -397,6 +462,18 @@
       >
         <Users class="w-3.5 h-3.5" />
         Team & Invites ({members.length})
+      </button>
+
+      <button
+        type="button"
+        onclick={() => {
+          activeSection = "roles";
+          loadRoles();
+        }}
+        class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 {activeSection === 'roles' ? 'bg-[var(--brand-primary)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+      >
+        <Shield class="w-3.5 h-3.5" />
+        Custom Roles ({customRoles.length})
       </button>
 
       <button
@@ -749,6 +826,16 @@
               </div>
             {/if}
           </Card>
+        {:else if activeSection === "roles"}
+          <!-- WORKSPACE CUSTOM ROLES & PERMISSION MATRIX -->
+          <WorkspaceRolesSection
+            roles={customRoles}
+            loading={loadingRoles}
+            {isOwner}
+            availableResources={wsAvailableResources}
+            onSaveRole={handleSaveWorkspaceRole}
+            onDeleteRole={handleDeleteWorkspaceRole}
+          />
         {:else if activeSection === "general"}
           <!-- WORKSPACE GENERAL & POLYMORPHIC BILLING SETTINGS -->
           <Card>

@@ -550,12 +550,134 @@ export interface PlatformStaffMember {
   image?: string | null;
   isPlatformStaff: boolean;
   staffRole: "superadmin" | "ops" | "finance" | "support" | string;
+  platformRoleId?: string | null;
+  roleName?: string | null;
+  roleDescription?: string | null;
   createdAt: string;
+}
+
+export interface GranularPermission {
+  id?: string;
+  resource: string;
+  action: string;
+}
+
+export interface CustomRole {
+  id: string;
+  organizationId?: string;
+  name: string;
+  description?: string | null;
+  isSystem: boolean;
+  createdAt: string;
+  permissions: GranularPermission[];
 }
 
 const AUTH_BASE_URL =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_AUTH_URL) ||
   "http://localhost:3001";
+
+export const rbacApi = {
+  // Ops Staff Roles & Granular Permissions
+  listOpsRoles: async () => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/ops/roles`, { credentials: "include" });
+    if (!res.ok) throw new Error("Failed to list platform roles");
+    return res.json() as Promise<{ roles: CustomRole[] }>;
+  },
+  createOpsRole: async (payload: { name: string; description?: string; permissions: GranularPermission[] }) => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/ops/roles`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to create platform role");
+    }
+    return res.json();
+  },
+  updateOpsRole: async (roleId: string, payload: { name?: string; description?: string; permissions?: GranularPermission[] }) => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/ops/roles/${roleId}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to update platform role");
+    }
+    return res.json();
+  },
+  deleteOpsRole: async (roleId: string) => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/ops/roles/${roleId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to delete platform role");
+    }
+    return res.json();
+  },
+
+  // Workspace / Tenant Custom Roles
+  listWorkspaceRoles: async () => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/workspace/roles`, { credentials: "include" });
+    if (!res.ok) throw new Error("Failed to list workspace roles");
+    return res.json() as Promise<{ roles: CustomRole[] }>;
+  },
+  createWorkspaceRole: async (payload: { name: string; description?: string; permissions: GranularPermission[] }) => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/workspace/roles`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to create workspace role");
+    }
+    return res.json();
+  },
+  updateWorkspaceRole: async (roleId: string, payload: { name?: string; description?: string; permissions?: GranularPermission[] }) => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/workspace/roles/${roleId}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to update workspace role");
+    }
+    return res.json();
+  },
+  deleteWorkspaceRole: async (roleId: string) => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/workspace/roles/${roleId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to delete workspace role");
+    }
+    return res.json();
+  },
+  updateMemberRole: async (memberId: string, payload: { role?: string; customRoleId?: string | null }) => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/workspace/members/${memberId}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to update member role");
+    }
+    return res.json();
+  },
+};
 
 export const superadminApi = {
   getOverview: (signal?: AbortSignal) =>

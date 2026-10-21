@@ -10,6 +10,7 @@ export const user = pgTable("user", {
   role: text("role").notNull().default("owner"),
   isPlatformStaff: boolean("isPlatformStaff").notNull().default(false),
   staffRole: text("staffRole"),
+  platformRoleId: uuid("platformRoleId"),
   banned: boolean("banned").notNull().default(false),
   banReason: text("banReason"),
   banExpires: timestamp("banExpires"),
@@ -94,6 +95,7 @@ export const member = pgTable("member", {
   role: text("role").notNull().default("member"),
   scopeType: text("scopeType").notNull().default("workspace"),
   projectId: uuid("projectId"),
+  customRoleId: uuid("customRoleId"),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
 });
 
@@ -115,6 +117,47 @@ export const invitation = pgTable("invitation", {
   createdAt: timestamp("createdAt").notNull().defaultNow(),
 });
 
+export const organizationRoles = pgTable("organization_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: text("organization_id")
+    .notNull()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description"),
+  isSystem: boolean("is_system").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const organizationRolePermissions = pgTable("organization_role_permissions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  roleId: uuid("role_id")
+    .notNull()
+    .references(() => organizationRoles.id, { onDelete: "cascade" }),
+  resource: text("resource").notNull(),
+  action: text("action").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const platformRoles = pgTable("platform_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull().unique(),
+  description: text("description"),
+  isSystem: boolean("is_system").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const platformRolePermissions = pgTable("platform_role_permissions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  roleId: uuid("role_id")
+    .notNull()
+    .references(() => platformRoles.id, { onDelete: "cascade" }),
+  resource: text("resource").notNull(),
+  action: text("action").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const schema = {
   user,
   session,
@@ -124,4 +167,8 @@ export const schema = {
   organization,
   member,
   invitation,
+  organizationRoles,
+  organizationRolePermissions,
+  platformRoles,
+  platformRolePermissions,
 };

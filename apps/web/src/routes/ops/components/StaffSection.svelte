@@ -1,16 +1,17 @@
 <script lang="ts">
-  import type { PlatformStaffMember } from "$lib/api";
+  import type { PlatformStaffMember, CustomRole } from "$lib/api";
   import { UserPlus } from "lucide-svelte";
   import { userStore } from "$lib/user.svelte";
 
   interface Props {
     staffList: PlatformStaffMember[];
+    roles: CustomRole[];
     loading: boolean;
     onOpenGrantModal: () => void;
     onRevokeStaff: (userId: string, email: string) => void;
   }
 
-  let { staffList, loading, onOpenGrantModal, onRevokeStaff }: Props = $props();
+  let { staffList, roles, loading, onOpenGrantModal, onRevokeStaff }: Props = $props();
 </script>
 
 <div class="space-y-4 font-mono">
@@ -36,6 +37,7 @@
             <th class="py-3 px-4">Operator Name</th>
             <th class="py-3 px-4">Email</th>
             <th class="py-3 px-4">Assigned Role</th>
+            <th class="py-3 px-4">Role Description</th>
             <th class="py-3 px-4">Added Date</th>
             <th class="py-3 px-4 text-right">Revoke</th>
           </tr>
@@ -43,7 +45,7 @@
         <tbody class="divide-y divide-zinc-800/60">
           {#if loading}
             <tr>
-              <td colspan="5" class="py-8 text-center text-zinc-500">Loading staff members...</td>
+              <td colspan="6" class="py-8 text-center text-zinc-500">Loading staff members...</td>
             </tr>
           {:else}
             {#each staffList as s}
@@ -52,9 +54,10 @@
                 <td class="py-3.5 px-4 text-zinc-300">{s.email}</td>
                 <td class="py-3.5 px-4">
                   <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase {s.staffRole === 'superadmin' ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30' : s.staffRole === 'ops' ? 'bg-blue-500/15 text-blue-400 border border-blue-500/30' : 'bg-zinc-800 text-zinc-300'}">
-                    {s.staffRole}
+                    {s.roleName || s.staffRole}
                   </span>
                 </td>
+                <td class="py-3.5 px-4 text-zinc-400 text-xs truncate max-w-xs">{s.roleDescription || "-"}</td>
                 <td class="py-3.5 px-4 text-zinc-500 text-[11px]">{new Date(s.createdAt).toLocaleDateString()}</td>
                 <td class="py-3.5 px-4 text-right">
                   {#if s.id !== userStore.current?.id}

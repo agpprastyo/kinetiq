@@ -2,6 +2,9 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { swaggerUI } from "@hono/swagger-ui";
 import { auth, pool, devEmailOutbox, pushDevEmail } from "./auth";
+import { RoleRepository } from "./roles/repository";
+
+const roleRepo = new RoleRepository(pool);
 
 const app = new Hono();
 
@@ -342,7 +345,7 @@ app.delete("/api/workspace/invitations/:inviteId", async (c) => {
   }
 });
 
-// Update member role or scope
+// Update member role, scope, or custom role
 app.patch("/api/workspace/members/:memberId", async (c) => {
   const session = await requireSessionUser(c);
   if (!session) {
@@ -353,8 +356,12 @@ app.patch("/api/workspace/members/:memberId", async (c) => {
   try {
     const body = await c.req.json();
     const role = ["owner", "admin", "viewer", "member"].includes(body.role) ? body.role : "viewer";
-    await pool.query(`UPDATE "member" SET "role" = $1 WHERE "id" = $2`, [role, memberId]);
-    return c.json({ updated: true, id: memberId, role });
+    const customRoleId = body.customRoleId || null;
+    await pool.query(
+      `UPDATE "member" SET "role" = $1, "customRoleId" = $2 WHERE "id" = $3`,
+      [role, customRoleId, memberId]
+    );
+    return c.json({ updated: true, id: memberId, role, customRoleId });
   } catch (err: any) {
     console.error("[Update Member Error]", err);
     return c.json({ error: { message: "Unable to update member role." } }, 500);
@@ -391,10 +398,12 @@ app.get("/api/ops/staff", async (c) => {
 
   try {
     const staffRes = await pool.query(
-      `SELECT "id", "name", "email", "image", "isPlatformStaff", "staffRole", "createdAt"
-       FROM "user"
-       WHERE "isPlatformStaff" = TRUE
-       ORDER BY "createdAt" ASC`
+      `SELECT u."id", u."name", u."email", u."image", u."isPlatformStaff", u."staffRole", u."platformRoleId", u."createdAt",
+              r."name" as "roleName", r."description" as "roleDescription"
+       FROM "user" u
+       LEFT JOIN "platform_roles" r ON u."platformRoleId" = r."id"
+       WHERE u."isPlatformStaff" = TRUE
+       ORDER BY u."createdAt" ASC`
     );
     return c.json({ staff: staffRes.rows });
   } catch (err: any) {
@@ -417,19 +426,17 @@ app.post("/api/ops/staff/grant", async (c) => {
     const body = await c.req.json();
     const email = body?.email?.toLowerCase().trim();
     const staffRole = body?.staffRole || "support";
+    const platformRoleId = body?.platformRoleId || null;
     if (!email) {
       return c.json({ error: { message: "User email is required." } }, 400);
-    }
-    if (!["superadmin", "ops", "finance", "support"].includes(staffRole)) {
-      return c.json({ error: { message: "Invalid staff role." } }, 400);
     }
 
     const updateRes = await pool.query(
       `UPDATE "user"
-       SET "isPlatformStaff" = TRUE, "staffRole" = $1
-       WHERE LOWER("email") = $2
-       RETURNING "id", "name", "email", "isPlatformStaff", "staffRole"`,
-      [staffRole, email]
+       SET "isPlatformStaff" = TRUE, "staffRole" = $1, "platformRoleId" = $2
+       WHERE LOWER("email") = $3
+       RETURNING "id", "name", "email", "isPlatformStaff", "staffRole", "platformRoleId"`,
+      [staffRole, platformRoleId, email]
     );
 
     if (updateRes.rows.length === 0) {
@@ -467,7 +474,7 @@ app.post("/api/ops/staff/revoke", async (c) => {
 
     await pool.query(
       `UPDATE "user"
-       SET "isPlatformStaff" = FALSE, "staffRole" = NULL
+       SET "isPlatformStaff" = FALSE, "staffRole" = NULL, "platformRoleId" = NULL
        WHERE "id" = $1`,
       [targetUserId]
     );
@@ -476,6 +483,211 @@ app.post("/api/ops/staff/revoke", async (c) => {
   } catch (err: any) {
     console.error("[Ops Revoke Staff Error]", err);
     return c.json({ error: { message: "Unable to revoke staff access." } }, 500);
+  }
+});
+
+// Platform Roles & Granular Permissions CRUD (Superadmin only)
+app.get("/api/ops/roles", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff) {
+    return c.json({ error: { message: "Platform staff access required." } }, 403);
+  }
+
+  try {
+    const roles = await roleRepo.listPlatformRoles();
+    return c.json({ roles });
+  } catch (err: any) {
+    console.error("[Ops List Roles Error]", err);
+    return c.json({ error: { message: "Unable to list platform roles." } }, 500);
+  }
+});
+
+app.post("/api/ops/roles", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff || userRecord.staffRole !== "superadmin") {
+    return c.json({ error: { message: "Superadmin role required to create custom roles." } }, 403);
+  }
+
+  try {
+    const body = await c.req.json();
+    const name = (body?.name || "").trim().toLowerCase();
+    const description = (body?.description || "").trim();
+    const permissions: Array<{ resource: string; action: string }> = Array.isArray(body?.permissions) ? body.permissions : [];
+
+    if (!name) {
+      return c.json({ error: { message: "Role name is required." } }, 400);
+    }
+
+    const created = await roleRepo.createPlatformRole(name, description, permissions);
+    return c.json({ created: true, role: created });
+  } catch (err: any) {
+    console.error("[Ops Create Role Error]", err);
+    return c.json({ error: { message: err?.message || "Unable to create custom platform role." } }, 500);
+  }
+});
+
+app.patch("/api/ops/roles/:roleId", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff || userRecord.staffRole !== "superadmin") {
+    return c.json({ error: { message: "Superadmin role required to edit custom roles." } }, 403);
+  }
+
+  const roleId = c.req.param("roleId");
+  try {
+    const body = await c.req.json();
+    const name = body?.name ? body.name.trim().toLowerCase() : undefined;
+    const description = typeof body?.description === "string" ? body.description.trim() : undefined;
+    const permissions: Array<{ resource: string; action: string }> | undefined = Array.isArray(body?.permissions) ? body.permissions : undefined;
+
+    await roleRepo.updatePlatformRole(roleId, name, description, permissions);
+    return c.json({ updated: true, id: roleId });
+  } catch (err: any) {
+    console.error("[Ops Update Role Error]", err);
+    return c.json({ error: { message: err?.message || "Unable to update platform role." } }, 500);
+  }
+});
+
+app.delete("/api/ops/roles/:roleId", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff || userRecord.staffRole !== "superadmin") {
+    return c.json({ error: { message: "Superadmin role required to delete custom roles." } }, 403);
+  }
+
+  const roleId = c.req.param("roleId");
+  try {
+    await roleRepo.deletePlatformRole(roleId);
+    return c.json({ deleted: true, id: roleId });
+  } catch (err: any) {
+    console.error("[Ops Delete Role Error]", err);
+    return c.json({ error: { message: err?.message || "Unable to delete platform role." } }, 500);
+  }
+});
+
+// Tenant / Workspace Custom Roles & Granular Permissions CRUD (Workspace Owner only)
+app.get("/api/workspace/roles", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const activeOrgId = (session.session as any)?.activeOrganizationId;
+  if (!activeOrgId) {
+    return c.json({ error: { message: "No active workspace selected." } }, 400);
+  }
+
+  try {
+    const roles = await roleRepo.listWorkspaceRoles(activeOrgId);
+    return c.json({ roles });
+  } catch (err: any) {
+    console.error("[Workspace List Roles Error]", err);
+    return c.json({ error: { message: "Unable to list workspace roles." } }, 500);
+  }
+});
+
+app.post("/api/workspace/roles", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const activeOrgId = (session.session as any)?.activeOrganizationId;
+  if (!activeOrgId) {
+    return c.json({ error: { message: "No active workspace selected." } }, 400);
+  }
+
+  // Ensure current user is workspace owner or admin
+  const memberCheck = await pool.query(
+    `SELECT role FROM "member" WHERE "userId" = $1 AND "organizationId" = $2`,
+    [session.user.id, activeOrgId]
+  );
+  if (memberCheck.rows.length === 0 || !["owner", "admin"].includes(memberCheck.rows[0].role)) {
+    return c.json({ error: { message: "Workspace owner or admin role required." } }, 403);
+  }
+
+  try {
+    const body = await c.req.json();
+    const name = (body?.name || "").trim();
+    const description = (body?.description || "").trim();
+    const permissions: Array<{ resource: string; action: string }> = Array.isArray(body?.permissions) ? body.permissions : [];
+
+    if (!name) {
+      return c.json({ error: { message: "Role name is required." } }, 400);
+    }
+
+    const created = await roleRepo.createWorkspaceRole(activeOrgId, name, description, permissions);
+    return c.json({ created: true, role: created });
+  } catch (err: any) {
+    console.error("[Workspace Create Role Error]", err);
+    return c.json({ error: { message: err?.message || "Unable to create workspace custom role." } }, 500);
+  }
+});
+
+app.patch("/api/workspace/roles/:roleId", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const activeOrgId = (session.session as any)?.activeOrganizationId;
+  const roleId = c.req.param("roleId");
+
+  const memberCheck = await pool.query(
+    `SELECT role FROM "member" WHERE "userId" = $1 AND "organizationId" = $2`,
+    [session.user.id, activeOrgId]
+  );
+  if (memberCheck.rows.length === 0 || !["owner", "admin"].includes(memberCheck.rows[0].role)) {
+    return c.json({ error: { message: "Workspace owner or admin role required." } }, 403);
+  }
+
+  try {
+    const body = await c.req.json();
+    const name = body?.name ? body.name.trim() : undefined;
+    const description = typeof body?.description === "string" ? body.description.trim() : undefined;
+    const permissions: Array<{ resource: string; action: string }> | undefined = Array.isArray(body?.permissions) ? body.permissions : undefined;
+
+    await roleRepo.updateWorkspaceRole(roleId, activeOrgId, name, description, permissions);
+    return c.json({ updated: true, id: roleId });
+  } catch (err: any) {
+    console.error("[Workspace Update Role Error]", err);
+    return c.json({ error: { message: err?.message || "Unable to update workspace role." } }, 500);
+  }
+});
+
+app.delete("/api/workspace/roles/:roleId", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const activeOrgId = (session.session as any)?.activeOrganizationId;
+  const roleId = c.req.param("roleId");
+
+  const memberCheck = await pool.query(
+    `SELECT role FROM "member" WHERE "userId" = $1 AND "organizationId" = $2`,
+    [session.user.id, activeOrgId]
+  );
+  if (memberCheck.rows.length === 0 || !["owner", "admin"].includes(memberCheck.rows[0].role)) {
+    return c.json({ error: { message: "Workspace owner or admin role required." } }, 403);
+  }
+
+  try {
+    await roleRepo.deleteWorkspaceRole(roleId, activeOrgId);
+    return c.json({ deleted: true, id: roleId });
+  } catch (err: any) {
+    console.error("[Workspace Delete Role Error]", err);
+    return c.json({ error: { message: err?.message || "Unable to delete workspace role." } }, 500);
   }
 });
 
@@ -605,6 +817,78 @@ app.post("/internal/session/introspect", async (c) => {
     }
 
     const userRecord = session.user as any;
+
+    // Fetch user's permissions:
+    // 1. If platform staff, fetch permissions from platform_roles & platform_role_permissions
+    // 2. If active organization, fetch permissions from organization_roles & organization_role_permissions
+    let platformPermissions: string[] = [];
+    if (userRecord.isPlatformStaff) {
+      if (userRecord.staffRole === "superadmin") {
+        // Superadmin wildcard
+        platformPermissions = ["*:*"];
+      } else {
+        const pRes = await pool.query(
+          `SELECT DISTINCT p.resource, p.action
+           FROM platform_role_permissions p
+           JOIN platform_roles r ON p.role_id = r.id
+           WHERE r.name = $1 OR r.id = $2`,
+          [userRecord.staffRole, userRecord.platformRoleId || null]
+        );
+        platformPermissions = pRes.rows.map((r: any) => `${r.resource}:${r.action}`);
+      }
+    }
+
+    let organizationPermissions: string[] = [];
+    const activeOrgId = (session.session as any)?.activeOrganizationId;
+    if (activeOrgId) {
+      const mRes = await pool.query(
+        `SELECT m.role, m."customRoleId"
+         FROM "member" m
+         WHERE m."userId" = $1 AND m."organizationId" = $2`,
+        [session.user.id, activeOrgId]
+      );
+      if (mRes.rows.length > 0) {
+        const mem = mRes.rows[0];
+        if (mem.role === "owner") {
+          organizationPermissions = ["*:*"];
+        } else if (mem.customRoleId) {
+          const cpRes = await pool.query(
+            `SELECT p.resource, p.action
+             FROM organization_role_permissions p
+             WHERE p.role_id = $1`,
+            [mem.customRoleId]
+          );
+          organizationPermissions = cpRes.rows.map((r: any) => `${r.resource}:${r.action}`);
+        } else if (mem.role === "admin") {
+          organizationPermissions = [
+            "analytics:read", "analytics:export",
+            "projects:create", "projects:read", "projects:update", "projects:delete",
+            "api_keys:create", "api_keys:read", "api_keys:update", "api_keys:delete",
+            "webhooks:create", "webhooks:read", "webhooks:update", "webhooks:delete",
+            "alerts:create", "alerts:read", "alerts:update", "alerts:delete",
+            "members:create", "members:read", "members:update",
+            "billing:read"
+          ];
+        } else if (mem.role === "member") {
+          organizationPermissions = [
+            "analytics:read", "analytics:export",
+            "projects:read",
+            "api_keys:read",
+            "webhooks:read",
+            "alerts:create", "alerts:read", "alerts:update",
+            "members:read"
+          ];
+        } else {
+          organizationPermissions = [
+            "analytics:read",
+            "projects:read",
+            "api_keys:read",
+            "members:read"
+          ];
+        }
+      }
+    }
+
     return c.json({
       authenticated: true,
       user: {
@@ -613,9 +897,13 @@ app.post("/internal/session/introspect", async (c) => {
         role: userRecord.role || "user",
         isPlatformStaff: Boolean(userRecord.isPlatformStaff),
         staffRole: userRecord.staffRole || null,
+        platformRoleId: userRecord.platformRoleId || null,
+        platformPermissions,
+        organizationPermissions,
       },
       session: {
         expiresAt: session.session.expiresAt,
+        activeOrganizationId: activeOrgId || null,
       },
     });
   } catch {

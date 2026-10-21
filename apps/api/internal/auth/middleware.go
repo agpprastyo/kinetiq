@@ -16,14 +16,17 @@ import (
 type IntrospectResponse struct {
 	Authenticated bool `json:"authenticated"`
 	User          struct {
-		ID              string  `json:"id"`
-		Email           string  `json:"email"`
-		Role            string  `json:"role"`
-		IsPlatformStaff bool    `json:"isPlatformStaff"`
-		StaffRole       *string `json:"staffRole"`
+		ID                      string   `json:"id"`
+		Email                   string   `json:"email"`
+		Role                    string   `json:"role"`
+		IsPlatformStaff         bool     `json:"isPlatformStaff"`
+		StaffRole               *string  `json:"staffRole"`
+		PlatformPermissions     []string `json:"platformPermissions"`
+		OrganizationPermissions []string `json:"organizationPermissions"`
 	} `json:"user"`
 	Session struct {
-		ExpiresAt string `json:"expiresAt"`
+		ExpiresAt            string  `json:"expiresAt"`
+		ActiveOrganizationID *string `json:"activeOrganizationId"`
 	} `json:"session"`
 }
 
@@ -142,6 +145,13 @@ func SessionMiddleware(authClient Client) fiber.Handler {
 		} else {
 			c.Locals("staffRole", "")
 		}
+		c.Locals("platformPermissions", res.User.PlatformPermissions)
+		c.Locals("organizationPermissions", res.User.OrganizationPermissions)
+		if res.Session.ActiveOrganizationID != nil {
+			c.Locals("activeOrganizationID", *res.Session.ActiveOrganizationID)
+		} else {
+			c.Locals("activeOrganizationID", "")
+		}
 		return c.Next()
 	}
 }
@@ -173,6 +183,51 @@ func RequirePlatformStaff(allowedStaffRoles ...string) fiber.Handler {
 		}
 
 		return c.Next()
+	}
+}
+
+// RequirePlatformPermission checks whether the operator has a specific granular permission
+func RequirePlatformPermission(resource, action string) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		isStaff, _ := c.Locals("isPlatformStaff").(bool)
+		if !isStaff {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Tilik platform staff access required")
+		}
+
+		userStaffRole, _ := c.Locals("staffRole").(string)
+		if userStaffRole == "superadmin" {
+			return c.Next()
+		}
+
+		perms, _ := c.Locals("platformPermissions").([]string)
+		target := resource + ":" + action
+		for _, p := range perms {
+			if p == target || p == "*:*" || p == resource+":*" {
+				return c.Next()
+			}
+		}
+
+		return response.Error(c, fiber.StatusForbidden, "INSUFFICIENT_PERMISSIONS", "Missing permission: "+target)
+	}
+}
+
+// RequireOrganizationPermission checks whether the tenant user has a specific granular permission in their workspace
+func RequireOrganizationPermission(resource, action string) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userRole, _ := c.Locals("userRole").(string)
+		if userRole == "owner" {
+			return c.Next()
+		}
+
+		perms, _ := c.Locals("organizationPermissions").([]string)
+		target := resource + ":" + action
+		for _, p := range perms {
+			if p == target || p == "*:*" || p == resource+":*" {
+				return c.Next()
+			}
+		}
+
+		return response.Error(c, fiber.StatusForbidden, "INSUFFICIENT_PERMISSIONS", "Missing workspace permission: "+target)
 	}
 }
 

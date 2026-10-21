@@ -18,6 +18,12 @@
   import FinancialsSection from "./components/FinancialsSection.svelte";
   import DLQSection from "./components/DLQSection.svelte";
   import StaffSection from "./components/StaffSection.svelte";
+  import RolesSection from "./components/RolesSection.svelte";
+  import {
+    rbacApi,
+    type CustomRole,
+    type GranularPermission
+  } from "$lib/api";
   import {
     Server,
     Users,
@@ -26,10 +32,11 @@
     AlertOctagon,
     History,
     RefreshCw,
-    PauseCircle
+    PauseCircle,
+    Shield
   } from "lucide-svelte";
 
-  type TabType = "telemetry" | "tenants" | "financials" | "dlq" | "audit" | "staff";
+  type TabType = "telemetry" | "tenants" | "financials" | "dlq" | "audit" | "staff" | "roles";
   let activeTab = $state<TabType>("telemetry");
 
   let staffRole = $derived((userStore.current as any)?.staffRole || "support");
@@ -79,7 +86,21 @@
   let grantModalOpen = $state(false);
   let newStaffEmail = $state("");
   let newStaffRole = $state("ops");
+  let newStaffRoleId = $state<string | null>(null);
   let grantingStaff = $state(false);
+
+  // Platform Custom Roles State
+  let loadingRoles = $state(false);
+  let platformRolesList = $state<CustomRole[]>([]);
+  const opsAvailableResources = [
+    { resource: "telemetry", label: "Cluster Telemetry", actions: ["read"] },
+    { resource: "tenants", label: "Tenants & Organizations", actions: ["read", "update"] },
+    { resource: "projects", label: "Projects Control", actions: ["read", "update"] },
+    { resource: "dlq", label: "Dead-Letter Queue", actions: ["read", "replay", "purge"] },
+    { resource: "financials", label: "Financials & Revenue", actions: ["read", "reconcile"] },
+    { resource: "audit_logs", label: "Audit Logs", actions: ["read"] },
+    { resource: "staff", label: "Platform Staff RBAC", actions: ["create", "read", "update", "delete"] },
+  ];
 
   // Toast / notification feedback
   let feedbackMessage = $state<{ type: "success" | "error"; text: string } | null>(null);
@@ -162,6 +183,18 @@
     }
   }
 
+  async function loadRoles() {
+    loadingRoles = true;
+    try {
+      const res = await rbacApi.listOpsRoles();
+      platformRolesList = res.roles || [];
+    } catch (e: any) {
+      setFeedback("error", e.message || "Failed to load platform roles");
+    } finally {
+      loadingRoles = false;
+    }
+  }
+
   function handleTabChange(tab: TabType) {
     activeTab = tab;
     if (tab === "telemetry" && !overview) loadOverview();
@@ -169,7 +202,11 @@
     if (tab === "financials") loadFinancials();
     if (tab === "dlq") loadDLQ();
     if (tab === "audit") loadAuditLogs();
-    if (tab === "staff") loadStaff();
+    if (tab === "staff") {
+      loadStaff();
+      loadRoles();
+    }
+    if (tab === "roles") loadRoles();
   }
 
   async function handleSaveQuota() {
@@ -263,14 +300,61 @@
     }
   }
 
+  async function handleSavePlatformRole(role: { id?: string; name: string; description?: string; permissions: GranularPermission[] }) {
+    try {
+      if (role.id) {
+        await rbacApi.updateOpsRole(role.id, {
+          description: role.description,
+          permissions: role.permissions,
+        });
+        setFeedback("success", `Updated role ${role.name}.`);
+      } else {
+        await rbacApi.createOpsRole({
+          name: role.name,
+          description: role.description,
+          permissions: role.permissions,
+        });
+        setFeedback("success", `Created role ${role.name}.`);
+      }
+      loadRoles();
+    } catch (e: any) {
+      setFeedback("error", e.message || "Failed to save platform role");
+    }
+  }
+
+  async function handleDeletePlatformRole(roleId: string, name: string) {
+    if (!confirm(`Delete custom platform role "${name}"?`)) return;
+    try {
+      await rbacApi.deleteOpsRole(roleId);
+      setFeedback("success", `Deleted role ${name}.`);
+      loadRoles();
+    } catch (e: any) {
+      setFeedback("error", e.message || "Failed to delete platform role");
+    }
+  }
+
   async function handleGrantStaff() {
     if (!newStaffEmail.trim()) return;
     grantingStaff = true;
     try {
-      await superadminApi.grantStaff(newStaffEmail.trim(), newStaffRole);
+      const res = await fetch("http://localhost:3001/api/ops/staff/grant", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: newStaffEmail.trim(),
+          staffRole: newStaffRole,
+          platformRoleId: newStaffRoleId,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error?.message || "Failed to grant staff role");
+      }
       setFeedback("success", `Granted ${newStaffRole} role to ${newStaffEmail}.`);
       grantModalOpen = false;
       newStaffEmail = "";
+      newStaffRoleId = null;
       loadStaff();
     } catch (e: any) {
       setFeedback("error", e.message || "Failed to grant staff role");
@@ -395,6 +479,14 @@
         <Users class="w-3.5 h-3.5" />
         Ops Staff RBAC
       </button>
+
+      <button
+        onclick={() => handleTabChange("roles")}
+        class="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap {activeTab === 'roles' ? 'bg-zinc-900 text-cyan-400 font-bold border border-zinc-700' : 'text-zinc-400 hover:text-zinc-200'}"
+      >
+        <Shield class="w-3.5 h-3.5" />
+        Staff Custom Roles
+      </button>
     {/if}
   </div>
 
@@ -484,9 +576,21 @@
   {#if activeTab === "staff" && isSuperadmin}
     <StaffSection
       {staffList}
+      roles={platformRolesList}
       loading={loadingStaff}
       onOpenGrantModal={() => (grantModalOpen = true)}
       onRevokeStaff={handleRevokeStaff}
+    />
+  {/if}
+
+  {#if activeTab === "roles" && isSuperadmin}
+    <RolesSection
+      roles={platformRolesList}
+      loading={loadingRoles}
+      {isSuperadmin}
+      availableResources={opsAvailableResources}
+      onSaveRole={handleSavePlatformRole}
+      onDeleteRole={handleDeletePlatformRole}
     />
   {/if}
 </div>
@@ -518,12 +622,25 @@
       <select
         id="grant-role"
         bind:value={newStaffRole}
+        onchange={(e) => {
+          const selected = platformRolesList.find((r) => r.name === (e.target as HTMLSelectElement).value);
+          newStaffRoleId = selected && !selected.isSystem ? selected.id : null;
+        }}
         class="w-full px-3.5 py-2 rounded-xl text-xs bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500"
       >
-        <option value="ops">ops (Telemetry, Cluster, DLQ)</option>
-        <option value="finance">finance (Midtrans/Stripe Settlements)</option>
-        <option value="support">support (Tenant Inspection Read-Only)</option>
-        <option value="superadmin">superadmin (Full Root Platform Authority)</option>
+        <optgroup label="System Roles">
+          <option value="ops">ops (Telemetry, Cluster, DLQ)</option>
+          <option value="finance">finance (Midtrans/Stripe Settlements)</option>
+          <option value="support">support (Tenant Inspection Read-Only)</option>
+          <option value="superadmin">superadmin (Full Root Platform Authority)</option>
+        </optgroup>
+        {#if platformRolesList.filter((r) => !r.isSystem).length > 0}
+          <optgroup label="Custom Roles">
+            {#each platformRolesList.filter((r) => !r.isSystem) as r}
+              <option value={r.name}>{r.name} ({r.description || 'Custom Policy'})</option>
+            {/each}
+          </optgroup>
+        {/if}
       </select>
     </div>
 
