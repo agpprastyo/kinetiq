@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -367,4 +368,117 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 		To:          to.UTC().Format(time.RFC3339),
 		Cohorts:     cohortResults,
 	}, nil
+}
+
+func (s *AnalyticsService) ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]UserExplorerItem, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	var query string
+	var rows pgx.Rows
+	var err error
+
+	if search != "" {
+		query = `
+			SELECT distinct_id,
+			       COUNT(*) AS total_events,
+			       MIN(occurred_at) AS first_seen,
+			       MAX(occurred_at) AS last_active
+			FROM events
+			WHERE project_id = $1
+			  AND distinct_id IS NOT NULL
+			  AND distinct_id ILIKE $2
+			GROUP BY distinct_id
+			ORDER BY last_active DESC
+			LIMIT $3 OFFSET $4;
+		`
+		rows, err = s.pool.Query(ctx, query, projectID, "%"+search+"%", limit, offset)
+	} else {
+		query = `
+			SELECT distinct_id,
+			       COUNT(*) AS total_events,
+			       MIN(occurred_at) AS first_seen,
+			       MAX(occurred_at) AS last_active
+			FROM events
+			WHERE project_id = $1
+			  AND distinct_id IS NOT NULL
+			GROUP BY distinct_id
+			ORDER BY last_active DESC
+			LIMIT $2 OFFSET $3;
+		`
+		rows, err = s.pool.Query(ctx, query, projectID, limit, offset)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to query users: %w", err)
+	}
+	defer rows.Close()
+
+	var users []UserExplorerItem
+	for rows.Next() {
+		var u UserExplorerItem
+		if err := rows.Scan(&u.DistinctID, &u.TotalEvents, &u.FirstSeen, &u.LastActive); err != nil {
+			return nil, fmt.Errorf("failed to scan user item: %w", err)
+		}
+		users = append(users, u)
+	}
+	return users, nil
+}
+
+func (s *AnalyticsService) GetUserTimeline(ctx context.Context, projectID uuid.UUID, distinctID string, limit int, before *time.Time) ([]UserTimelineItem, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	if limit > 200 {
+		limit = 200
+	}
+
+	var query string
+	var rows pgx.Rows
+	var err error
+
+	if before != nil && !before.IsZero() {
+		query = `
+			SELECT event_id, event_name, occurred_at, properties
+			FROM events
+			WHERE project_id = $1
+			  AND distinct_id = $2
+			  AND occurred_at < $3
+			ORDER BY occurred_at DESC
+			LIMIT $4;
+		`
+		rows, err = s.pool.Query(ctx, query, projectID, distinctID, *before, limit)
+	} else {
+		query = `
+			SELECT event_id, event_name, occurred_at, properties
+			FROM events
+			WHERE project_id = $1
+			  AND distinct_id = $2
+			ORDER BY occurred_at DESC
+			LIMIT $3;
+		`
+		rows, err = s.pool.Query(ctx, query, projectID, distinctID, limit)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to query user timeline: %w", err)
+	}
+	defer rows.Close()
+
+	var timeline []UserTimelineItem
+	for rows.Next() {
+		var item UserTimelineItem
+		if err := rows.Scan(&item.EventID, &item.EventName, &item.OccurredAt, &item.Properties); err != nil {
+			return nil, fmt.Errorf("failed to scan timeline item: %w", err)
+		}
+		timeline = append(timeline, item)
+	}
+	return timeline, nil
 }

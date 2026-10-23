@@ -282,4 +282,59 @@ func TestAnalyticsSeam(t *testing.T) {
 			t.Fatalf("second cached request failed: %v", err)
 		}
 	})
+
+	t.Run("GET /analytics/users and /users/:distinctId/timeline", func(t *testing.T) {
+		// 1. Cross-user access check
+		reqForbidden := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/users", projectID1.String()), nil)
+		reqForbidden.Header.Set("Cookie", user2Cookie)
+		respForbidden, _ := server.Test(reqForbidden)
+		if respForbidden.StatusCode != http.StatusNotFound && respForbidden.StatusCode != http.StatusForbidden {
+			t.Errorf("expected 403 or 404 for cross-user project access, got %d", respForbidden.StatusCode)
+		}
+
+		// 2. List users for project 1
+		reqUsers := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/users?limit=10", projectID1.String()), nil)
+		reqUsers.Header.Set("Cookie", user1Cookie)
+		respUsers, err := server.Test(reqUsers)
+		if err != nil || respUsers.StatusCode != http.StatusOK {
+			t.Fatalf("list users failed: %v, status: %d", err, respUsers.StatusCode)
+		}
+
+		var usersBody struct {
+			Success bool `json:"success"`
+			Data    []struct {
+				DistinctID  string `json:"distinct_id"`
+				TotalEvents int64  `json:"total_events"`
+			} `json:"data"`
+		}
+		if err := json.NewDecoder(respUsers.Body).Decode(&usersBody); err != nil {
+			t.Fatalf("failed to decode users response: %v", err)
+		}
+		if len(usersBody.Data) == 0 {
+			t.Errorf("expected at least 1 user, got 0")
+		}
+
+		// 3. User timeline
+		firstUser := usersBody.Data[0].DistinctID
+		reqTimeline := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/users/%s/timeline?limit=50", projectID1.String(), firstUser), nil)
+		reqTimeline.Header.Set("Cookie", user1Cookie)
+		respTimeline, err := server.Test(reqTimeline)
+		if err != nil || respTimeline.StatusCode != http.StatusOK {
+			t.Fatalf("user timeline failed: %v, status: %d", err, respTimeline.StatusCode)
+		}
+
+		var timelineBody struct {
+			Success bool `json:"success"`
+			Data    []struct {
+				EventID   string `json:"event_id"`
+				EventName string `json:"event_name"`
+			} `json:"data"`
+		}
+		if err := json.NewDecoder(respTimeline.Body).Decode(&timelineBody); err != nil {
+			t.Fatalf("failed to decode timeline response: %v", err)
+		}
+		if len(timelineBody.Data) == 0 {
+			t.Errorf("expected at least 1 timeline event for user %s, got 0", firstUser)
+		}
+	})
 }

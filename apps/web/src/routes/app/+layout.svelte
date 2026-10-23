@@ -143,6 +143,9 @@
     Boolean(activeRouteProjectId && pathname === `/app/projects/${activeRouteProjectId}`)
   );
   const isLiveActive = $derived(pathname.endsWith("/live"));
+  const isUsersActive = $derived(
+    Boolean(activeRouteProjectId && pathname === `/app/projects/${activeRouteProjectId}/users`)
+  );
   const isSettingsActive = $derived(
     Boolean(activeRouteProjectId && pathname === `/app/projects/${activeRouteProjectId}/settings`)
   );
@@ -295,6 +298,12 @@
             >
               <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)] shrink-0 {isLiveActive ? 'animate-ping' : ''}"></span>
               Live Feed
+            </a>
+            <a
+              href="/app/projects/{activeRouteProjectId}/users"
+              class="px-4 py-1.5 rounded-full text-xs font-medium transition-all whitespace-nowrap {isUsersActive ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+            >
+              Users
             </a>
             <a
               href="/app/projects/{activeRouteProjectId}/settings"

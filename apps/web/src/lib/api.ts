@@ -444,6 +444,37 @@ export const api = {
     request<{ dispatched_count: number; message: string }>("/intelligence/dispatch-digests", {
       method: "POST",
     }),
+
+  // Phase 15: User Explorer & Activity Timeline
+  listAnalyticsUsers: (
+    projectId: string,
+    search?: string,
+    limit: number = 50,
+    offset: number = 0,
+    signal?: AbortSignal
+  ) => {
+    const params = new URLSearchParams();
+    if (search) params.set("search", search);
+    params.set("limit", limit.toString());
+    params.set("offset", offset.toString());
+    return request<UserExplorerItem[]>(`/projects/${projectId}/analytics/users?${params.toString()}`, { signal });
+  },
+
+  getUserTimeline: (
+    projectId: string,
+    distinctId: string,
+    limit: number = 100,
+    before?: string,
+    signal?: AbortSignal
+  ) => {
+    const params = new URLSearchParams();
+    params.set("limit", limit.toString());
+    if (before) params.set("before", before);
+    return request<UserTimelineItem[]>(
+      `/projects/${projectId}/analytics/users/${encodeURIComponent(distinctId)}/timeline?${params.toString()}`,
+      { signal }
+    );
+  },
 };
 
 export interface CheckoutRequest {
@@ -931,6 +962,22 @@ export interface AnomalyResult {
   is_anomaly: boolean;
   evaluated_at: string;
 }
+
+export interface UserExplorerItem {
+  distinct_id: string;
+  first_seen_at: string;
+  last_seen_at: string;
+  total_events: number;
+}
+
+export interface UserTimelineItem {
+  id: string;
+  name: string;
+  distinct_id: string;
+  properties: Record<string, any>;
+  occurred_at: string;
+}
+
 
 
 

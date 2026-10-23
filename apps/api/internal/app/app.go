@@ -122,6 +122,8 @@ func SetupWithContainer(c *Container) *fiber.App {
 	protected.Get("/projects/:projectID/analytics/funnel", c.AnalyticsHandler.GetFunnel)
 	protected.Get("/projects/:projectID/analytics/breakdown", c.AnalyticsHandler.GetPropertyBreakdown)
 	protected.Get("/projects/:projectID/analytics/retention", c.AnalyticsHandler.GetRetention)
+	protected.Get("/projects/:projectID/analytics/users", c.AnalyticsHandler.ListUsers)
+	protected.Get("/projects/:projectID/analytics/users/:distinctId/timeline", c.AnalyticsHandler.GetUserTimeline)
 
 	// Real-time live SSE stream
 	protected.Get("/projects/:projectID/live", c.LiveHandler.StreamLiveEvents)

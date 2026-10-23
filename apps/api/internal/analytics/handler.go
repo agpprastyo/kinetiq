@@ -37,22 +37,31 @@ func (e *httpError) Error() string {
 	return e.Message
 }
 
-func (h *Handler) parseRangeAndVerifyOwnership(c *fiber.Ctx) (uuid.UUID, time.Time, time.Time, *httpError) {
+func (h *Handler) verifyProjectOwnership(c *fiber.Ctx) (uuid.UUID, *httpError) {
 	userID, ok := c.Locals("userID").(string)
 	if !ok || userID == "" {
-		return uuid.Nil, time.Time{}, time.Time{}, &httpError{Status: fiber.StatusUnauthorized, Code: "UNAUTHORIZED", Message: "Unauthorized"}
+		return uuid.Nil, &httpError{Status: fiber.StatusUnauthorized, Code: "UNAUTHORIZED", Message: "Unauthorized"}
 	}
 
 	projectIDStr := c.Params("projectID")
 	projectID, err := uuid.Parse(projectIDStr)
 	if err != nil {
-		return uuid.Nil, time.Time{}, time.Time{}, &httpError{Status: fiber.StatusNotFound, Code: "NOT_FOUND", Message: "Project not found"}
+		return uuid.Nil, &httpError{Status: fiber.StatusNotFound, Code: "NOT_FOUND", Message: "Project not found"}
 	}
 
 	// Verify project ownership
 	proj, err := h.projectService.Get(c.UserContext(), userID, projectID)
 	if err != nil || proj == nil {
-		return uuid.Nil, time.Time{}, time.Time{}, &httpError{Status: fiber.StatusNotFound, Code: "NOT_FOUND", Message: "Project not found"}
+		return uuid.Nil, &httpError{Status: fiber.StatusNotFound, Code: "NOT_FOUND", Message: "Project not found"}
+	}
+
+	return projectID, nil
+}
+
+func (h *Handler) parseRangeAndVerifyOwnership(c *fiber.Ctx) (uuid.UUID, time.Time, time.Time, *httpError) {
+	projectID, httpErr := h.verifyProjectOwnership(c)
+	if httpErr != nil {
+		return uuid.Nil, time.Time{}, time.Time{}, httpErr
 	}
 
 	fromStr := c.Query("from")
@@ -275,4 +284,71 @@ func (h *Handler) GetRetention(c *fiber.Ctx) error {
 	}
 
 	return response.Success(c, fiber.StatusOK, res)
+}
+
+func (h *Handler) ListUsers(c *fiber.Ctx) error {
+	projectID, httpErr := h.verifyProjectOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	search := strings.TrimSpace(c.Query("search"))
+	limit := 50
+	if l := c.Query("limit"); l != "" {
+		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+	offset := 0
+	if o := c.Query("offset"); o != "" {
+		if parsed, err := strconv.Atoi(o); err == nil && parsed >= 0 {
+			offset = parsed
+		}
+	}
+
+	users, err := h.analyticsService.ListUsers(c.UserContext(), projectID, search, limit, offset)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to list analytics users", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+
+	return response.Success(c, fiber.StatusOK, users)
+}
+
+func (h *Handler) GetUserTimeline(c *fiber.Ctx) error {
+	projectID, httpErr := h.verifyProjectOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	distinctID := strings.TrimSpace(c.Params("distinctId"))
+	if distinctID == "" {
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Missing distinctId parameter")
+	}
+
+	limit := 100
+	if l := c.Query("limit"); l != "" {
+		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+
+	var before *time.Time
+	if b := c.Query("before"); b != "" {
+		if parsed, err := time.Parse(time.RFC3339, b); err == nil {
+			before = &parsed
+		}
+	}
+
+	timeline, err := h.analyticsService.GetUserTimeline(c.UserContext(), projectID, distinctID, limit, before)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to get user timeline", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+
+	return response.Success(c, fiber.StatusOK, timeline)
 }

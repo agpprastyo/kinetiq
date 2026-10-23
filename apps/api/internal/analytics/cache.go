@@ -204,3 +204,11 @@ func (c *CachedAnalyticsService) GetRetention(ctx context.Context, projectID uui
 
 	return resp, nil
 }
+
+func (c *CachedAnalyticsService) ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]UserExplorerItem, error) {
+	return c.underlying.ListUsers(ctx, projectID, search, limit, offset)
+}
+
+func (c *CachedAnalyticsService) GetUserTimeline(ctx context.Context, projectID uuid.UUID, distinctID string, limit int, before *time.Time) ([]UserTimelineItem, error) {
+	return c.underlying.GetUserTimeline(ctx, projectID, distinctID, limit, before)
+}

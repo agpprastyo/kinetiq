@@ -72,6 +72,20 @@ type RetentionResponse struct {
 	Cohorts     []CohortItem `json:"cohorts"`
 }
 
+type UserExplorerItem struct {
+	DistinctID  string    `json:"distinct_id"`
+	TotalEvents int64     `json:"total_events"`
+	FirstSeen   time.Time `json:"first_seen"`
+	LastActive  time.Time `json:"last_active"`
+}
+
+type UserTimelineItem struct {
+	EventID    string                 `json:"event_id"`
+	EventName  string                 `json:"event_name"`
+	OccurredAt time.Time              `json:"occurred_at"`
+	Properties map[string]interface{} `json:"properties"`
+}
+
 type Service interface {
 	GetSummary(ctx context.Context, projectID uuid.UUID, from, to time.Time) (*SummaryResponse, error)
 	GetTopEvents(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int) (*TopEventsResponse, error)
@@ -79,4 +93,6 @@ type Service interface {
 	GetFunnel(ctx context.Context, projectID uuid.UUID, from, to time.Time, steps []string) (*FunnelResponse, error)
 	GetPropertyBreakdown(ctx context.Context, projectID uuid.UUID, eventName, property string, from, to time.Time, limit int) ([]PropertyBreakdownItem, error)
 	GetRetention(ctx context.Context, projectID uuid.UUID, from, to time.Time, firstEvent, returnEvent, granularity string) (*RetentionResponse, error)
+	ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]UserExplorerItem, error)
+	GetUserTimeline(ctx context.Context, projectID uuid.UUID, distinctID string, limit int, before *time.Time) ([]UserTimelineItem, error)
 }
