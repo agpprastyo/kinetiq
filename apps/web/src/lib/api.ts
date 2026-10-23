@@ -424,6 +424,18 @@ export const api = {
     request<{ message: string }>(`/projects/${projectId}/insights/${insightId}`, {
       method: "DELETE",
     }),
+
+  // Phase 10: Automated Intelligence & Digest
+  getWeeklyDigest: (projectId: string, signal?: AbortSignal) =>
+    request<WeeklyDigestReport>(`/projects/${projectId}/intelligence/digest`, { signal }),
+
+  checkAnomaly: (projectId: string, eventName: string, signal?: AbortSignal) =>
+    request<AnomalyResult>(`/projects/${projectId}/intelligence/anomaly?event_name=${encodeURIComponent(eventName)}`, { signal }),
+
+  triggerDispatchDigests: () =>
+    request<{ dispatched_count: number; message: string }>("/intelligence/dispatch-digests", {
+      method: "POST",
+    }),
 };
 
 export interface CheckoutRequest {
@@ -483,27 +495,6 @@ export const billingApi = {
 
   getProjectQuota: (projectId: string, signal?: AbortSignal) =>
     request<ProjectQuota>(`/projects/${projectId}/quota`, { signal }),
-
-  // Phase 9: Custom Insight Widgets
-  listInsights: (projectId: string, signal?: AbortSignal) =>
-    request<ProjectInsight[]>(`/projects/${projectId}/insights`, { signal }),
-
-  createInsight: (projectId: string, payload: CreateInsightPayload) =>
-    request<ProjectInsight>(`/projects/${projectId}/insights`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
-
-  updateInsight: (projectId: string, insightId: string, payload: Partial<CreateInsightPayload>) =>
-    request<ProjectInsight>(`/projects/${projectId}/insights/${insightId}`, {
-      method: "PUT",
-      body: JSON.stringify(payload),
-    }),
-
-  deleteInsight: (projectId: string, insightId: string) =>
-    request<{ message: string }>(`/projects/${projectId}/insights/${insightId}`, {
-      method: "DELETE",
-    }),
 };
 
 export interface DeadLetterItem {
@@ -906,5 +897,32 @@ export interface CreateInsightPayload {
   aggregation: "count" | "unique_users" | "sum_property";
   property_key?: string;
 }
+
+export interface WeeklyDigestTopEvent {
+  event_name: string;
+  count: number;
+}
+
+export interface WeeklyDigestReport {
+  project_id: string;
+  project_name: string;
+  total_events: number;
+  unique_users: number;
+  top_events?: WeeklyDigestTopEvent[];
+  conversion_rate: number;
+  period_start: string;
+  period_end: string;
+}
+
+export interface AnomalyResult {
+  project_id: string;
+  event_name: string;
+  current_hourly: number;
+  baseline_hourly: number;
+  drop_percentage: number;
+  is_anomaly: boolean;
+  evaluated_at: string;
+}
+
 
 

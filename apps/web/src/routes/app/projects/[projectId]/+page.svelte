@@ -14,6 +14,7 @@
     type ProjectQuota,
     type ProjectInsight,
     type CreateInsightPayload,
+    type WeeklyDigestReport,
   } from "$lib/api";
   import Button from "$lib/components/ui/Button.svelte";
   import Badge from "$lib/components/ui/Badge.svelte";
@@ -25,6 +26,7 @@
   import RetentionHeatmap from "$lib/components/analytics/RetentionHeatmap.svelte";
   import InsightWidgetGrid from "$lib/components/analytics/InsightWidgetGrid.svelte";
   import CreateInsightModal from "$lib/components/analytics/CreateInsightModal.svelte";
+  import WeeklyDigestCard from "$lib/components/analytics/WeeklyDigestCard.svelte";
   import { copyToClipboard } from "$lib/utils";
   import {
     RefreshCw,
@@ -64,6 +66,10 @@
   let insights = $state<ProjectInsight[]>([]);
   let insightsLoading = $state(false);
   let isCreateInsightOpen = $state(false);
+
+  // Phase 10: Automated Intelligence Weekly Digest
+  let weeklyDigest = $state<WeeklyDigestReport | null>(null);
+  let digestLoading = $state(false);
 
   let selectedRange = $state("24h");
   let funnelStep1 = $state("page_view");
@@ -215,6 +221,7 @@
         loadBreakdown(breakdownEvent, breakdownProp, signal),
         loadRetention(signal),
         loadInsights(signal),
+        loadDigest(signal),
       ]);
     } catch (err: any) {
       if (err?.name === "AbortError" || signal.aborted) return;
@@ -303,6 +310,27 @@
   async function handleDeleteInsight(id: string) {
     await api.deleteInsight(projectId, id);
     insights = insights.filter((i) => i.id !== id);
+  }
+
+  async function loadDigest(signal?: AbortSignal) {
+    digestLoading = true;
+    try {
+      const res = await api.getWeeklyDigest(projectId, signal);
+      if (!signal?.aborted) {
+        weeklyDigest = res;
+      }
+    } catch (e) {
+      console.error("Failed to load digest", e);
+    } finally {
+      if (!signal?.aborted) {
+        digestLoading = false;
+      }
+    }
+  }
+
+  async function handleTriggerDigestDispatch() {
+    await api.triggerDispatchDigests();
+    await loadDigest();
   }
 
   function handleRangeChange(rangeId: string) {
@@ -919,6 +947,15 @@
       data={retention}
       loading={retentionLoading}
       onRefresh={() => loadRetention()}
+    />
+  </div>
+
+  <!-- Automated Intelligence: Weekly Email Digest Performance Summary -->
+  <div class="pt-2">
+    <WeeklyDigestCard
+      digest={weeklyDigest}
+      loading={digestLoading}
+      onTriggerDispatch={handleTriggerDigestDispatch}
     />
   </div>
 

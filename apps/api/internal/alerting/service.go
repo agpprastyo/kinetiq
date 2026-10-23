@@ -19,6 +19,7 @@ type Service interface {
 	UpdateRule(ctx context.Context, rule AlertRule) (*AlertRule, error)
 	DeleteRule(ctx context.Context, ruleID uuid.UUID) error
 	TestRule(ctx context.Context, ruleID uuid.UUID) error
+	EvaluateAndTrigger(ctx context.Context, rule AlertRule, currentCount int64, now time.Time)
 }
 
 type AlertingService struct {
@@ -127,14 +128,14 @@ func (s *AlertingService) TrackEventAndEvaluate(ctx context.Context, projectID u
 		}
 
 		if EvaluateAlert(rule, count) {
-			s.evaluateAndTrigger(ctx, rule, count, now)
+			s.EvaluateAndTrigger(ctx, rule, count, now)
 		}
 	}
 
 	return nil
 }
 
-func (s *AlertingService) evaluateAndTrigger(ctx context.Context, rule AlertRule, currentCount int64, now time.Time) {
+func (s *AlertingService) EvaluateAndTrigger(ctx context.Context, rule AlertRule, currentCount int64, now time.Time) {
 	ruleUUID, err := uuid.Parse(rule.ID)
 	if err != nil {
 		return

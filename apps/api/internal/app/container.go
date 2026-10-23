@@ -17,6 +17,7 @@ import (
 	"streampulse/internal/export"
 	"streampulse/internal/ingestion"
 	"streampulse/internal/insight"
+	"streampulse/internal/intelligence"
 	"streampulse/internal/live"
 	"streampulse/internal/observability"
 	"streampulse/internal/project"
@@ -25,36 +26,38 @@ import (
 )
 
 type Container struct {
-	Config           *config.Config
-	Logger           *slog.Logger
-	DBPool           *pgxpool.Pool
-	RedisClient      *redis.Client
-	AuthClient       auth.Client
-	APIKeyValidator  auth.APIKeyValidator
-	Validator        *validator.CustomValidator
-	ProjectRepo      project.Repository
-	ProjectService   project.Service
-	ProjectHandler   *project.Handler
-	IngestionService ingestion.Service
-	IngestionHandler *ingestion.Handler
-	AnalyticsService analytics.Service
-	AnalyticsHandler *analytics.Handler
-	LiveHandler      *live.Handler
-	ExportHandler    *export.Handler
-	AlertingRepo     alerting.Repository
-	AlertingService  alerting.Service
-	AlertingHandler  *alerting.Handler
-	InsightRepo      insight.Repository
-	InsightService   insight.Service
-	InsightHandler   *insight.Handler
-	QuotaEnforcer    billing.QuotaEnforcer
-	PaymentService   *billing.PaymentService
-	BillingHandler   *billing.Handler
-	DLQService       dlq.Service
-	DLQHandler       *dlq.Handler
-	SuperadminRepo   superadmin.Repository
-	SuperadminSvc    superadmin.Service
-	SuperadminHandle *superadmin.Handler
+	Config              *config.Config
+	Logger              *slog.Logger
+	DBPool              *pgxpool.Pool
+	RedisClient         *redis.Client
+	AuthClient          auth.Client
+	APIKeyValidator     auth.APIKeyValidator
+	Validator           *validator.CustomValidator
+	ProjectRepo         project.Repository
+	ProjectService      project.Service
+	ProjectHandler      *project.Handler
+	IngestionService    ingestion.Service
+	IngestionHandler    *ingestion.Handler
+	AnalyticsService    analytics.Service
+	AnalyticsHandler    *analytics.Handler
+	LiveHandler         *live.Handler
+	ExportHandler       *export.Handler
+	AlertingRepo        alerting.Repository
+	AlertingService     alerting.Service
+	AlertingHandler     *alerting.Handler
+	InsightRepo         insight.Repository
+	InsightService      insight.Service
+	InsightHandler      *insight.Handler
+	IntelligenceService intelligence.Service
+	IntelligenceHandler *intelligence.Handler
+	QuotaEnforcer       billing.QuotaEnforcer
+	PaymentService      *billing.PaymentService
+	BillingHandler      *billing.Handler
+	DLQService          dlq.Service
+	DLQHandler          *dlq.Handler
+	SuperadminRepo      superadmin.Repository
+	SuperadminSvc       superadmin.Service
+	SuperadminHandle    *superadmin.Handler
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -95,6 +98,9 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	insightService := insight.NewService(insightRepo, logger)
 	insightHandler := insight.NewHandler(insightService, projectService, v, logger)
 
+	intelligenceService := intelligence.NewService(pool, rdb, alertingService, logger)
+	intelligenceHandler := intelligence.NewHandler(intelligenceService, projectService, logger)
+
 	quotaEnforcer := billing.NewRedisQuotaEnforcer(pool, rdb, logger)
 	paymentService := billing.NewPaymentService(pool, logger)
 	billingHandler := billing.NewHandler(paymentService, quotaEnforcer, projectService, logger)
@@ -116,35 +122,37 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	superadminHandler := superadmin.NewHandler(superadminSvc, logger)
 
 	return &Container{
-		Config:           cfg,
-		Logger:           logger,
-		DBPool:           pool,
-		RedisClient:      rdb,
-		AuthClient:       authClient,
-		APIKeyValidator:  keyValidator,
-		Validator:        v,
-		ProjectRepo:      projectRepo,
-		ProjectService:   projectService,
-		ProjectHandler:   projectHandler,
-		IngestionService: ingestionService,
-		IngestionHandler: ingestionHandler,
-		AnalyticsService: cachedAnalyticsService,
-		AnalyticsHandler: analyticsHandler,
-		LiveHandler:      liveHandler,
-		ExportHandler:    exportHandler,
-		AlertingRepo:     alertingRepo,
-		AlertingService:  alertingService,
-		AlertingHandler:  alertingHandler,
-		InsightRepo:      insightRepo,
-		InsightService:   insightService,
-		InsightHandler:   insightHandler,
-		QuotaEnforcer:    quotaEnforcer,
-		PaymentService:   paymentService,
-		BillingHandler:   billingHandler,
-		DLQService:       dlqService,
-		DLQHandler:       dlqHandler,
-		SuperadminRepo:   superadminRepo,
-		SuperadminSvc:    superadminSvc,
-		SuperadminHandle: superadminHandler,
+		Config:              cfg,
+		Logger:              logger,
+		DBPool:              pool,
+		RedisClient:         rdb,
+		AuthClient:          authClient,
+		APIKeyValidator:     keyValidator,
+		Validator:           v,
+		ProjectRepo:         projectRepo,
+		ProjectService:      projectService,
+		ProjectHandler:      projectHandler,
+		IngestionService:    ingestionService,
+		IngestionHandler:    ingestionHandler,
+		AnalyticsService:    cachedAnalyticsService,
+		AnalyticsHandler:    analyticsHandler,
+		LiveHandler:         liveHandler,
+		ExportHandler:       exportHandler,
+		AlertingRepo:        alertingRepo,
+		AlertingService:     alertingService,
+		AlertingHandler:     alertingHandler,
+		InsightRepo:         insightRepo,
+		InsightService:      insightService,
+		InsightHandler:      insightHandler,
+		IntelligenceService: intelligenceService,
+		IntelligenceHandler: intelligenceHandler,
+		QuotaEnforcer:       quotaEnforcer,
+		PaymentService:      paymentService,
+		BillingHandler:      billingHandler,
+		DLQService:          dlqService,
+		DLQHandler:          dlqHandler,
+		SuperadminRepo:      superadminRepo,
+		SuperadminSvc:       superadminSvc,
+		SuperadminHandle:    superadminHandler,
 	}, nil
 }

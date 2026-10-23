@@ -137,6 +137,13 @@ func SetupWithContainer(c *Container) *fiber.App {
 		protected.Delete("/projects/:projectID/insights/:insightId", c.InsightHandler.DeleteInsight)
 	}
 
+	// Automated Intelligence & Digest endpoints
+	if c.IntelligenceHandler != nil {
+		protected.Get("/projects/:projectID/intelligence/digest", c.IntelligenceHandler.GetWeeklyDigest)
+		protected.Get("/projects/:projectID/intelligence/anomaly", c.IntelligenceHandler.CheckAnomaly)
+		protected.Post("/intelligence/dispatch-digests", c.IntelligenceHandler.TriggerDigestDispatch)
+	}
+
 	// Alert rules endpoints
 	if c.AlertingHandler != nil {
 		protected.Get("/projects/:projectID/alerts", c.AlertingHandler.ListRules)

@@ -54,6 +54,11 @@ func main() {
 	// Start background retention sweeper (runs hourly, purges events older than 90 days)
 	worker.StartRetentionSweeper(ctx, container.DBPool, container.Logger, 1*time.Hour, 90)
 
+	// Start Phase 10 Automated Intelligence Schedulers (Anomaly sweep & Weekly email digest)
+	if container.IntelligenceService != nil {
+		worker.StartIntelligenceSchedulers(ctx, container.IntelligenceService, container.Logger)
+	}
+
 	container.Logger.Info("StreamPulse consumer worker running...")
 	consumer.Start(ctx)
 
