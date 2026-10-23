@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -19,6 +20,7 @@ import (
 	"streampulse/internal/insight"
 	"streampulse/internal/intelligence"
 	"streampulse/internal/live"
+	"streampulse/internal/mailer"
 	"streampulse/internal/observability"
 	"streampulse/internal/project"
 	"streampulse/internal/superadmin"
@@ -58,6 +60,9 @@ type Container struct {
 	SuperadminRepo      superadmin.Repository
 	SuperadminSvc       superadmin.Service
 	SuperadminHandle    *superadmin.Handler
+	MailerDispatcher    *mailer.Dispatcher
+	MailerCleaner       *mailer.Cleaner
+	MailerHandler       *mailer.Handler
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -121,6 +126,11 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	superadminSvc := superadmin.NewService(superadminRepo)
 	superadminHandler := superadmin.NewHandler(superadminSvc, logger)
 
+	mailerSender := mailer.NewConsoleSender(logger)
+	mailerDispatcher := mailer.NewDispatcher(pool, mailerSender, logger, 5*time.Second)
+	mailerCleaner := mailer.NewCleaner(pool, logger, 30*24*time.Hour, 12*time.Hour)
+	mailerHandler := mailer.NewHandler(mailerDispatcher, mailerCleaner, logger)
+
 	return &Container{
 		Config:              cfg,
 		Logger:              logger,
@@ -154,5 +164,8 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		SuperadminRepo:      superadminRepo,
 		SuperadminSvc:       superadminSvc,
 		SuperadminHandle:    superadminHandler,
+		MailerDispatcher:    mailerDispatcher,
+		MailerCleaner:       mailerCleaner,
+		MailerHandler:       mailerHandler,
 	}, nil
 }

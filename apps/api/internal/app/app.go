@@ -187,6 +187,10 @@ func SetupWithContainer(c *Container) *fiber.App {
 		opsGroup.Delete("/dlq", auth.RequirePlatformStaff("ops"), c.DLQHandler.PurgeAllMessages)
 	}
 
+	if c.MailerHandler != nil {
+		opsGroup.Get("/mailer/metrics", auth.RequirePlatformStaff("ops", "support"), c.MailerHandler.GetMetrics)
+	}
+
 	return app
 }
 
