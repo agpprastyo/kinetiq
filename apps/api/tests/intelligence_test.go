@@ -200,5 +200,83 @@ func TestIntelligenceSeam(t *testing.T) {
 		if respAnomaly.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200 OK, got %d", respAnomaly.StatusCode)
 		}
+
+		// POST /api/v1/intelligence/dispatch-digests
+		reqDispatch := httptest.NewRequest(
+			http.MethodPost,
+			"/api/v1/intelligence/dispatch-digests",
+			nil,
+		)
+		reqDispatch.Header.Set("Cookie", userCookie)
+		respDispatch, err := server.Test(reqDispatch, 5000)
+		if err != nil {
+			t.Fatalf("dispatch request error: %v", err)
+		}
+		if respDispatch.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 OK for dispatch digests, got %d", respDispatch.StatusCode)
+		}
+	})
+
+	t.Run("RunAnomalySweep evaluates active alert rules across all projects", func(t *testing.T) {
+		sweepProjectID := uuid.New()
+		_, err = queries.CreateProject(ctx, db.CreateProjectParams{
+			ID:          pgtype.UUID{Bytes: sweepProjectID, Valid: true},
+			OwnerUserID: userID,
+			Name:        "Sweep Project " + sweepProjectID.String()[:8],
+			Status:      "active",
+		})
+		if err != nil {
+			t.Fatalf("failed to create sweep project: %v", err)
+		}
+
+		now := time.Now().UTC()
+		// Seed baseline events for "order_placed"
+		for day := 1; day <= 3; day++ {
+			for i := 0; i < 15; i++ {
+				_, err := container.DBPool.Exec(ctx, `
+					INSERT INTO events (project_id, event_id, event_name, distinct_id, properties, occurred_at, received_at)
+					VALUES ($1, $2, 'order_placed', 'customer_1', '{}', $3, NOW())
+				`, sweepProjectID, uuid.New().String(), now.AddDate(0, 0, -day))
+				if err != nil {
+					t.Fatalf("failed to seed sweep baseline event: %v", err)
+				}
+			}
+		}
+
+		// Seed only 1 event in current hour
+		_, err = container.DBPool.Exec(ctx, `
+			INSERT INTO events (project_id, event_id, event_name, distinct_id, properties, occurred_at, received_at)
+			VALUES ($1, $2, 'order_placed', 'customer_1', '{}', $3, NOW())
+		`, sweepProjectID, uuid.New().String(), now.Add(-10*time.Minute))
+		if err != nil {
+			t.Fatalf("failed to seed sweep current event: %v", err)
+		}
+
+		// Insert active alert rule for "order_placed"
+		_, err = container.DBPool.Exec(ctx, `
+			INSERT INTO alert_rules (id, project_id, name, event_name, condition, threshold_count, window_minutes, webhook_url, webhook_secret, channel_type, is_active, cooldown_minutes)
+			VALUES ($1, $2, 'Order Drop Alert', 'order_placed', 'drop_lt', 5, 60, 'http://localhost:0/order-alert', '', 'webhook', true, 60)
+		`, uuid.New().String(), sweepProjectID)
+		if err != nil {
+			t.Fatalf("failed to insert sweep alert rule: %v", err)
+		}
+
+		anomalies, err := service.RunAnomalySweep(ctx)
+		if err != nil {
+			t.Fatalf("RunAnomalySweep failed: %v", err)
+		}
+
+		found := false
+		for _, a := range anomalies {
+			if a.ProjectID == sweepProjectID && a.EventName == "order_placed" {
+				found = true
+				if !a.IsAnomaly {
+					t.Errorf("expected IsAnomaly to be true for order_placed")
+				}
+			}
+		}
+		if !found {
+			t.Errorf("expected to find anomaly for project %s and event 'order_placed'", sweepProjectID.String())
+		}
 	})
 }

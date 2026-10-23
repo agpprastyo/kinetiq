@@ -16,6 +16,7 @@ import (
 
 	db "streampulse/db/sqlc"
 	"streampulse/internal/app"
+	"streampulse/internal/insight"
 )
 
 func TestProjectInsightsSeam(t *testing.T) {
@@ -273,6 +274,51 @@ func TestProjectInsightsSeam(t *testing.T) {
 		}
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200 OK on delete, got %d", resp.StatusCode)
+		}
+	})
+
+	t.Run("ComputeValue safely handles malformed, non-numeric, or missing JSON properties without SQL error", func(t *testing.T) {
+		repo := insight.NewRepository(container.DBPool)
+
+		// Seed event with non-numeric string, boolean, object, and missing property
+		badEvents := []string{
+			`{"amount": "free"}`,
+			`{"amount": "NaN"}`,
+			`{"amount": true}`,
+			`{"amount": {"sub": 10}}`,
+			`{"other": 100}`,
+			`{"amount": "12.50"}`,
+		}
+
+		for _, p := range badEvents {
+			_, err := container.DBPool.Exec(ctx, `
+				INSERT INTO events (project_id, event_id, event_name, distinct_id, properties, occurred_at, received_at)
+				VALUES ($1, $2, 'donation', 'donator_1', $3, NOW(), NOW())
+			`, projectID, uuid.New().String(), p)
+			if err != nil {
+				t.Fatalf("failed to insert test event: %v", err)
+			}
+		}
+
+		prop := "amount"
+		val, err := repo.ComputeValue(ctx, projectID, "donation", "sum_property", &prop)
+		if err != nil {
+			t.Fatalf("ComputeValue failed on non-numeric property: %v", err)
+		}
+
+		// Only "12.50" should be matched and summed by regex
+		if val != 12.50 {
+			t.Errorf("expected 12.50, got %.2f", val)
+		}
+
+		// Test non-existent property key
+		missingProp := "non_existent_key"
+		valMissing, err := repo.ComputeValue(ctx, projectID, "donation", "sum_property", &missingProp)
+		if err != nil {
+			t.Fatalf("ComputeValue failed on missing property: %v", err)
+		}
+		if valMissing != 0.0 {
+			t.Errorf("expected 0.0 for missing property, got %.2f", valMissing)
 		}
 	})
 }
