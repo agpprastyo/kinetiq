@@ -482,3 +482,69 @@ func (s *AnalyticsService) GetUserTimeline(ctx context.Context, projectID uuid.U
 	}
 	return timeline, nil
 }
+
+func (s *AnalyticsService) GetDeviceBreakdown(ctx context.Context, projectID uuid.UUID, from, to time.Time) ([]DeviceBreakdownItem, error) {
+	query := `
+		SELECT 
+			COALESCE(properties ->> '$device_type', 'unknown') AS device_type,
+			COUNT(*)::bigint AS count
+		FROM events
+		WHERE project_id = $1
+		  AND occurred_at >= $2
+		  AND occurred_at < $3
+		GROUP BY device_type
+		ORDER BY count DESC, device_type ASC;
+	`
+	rows, err := s.pool.Query(ctx, query, projectID, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query device breakdown: %w", err)
+	}
+	defer rows.Close()
+
+	var items []DeviceBreakdownItem
+	for rows.Next() {
+		var item DeviceBreakdownItem
+		if err := rows.Scan(&item.DeviceType, &item.Count); err != nil {
+			return nil, fmt.Errorf("failed to scan device breakdown item: %w", err)
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
+func (s *AnalyticsService) GetGeoBreakdown(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int) ([]GeoBreakdownItem, error) {
+	if limit <= 0 {
+		limit = 10
+	}
+	if limit > 50 {
+		limit = 50
+	}
+
+	query := `
+		SELECT 
+			COALESCE(properties ->> '$geo_country', 'unknown') AS country_code,
+			COUNT(*)::bigint AS count
+		FROM events
+		WHERE project_id = $1
+		  AND occurred_at >= $2
+		  AND occurred_at < $3
+		GROUP BY country_code
+		ORDER BY count DESC, country_code ASC
+		LIMIT $4;
+	`
+	rows, err := s.pool.Query(ctx, query, projectID, from, to, limit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query geo breakdown: %w", err)
+	}
+	defer rows.Close()
+
+	var items []GeoBreakdownItem
+	for rows.Next() {
+		var item GeoBreakdownItem
+		if err := rows.Scan(&item.CountryCode, &item.Count); err != nil {
+			return nil, fmt.Errorf("failed to scan geo breakdown item: %w", err)
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}

@@ -14,6 +14,22 @@ type mockAnalyticsService struct {
 	analytics.Service
 	listUsersFunc       func(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]analytics.UserExplorerItem, error)
 	getUserTimelineFunc func(ctx context.Context, projectID uuid.UUID, distinctID string, limit int, before *time.Time) ([]analytics.UserTimelineItem, error)
+	getDeviceBreakFunc  func(ctx context.Context, projectID uuid.UUID, from, to time.Time) ([]analytics.DeviceBreakdownItem, error)
+	getGeoBreakFunc     func(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int) ([]analytics.GeoBreakdownItem, error)
+}
+
+func (m *mockAnalyticsService) GetDeviceBreakdown(ctx context.Context, projectID uuid.UUID, from, to time.Time) ([]analytics.DeviceBreakdownItem, error) {
+	if m.getDeviceBreakFunc != nil {
+		return m.getDeviceBreakFunc(ctx, projectID, from, to)
+	}
+	return nil, nil
+}
+
+func (m *mockAnalyticsService) GetGeoBreakdown(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int) ([]analytics.GeoBreakdownItem, error) {
+	if m.getGeoBreakFunc != nil {
+		return m.getGeoBreakFunc(ctx, projectID, from, to, limit)
+	}
+	return nil, nil
 }
 
 func (m *mockAnalyticsService) ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]analytics.UserExplorerItem, error) {
@@ -101,5 +117,43 @@ func TestAnalytics_UserTimeline_Unit(t *testing.T) {
 	}
 	if timeline[0].Properties["amount"] != 250000 {
 		t.Errorf("expected property amount 250000, got %v", timeline[0].Properties["amount"])
+	}
+}
+
+func TestAnalytics_DeviceAndGeoBreakdown_Unit(t *testing.T) {
+	mockSvc := &mockAnalyticsService{
+		getDeviceBreakFunc: func(ctx context.Context, pID uuid.UUID, from, to time.Time) ([]analytics.DeviceBreakdownItem, error) {
+			return []analytics.DeviceBreakdownItem{
+				{DeviceType: "desktop", Count: 1420},
+				{DeviceType: "mobile", Count: 890},
+			}, nil
+		},
+		getGeoBreakFunc: func(ctx context.Context, pID uuid.UUID, from, to time.Time, limit int) ([]analytics.GeoBreakdownItem, error) {
+			return []analytics.GeoBreakdownItem{
+				{CountryCode: "ID", Count: 2100},
+				{CountryCode: "SG", Count: 210},
+			}, nil
+		},
+	}
+
+	cached := analytics.NewCachedAnalyticsService(mockSvc, nil, nil)
+	projectID := uuid.New()
+	from := time.Now().Add(-24 * time.Hour)
+	to := time.Now()
+
+	devices, err := cached.GetDeviceBreakdown(context.Background(), projectID, from, to)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(devices) != 2 || devices[0].DeviceType != "desktop" || devices[0].Count != 1420 {
+		t.Errorf("unexpected device breakdown response: %+v", devices)
+	}
+
+	geo, err := cached.GetGeoBreakdown(context.Background(), projectID, from, to, 10)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(geo) != 2 || geo[0].CountryCode != "ID" || geo[0].Count != 2100 {
+		t.Errorf("unexpected geo breakdown response: %+v", geo)
 	}
 }

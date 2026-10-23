@@ -15,6 +15,8 @@
     type ProjectInsight,
     type CreateInsightPayload,
     type WeeklyDigestReport,
+    type DeviceBreakdownItem,
+    type GeoBreakdownItem,
   } from "$lib/api";
   import Button from "$lib/components/ui/Button.svelte";
   import Badge from "$lib/components/ui/Badge.svelte";
@@ -23,6 +25,7 @@
   import VolumeChart from "$lib/components/ui/VolumeChart.svelte";
   import FunnelVisualizer from "$lib/components/analytics/FunnelVisualizer.svelte";
   import PropertyBreakdown from "$lib/components/analytics/PropertyBreakdown.svelte";
+  import DeviceAndGeoBreakdown from "$lib/components/analytics/DeviceAndGeoBreakdown.svelte";
   import RetentionHeatmap from "$lib/components/analytics/RetentionHeatmap.svelte";
   import InsightWidgetGrid from "$lib/components/analytics/InsightWidgetGrid.svelte";
   import CreateInsightModal from "$lib/components/analytics/CreateInsightModal.svelte";
@@ -70,6 +73,11 @@
   // Phase 10: Automated Intelligence Weekly Digest
   let weeklyDigest = $state<WeeklyDigestReport | null>(null);
   let digestLoading = $state(false);
+
+  // Phase 16: Device & Geo Breakdowns
+  let devices = $state<DeviceBreakdownItem[]>([]);
+  let geo = $state<GeoBreakdownItem[]>([]);
+  let deviceGeoLoading = $state(false);
 
   let selectedRange = $state("24h");
   let funnelStep1 = $state("page_view");
@@ -219,6 +227,7 @@
       await Promise.all([
         loadFunnel(undefined, signal),
         loadBreakdown(breakdownEvent, breakdownProp, signal),
+        loadDeviceAndGeo(signal),
         loadRetention(signal),
         loadInsights(signal),
         loadDigest(signal),
@@ -270,6 +279,23 @@
     } finally {
       if (!signal?.aborted) {
         breakdownLoading = false;
+      }
+    }
+  }
+
+  async function loadDeviceAndGeo(signal?: AbortSignal) {
+    deviceGeoLoading = true;
+    const { from, to } = getDateRange(selectedRange);
+    try {
+      const [devRes, geoRes] = await Promise.all([
+        api.getDeviceBreakdown(projectId, from, to, signal).catch(() => []),
+        api.getGeoBreakdown(projectId, from, to, 10, signal).catch(() => []),
+      ]);
+      devices = devRes;
+      geo = geoRes;
+    } finally {
+      if (!signal?.aborted) {
+        deviceGeoLoading = false;
       }
     }
   }
@@ -917,6 +943,13 @@
       onDeleteInsight={handleDeleteInsight}
     />
   </div>
+
+  <!-- Ingestion Intelligence: Client Fingerprinting & Device / Geo Breakdowns -->
+  <DeviceAndGeoBreakdown
+    {devices}
+    {geo}
+    loading={deviceGeoLoading}
+  />
 
   <!-- Deep Exploration Row: Step-by-Step Conversion & Breakdown by Detail -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2">

@@ -20,6 +20,7 @@ type Handler struct {
 	keyAuth     auth.APIKeyValidator
 	validator   *validator.CustomValidator
 	quota       billing.QuotaEnforcer
+	enricher    Enricher
 	logger      *slog.Logger
 	maxBatchLen int
 }
@@ -37,6 +38,7 @@ func NewHandler(
 		keyAuth:     keyAuth,
 		validator:   v,
 		quota:       quota,
+		enricher:    NewEnricher(),
 		logger:      logger,
 		maxBatchLen: maxBatchLen,
 	}
@@ -108,7 +110,43 @@ func (h *Handler) IngestEvents(c *fiber.Ctx) error {
 		}
 	}
 
-	// 5. Monthly Event Quota Enforcement
+	// 5. Client Metadata Enrichment (Zero-alloc User-Agent & Geo-IP parsing)
+	if h.enricher != nil {
+		clientIP := c.IP()
+		if fwd := c.Get("X-Forwarded-For"); fwd != "" {
+			parts := strings.Split(fwd, ",")
+			if len(parts) > 0 && strings.TrimSpace(parts[0]) != "" {
+				clientIP = strings.TrimSpace(parts[0])
+			}
+		}
+		ua := c.Get("User-Agent")
+		cfCountry := c.Get("CF-IPCountry")
+		meta := h.enricher.Enrich(clientIP, ua, cfCountry)
+
+		for i := range events {
+			if events[i].Properties == nil {
+				events[i].Properties = make(map[string]interface{})
+			}
+			// Precedence rule: do not overwrite existing explicit developer values
+			if _, exists := events[i].Properties["$geo_country"]; !exists && meta.Country != "" {
+				events[i].Properties["$geo_country"] = meta.Country
+			}
+			if _, exists := events[i].Properties["$geo_city"]; !exists && meta.City != "" {
+				events[i].Properties["$geo_city"] = meta.City
+			}
+			if _, exists := events[i].Properties["$device_type"]; !exists && meta.DeviceType != "" {
+				events[i].Properties["$device_type"] = meta.DeviceType
+			}
+			if _, exists := events[i].Properties["$os"]; !exists && meta.OS != "" {
+				events[i].Properties["$os"] = meta.OS
+			}
+			if _, exists := events[i].Properties["$browser"]; !exists && meta.Browser != "" {
+				events[i].Properties["$browser"] = meta.Browser
+			}
+		}
+	}
+
+	// 6. Monthly Event Quota Enforcement
 	if h.quota != nil {
 		res, err := h.quota.CheckAndRecordUsage(ctx, projectID, len(events))
 		if err == nil && res != nil {
@@ -132,7 +170,7 @@ func (h *Handler) IngestEvents(c *fiber.Ctx) error {
 		}
 	}
 
-	// 6. Enqueue to Redis Stream
+	// 7. Enqueue to Redis Stream
 	accepted, err := h.service.EnqueueEvents(ctx, projectID, events)
 	if err != nil {
 		observability.DefaultMetrics.IngestRequestRejected("queue_unavailable")

@@ -265,6 +265,47 @@ func (h *Handler) GetPropertyBreakdown(c *fiber.Ctx) error {
 	return response.Success(c, fiber.StatusOK, items)
 }
 
+func (h *Handler) GetDeviceBreakdown(c *fiber.Ctx) error {
+	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	items, err := h.analyticsService.GetDeviceBreakdown(c.UserContext(), projectID, from, to)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to compute device breakdown", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+
+	return response.Success(c, fiber.StatusOK, items)
+}
+
+func (h *Handler) GetGeoBreakdown(c *fiber.Ctx) error {
+	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	limit := 10
+	if limitStr := c.Query("limit"); limitStr != "" {
+		if parsed, err := strconv.Atoi(limitStr); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+
+	items, err := h.analyticsService.GetGeoBreakdown(c.UserContext(), projectID, from, to, limit)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to compute geo breakdown", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+
+	return response.Success(c, fiber.StatusOK, items)
+}
+
 func (h *Handler) GetRetention(c *fiber.Ctx) error {
 	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
 	if httpErr != nil {

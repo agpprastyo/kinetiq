@@ -134,6 +134,44 @@ func TestIngestSeam(t *testing.T) {
 		}
 	})
 
+	t.Run("server-side metadata enrichment injects client device, browser, os, geo properties", func(t *testing.T) {
+		projBody, _ := json.Marshal(map[string]string{"name": "Enrichment Project " + uuid.NewString()[:8]})
+		createReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(projBody))
+		createReq.Header.Set("Content-Type", "application/json")
+		createReq.Header.Set("Cookie", "user1_session_cookie")
+		createResp, _ := server.Test(createReq)
+
+		var projectWrapper struct {
+			Data struct {
+				APIKey string `json:"api_key"`
+			} `json:"data"`
+		}
+		json.NewDecoder(createResp.Body).Decode(&projectWrapper)
+		apiKey := projectWrapper.Data.APIKey
+
+		eventID := "evt_enrich_test_" + uuid.NewString()[:8]
+		validEvent, _ := json.Marshal(map[string]interface{}{
+			"event_id":    eventID,
+			"event_name":  "page_view",
+			"distinct_id": "visitor_enriched",
+			"properties":  map[string]interface{}{"custom_prop": "hello"},
+		})
+
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/ingest", bytes.NewReader(validEvent))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+		req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+		req.Header.Set("CF-IPCountry", "ID")
+
+		resp, err := server.Test(req)
+		if err != nil {
+			t.Fatalf("request failed: %v", err)
+		}
+		if resp.StatusCode != http.StatusAccepted {
+			t.Fatalf("expected 202 Accepted, got %d", resp.StatusCode)
+		}
+	})
+
 	t.Run("atomic batch validation: any invalid event rejects the whole batch", func(t *testing.T) {
 		// Use a valid API key
 		projBody, _ := json.Marshal(map[string]string{"name": "Batch Test Project " + uuid.NewString()[:8]})

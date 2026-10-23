@@ -86,12 +86,24 @@ type UserTimelineItem struct {
 	Properties map[string]interface{} `json:"properties"`
 }
 
+type DeviceBreakdownItem struct {
+	DeviceType string `json:"device_type"`
+	Count      int64  `json:"count"`
+}
+
+type GeoBreakdownItem struct {
+	CountryCode string `json:"country_code"`
+	Count       int64  `json:"count"`
+}
+
 type Service interface {
 	GetSummary(ctx context.Context, projectID uuid.UUID, from, to time.Time) (*SummaryResponse, error)
 	GetTopEvents(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int) (*TopEventsResponse, error)
 	GetVolume(ctx context.Context, projectID uuid.UUID, from, to time.Time, interval string) (*VolumeResponse, error)
 	GetFunnel(ctx context.Context, projectID uuid.UUID, from, to time.Time, steps []string) (*FunnelResponse, error)
 	GetPropertyBreakdown(ctx context.Context, projectID uuid.UUID, eventName, property string, from, to time.Time, limit int) ([]PropertyBreakdownItem, error)
+	GetDeviceBreakdown(ctx context.Context, projectID uuid.UUID, from, to time.Time) ([]DeviceBreakdownItem, error)
+	GetGeoBreakdown(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int) ([]GeoBreakdownItem, error)
 	GetRetention(ctx context.Context, projectID uuid.UUID, from, to time.Time, firstEvent, returnEvent, granularity string) (*RetentionResponse, error)
 	ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]UserExplorerItem, error)
 	GetUserTimeline(ctx context.Context, projectID uuid.UUID, distinctID string, limit int, before *time.Time) ([]UserTimelineItem, error)

@@ -475,6 +475,19 @@ export const api = {
       { signal }
     );
   },
+
+  // Phase 16: Device & Geo Breakdowns
+  getDeviceBreakdown: (projectId: string, from: string, to: string, signal?: AbortSignal) =>
+    request<DeviceBreakdownItem[]>(
+      `/projects/${projectId}/analytics/breakdown/devices?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+      { signal }
+    ),
+
+  getGeoBreakdown: (projectId: string, from: string, to: string, limit: number = 10, signal?: AbortSignal) =>
+    request<GeoBreakdownItem[]>(
+      `/projects/${projectId}/analytics/breakdown/geo?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}`,
+      { signal }
+    ),
 };
 
 export interface CheckoutRequest {
@@ -977,6 +990,17 @@ export interface UserTimelineItem {
   properties: Record<string, any>;
   occurred_at: string;
 }
+
+export interface DeviceBreakdownItem {
+  device_type: string;
+  count: number;
+}
+
+export interface GeoBreakdownItem {
+  country_code: string;
+  count: number;
+}
+
 
 
 

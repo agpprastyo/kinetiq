@@ -105,4 +105,77 @@ func TestPropertyBreakdown(t *testing.T) {
 	if res.Data[1].Value != "safari" || res.Data[1].Count != 1 {
 		t.Errorf("expected safari: 1, got %s: %d", res.Data[1].Value, res.Data[1].Count)
 	}
+
+	// Test Device Breakdown & Geo Breakdown endpoints
+	// Insert events with enriched properties
+	_ = queries.InsertEvent(ctx, db.InsertEventParams{
+		ProjectID:  pgtype.UUID{Bytes: projectID, Valid: true},
+		EventID:    uuid.New().String(),
+		EventName:  "custom_click",
+		OccurredAt: pgtype.Timestamptz{Time: now.Add(-5 * time.Minute), Valid: true},
+		ReceivedAt: pgtype.Timestamptz{Time: now.Add(-5 * time.Minute), Valid: true},
+		Properties: []byte(`{"$device_type":"desktop", "$geo_country":"ID"}`),
+	})
+	_ = queries.InsertEvent(ctx, db.InsertEventParams{
+		ProjectID:  pgtype.UUID{Bytes: projectID, Valid: true},
+		EventID:    uuid.New().String(),
+		EventName:  "custom_click",
+		OccurredAt: pgtype.Timestamptz{Time: now.Add(-4 * time.Minute), Valid: true},
+		ReceivedAt: pgtype.Timestamptz{Time: now.Add(-4 * time.Minute), Valid: true},
+		Properties: []byte(`{"$device_type":"desktop", "$geo_country":"ID"}`),
+	})
+	_ = queries.InsertEvent(ctx, db.InsertEventParams{
+		ProjectID:  pgtype.UUID{Bytes: projectID, Valid: true},
+		EventID:    uuid.New().String(),
+		EventName:  "custom_click",
+		OccurredAt: pgtype.Timestamptz{Time: now.Add(-3 * time.Minute), Valid: true},
+		ReceivedAt: pgtype.Timestamptz{Time: now.Add(-3 * time.Minute), Valid: true},
+		Properties: []byte(`{"$device_type":"mobile", "$geo_country":"SG"}`),
+	})
+
+	// 1. GET /analytics/breakdown/devices
+	devReqURL := fmt.Sprintf("/api/v1/projects/%s/analytics/breakdown/devices?from=%s&to=%s", projectID.String(), from, to)
+	devReq := httptest.NewRequest(http.MethodGet, devReqURL, nil)
+	devReq.Header.Set("Cookie", "user1_session_cookie")
+	devResp, err := server.Test(devReq)
+	if err != nil {
+		t.Fatalf("failed device breakdown request: %v", err)
+	}
+	if devResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", devResp.StatusCode)
+	}
+	var devResult struct {
+		Success bool `json:"success"`
+		Data    []struct {
+			DeviceType string `json:"device_type"`
+			Count      int64  `json:"count"`
+		} `json:"data"`
+	}
+	json.NewDecoder(devResp.Body).Decode(&devResult)
+	if len(devResult.Data) < 2 {
+		t.Fatalf("expected at least 2 device types, got %d", len(devResult.Data))
+	}
+
+	// 2. GET /analytics/breakdown/geo
+	geoReqURL := fmt.Sprintf("/api/v1/projects/%s/analytics/breakdown/geo?from=%s&to=%s&limit=5", projectID.String(), from, to)
+	geoReq := httptest.NewRequest(http.MethodGet, geoReqURL, nil)
+	geoReq.Header.Set("Cookie", "user1_session_cookie")
+	geoResp, err := server.Test(geoReq)
+	if err != nil {
+		t.Fatalf("failed geo breakdown request: %v", err)
+	}
+	if geoResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", geoResp.StatusCode)
+	}
+	var geoResult struct {
+		Success bool `json:"success"`
+		Data    []struct {
+			CountryCode string `json:"country_code"`
+			Count       int64  `json:"count"`
+		} `json:"data"`
+	}
+	json.NewDecoder(geoResp.Body).Decode(&geoResult)
+	if len(geoResult.Data) < 2 {
+		t.Fatalf("expected at least 2 geo countries, got %d", len(geoResult.Data))
+	}
 }
