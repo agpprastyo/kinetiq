@@ -403,6 +403,27 @@ export const api = {
 
   getProjectQuota: (projectId: string, signal?: AbortSignal) =>
     request<ProjectQuota>(`/projects/${projectId}/quota`, { signal }),
+
+  // Phase 9: Custom Insight Widgets
+  listInsights: (projectId: string, signal?: AbortSignal) =>
+    request<ProjectInsight[]>(`/projects/${projectId}/insights`, { signal }),
+
+  createInsight: (projectId: string, payload: CreateInsightPayload) =>
+    request<ProjectInsight>(`/projects/${projectId}/insights`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateInsight: (projectId: string, insightId: string, payload: Partial<CreateInsightPayload>) =>
+    request<ProjectInsight>(`/projects/${projectId}/insights/${insightId}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteInsight: (projectId: string, insightId: string) =>
+    request<{ message: string }>(`/projects/${projectId}/insights/${insightId}`, {
+      method: "DELETE",
+    }),
 };
 
 export interface CheckoutRequest {
@@ -462,6 +483,27 @@ export const billingApi = {
 
   getProjectQuota: (projectId: string, signal?: AbortSignal) =>
     request<ProjectQuota>(`/projects/${projectId}/quota`, { signal }),
+
+  // Phase 9: Custom Insight Widgets
+  listInsights: (projectId: string, signal?: AbortSignal) =>
+    request<ProjectInsight[]>(`/projects/${projectId}/insights`, { signal }),
+
+  createInsight: (projectId: string, payload: CreateInsightPayload) =>
+    request<ProjectInsight>(`/projects/${projectId}/insights`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateInsight: (projectId: string, insightId: string, payload: Partial<CreateInsightPayload>) =>
+    request<ProjectInsight>(`/projects/${projectId}/insights/${insightId}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteInsight: (projectId: string, insightId: string) =>
+    request<{ message: string }>(`/projects/${projectId}/insights/${insightId}`, {
+      method: "DELETE",
+    }),
 };
 
 export interface DeadLetterItem {
@@ -843,4 +885,26 @@ export const superadminApi = {
     return res.json() as Promise<{ status: string; stopped: boolean }>;
   },
 };
+
+export interface ProjectInsight {
+  id: string;
+  project_id: string;
+  title: string;
+  chart_type: "metric" | "bar" | "line" | "donut";
+  event_name: string;
+  aggregation: "count" | "unique_users" | "sum_property";
+  property_key?: string;
+  computed_value: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateInsightPayload {
+  title: string;
+  chart_type: "metric" | "bar" | "line" | "donut";
+  event_name: string;
+  aggregation: "count" | "unique_users" | "sum_property";
+  property_key?: string;
+}
+
 

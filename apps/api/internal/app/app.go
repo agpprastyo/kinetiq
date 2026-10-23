@@ -129,6 +129,14 @@ func SetupWithContainer(c *Container) *fiber.App {
 	// Data export endpoint
 	protected.Get("/projects/:projectID/export", c.ExportHandler.ExportEvents)
 
+	// Custom insight widget builder endpoints
+	if c.InsightHandler != nil {
+		protected.Get("/projects/:projectID/insights", c.InsightHandler.ListInsights)
+		protected.Post("/projects/:projectID/insights", c.InsightHandler.CreateInsight)
+		protected.Put("/projects/:projectID/insights/:insightId", c.InsightHandler.UpdateInsight)
+		protected.Delete("/projects/:projectID/insights/:insightId", c.InsightHandler.DeleteInsight)
+	}
+
 	// Alert rules endpoints
 	if c.AlertingHandler != nil {
 		protected.Get("/projects/:projectID/alerts", c.AlertingHandler.ListRules)

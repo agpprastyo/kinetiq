@@ -12,6 +12,8 @@
     type BreakdownItem,
     type ProjectApiKey,
     type ProjectQuota,
+    type ProjectInsight,
+    type CreateInsightPayload,
   } from "$lib/api";
   import Button from "$lib/components/ui/Button.svelte";
   import Badge from "$lib/components/ui/Badge.svelte";
@@ -21,6 +23,8 @@
   import FunnelVisualizer from "$lib/components/analytics/FunnelVisualizer.svelte";
   import PropertyBreakdown from "$lib/components/analytics/PropertyBreakdown.svelte";
   import RetentionHeatmap from "$lib/components/analytics/RetentionHeatmap.svelte";
+  import InsightWidgetGrid from "$lib/components/analytics/InsightWidgetGrid.svelte";
+  import CreateInsightModal from "$lib/components/analytics/CreateInsightModal.svelte";
   import { copyToClipboard } from "$lib/utils";
   import {
     RefreshCw,
@@ -55,6 +59,11 @@
   let quota = $state<ProjectQuota | null>(null);
   let retention = $state<any>(null);
   let retentionLoading = $state(false);
+
+  // Custom Insight Widgets
+  let insights = $state<ProjectInsight[]>([]);
+  let insightsLoading = $state(false);
+  let isCreateInsightOpen = $state(false);
 
   let selectedRange = $state("24h");
   let funnelStep1 = $state("page_view");
@@ -205,6 +214,7 @@
         loadFunnel(undefined, signal),
         loadBreakdown(breakdownEvent, breakdownProp, signal),
         loadRetention(signal),
+        loadInsights(signal),
       ]);
     } catch (err: any) {
       if (err?.name === "AbortError" || signal.aborted) return;
@@ -267,6 +277,32 @@
         retentionLoading = false;
       }
     }
+  }
+
+  async function loadInsights(signal?: AbortSignal) {
+    insightsLoading = true;
+    try {
+      const res = await api.listInsights(projectId);
+      if (!signal?.aborted) {
+        insights = Array.isArray(res) ? res : [];
+      }
+    } catch (e) {
+      console.error("Failed to load insights", e);
+    } finally {
+      if (!signal?.aborted) {
+        insightsLoading = false;
+      }
+    }
+  }
+
+  async function handleCreateInsight(payload: CreateInsightPayload) {
+    await api.createInsight(projectId, payload);
+    await loadInsights();
+  }
+
+  async function handleDeleteInsight(id: string) {
+    await api.deleteInsight(projectId, id);
+    insights = insights.filter((i) => i.id !== id);
   }
 
   function handleRangeChange(rangeId: string) {
@@ -844,6 +880,16 @@
     </div>
   </div>
 
+  <!-- Custom Insights & Saved Charts (Widget Builder) -->
+  <div class="pt-2">
+    <InsightWidgetGrid
+      {insights}
+      loading={insightsLoading}
+      onAddInsight={() => { isCreateInsightOpen = true; }}
+      onDeleteInsight={handleDeleteInsight}
+    />
+  </div>
+
   <!-- Deep Exploration Row: Step-by-Step Conversion & Breakdown by Detail -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2">
     <FunnelVisualizer
@@ -875,4 +921,11 @@
       onRefresh={() => loadRetention()}
     />
   </div>
+
+  <CreateInsightModal
+    open={isCreateInsightOpen}
+    availableEvents={topEvents.map((t) => t.event_name)}
+    onClose={() => { isCreateInsightOpen = false; }}
+    onSubmit={handleCreateInsight}
+  />
 </div>

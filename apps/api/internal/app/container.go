@@ -16,6 +16,7 @@ import (
 	"streampulse/internal/dlq"
 	"streampulse/internal/export"
 	"streampulse/internal/ingestion"
+	"streampulse/internal/insight"
 	"streampulse/internal/live"
 	"streampulse/internal/observability"
 	"streampulse/internal/project"
@@ -43,6 +44,9 @@ type Container struct {
 	AlertingRepo     alerting.Repository
 	AlertingService  alerting.Service
 	AlertingHandler  *alerting.Handler
+	InsightRepo      insight.Repository
+	InsightService   insight.Service
+	InsightHandler   *insight.Handler
 	QuotaEnforcer    billing.QuotaEnforcer
 	PaymentService   *billing.PaymentService
 	BillingHandler   *billing.Handler
@@ -87,6 +91,10 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	alertingService := alerting.NewService(alertingRepo, alertingDispatcher, rdb, logger)
 	alertingHandler := alerting.NewHandler(alertingService, projectService, logger)
 
+	insightRepo := insight.NewRepository(pool)
+	insightService := insight.NewService(insightRepo, logger)
+	insightHandler := insight.NewHandler(insightService, projectService, v, logger)
+
 	quotaEnforcer := billing.NewRedisQuotaEnforcer(pool, rdb, logger)
 	paymentService := billing.NewPaymentService(pool, logger)
 	billingHandler := billing.NewHandler(paymentService, quotaEnforcer, projectService, logger)
@@ -127,6 +135,9 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		AlertingRepo:     alertingRepo,
 		AlertingService:  alertingService,
 		AlertingHandler:  alertingHandler,
+		InsightRepo:      insightRepo,
+		InsightService:   insightService,
+		InsightHandler:   insightHandler,
 		QuotaEnforcer:    quotaEnforcer,
 		PaymentService:   paymentService,
 		BillingHandler:   billingHandler,
