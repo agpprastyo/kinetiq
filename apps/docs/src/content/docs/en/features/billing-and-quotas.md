@@ -3,7 +3,7 @@ title: Cloud Monetization, Billing & Quotas
 description: Multi-gateway payment integrations (Midtrans & Stripe), subscription tiers, and monthly quota enforcement.
 ---
 
-The **Cloud Monetization & Billing** engine (Phase 4) manages usage quotas, rate-limiting, and billing pipelines.
+The **Cloud Monetization & Billing** engine  manages usage quotas, rate-limiting, and billing pipelines.
 
 ---
 

@@ -25,7 +25,7 @@ jobs:
             CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "apps/api/all")
           fi
           
-          CODE_CHANGED=$(echo "$CHANGED" | grep -vE '(\.md$|^docs/|^\.github/pull_request_template\.md|^\.gitignore$)' || true)
+          CODE_CHANGED=$(echo "$CHANGED" | grep -vE '(\.md$|(^docs/|^apps/docs/)|^\.github/pull_request_template\.md|^\.gitignore$)' || true)
           if [ -z "$CODE_CHANGED" ]; then
             echo "has_code_changes=false" >> $GITHUB_OUTPUT
             echo "Only documentation/markdown files modified. Fast-passing."

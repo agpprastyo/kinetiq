@@ -15,7 +15,7 @@ The `/ops` portal is restricted to platform staff with verified privileges (`rol
 
 ---
 
-## 2. Platform Support Tools (Phase 7)
+## 2. Platform Support Tools 
 
 ### A. Live Session Impersonation
 Enables platform engineers to impersonate tenant user sessions directly to reproduce elusive UI/API bugs:

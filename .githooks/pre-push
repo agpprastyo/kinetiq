@@ -3,7 +3,19 @@ set -e
 
 echo "=== [Git Hook] Running Pre-Push Quality & Coverage Checks ==="
 
-# 1. Run all tests across monorepo
+# Check if push contains only docs/markdown files
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+CHANGED_FILES=$(git diff --name-only origin/master...HEAD 2>/dev/null || true)
+CODE_CHANGED=$(echo "$CHANGED_FILES" | grep -vE '(\.md$|(^docs/|^apps/docs/)|^\.github/|^\.gitignore$)' || true)
+
+if [ -z "$CODE_CHANGED" ]; then
+    echo "ℹ️  Only documentation/markdown files modified on $CURRENT_BRANCH."
+    echo "    Skipping full integration & backend coverage suite (Fast-Push)."
+    echo "=== [Git Hook] Docs Pre-Push Passed. Ready to push! ==="
+    exit 0
+fi
+
+# 1. Run all tests across monorepo for application code changes
 make test
 
 # 2. Enforce test coverage threshold

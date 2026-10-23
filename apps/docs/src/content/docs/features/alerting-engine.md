@@ -5,7 +5,7 @@ description: Mesin peringatan multi-kondisi, notifikasi webhook real-time, dan d
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-Fitur **Alerting Engine** (Fase 3) memungkinkan tim teknis dan produk memantau kondisi kritis secara real-time dan menerima peringatan instan ketika metrik tertentu melampaui ambang batas (*threshold*).
+Fitur **Alerting Engine**  memungkinkan tim teknis dan produk memantau kondisi kritis secara real-time dan menerima peringatan instan ketika metrik tertentu melampaui ambang batas (*threshold*).
 
 ---
 

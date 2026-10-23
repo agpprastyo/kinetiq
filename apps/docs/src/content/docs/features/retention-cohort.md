@@ -3,7 +3,7 @@ title: Retention & Cohort Matrix
 description: Analisis retensi kohort pengguna mingguan/bulanan dan pola churn.
 ---
 
-Fitur **Cohort Retention** (Fase 8) memungkinkan Anda mengukur *stickiness* produk dengan mengelompokkan pengguna berdasarkan waktu pertama kali mereka aktif, lalu mengamati berapa banyak yang kembali pada minggu-minggu berikutnya.
+Fitur **Cohort Retention**  memungkinkan Anda mengukur *stickiness* produk dengan mengelompokkan pengguna berdasarkan waktu pertama kali mereka aktif, lalu mengamati berapa banyak yang kembali pada minggu-minggu berikutnya.
 
 ## Tampilan Heatmap Kohort
 

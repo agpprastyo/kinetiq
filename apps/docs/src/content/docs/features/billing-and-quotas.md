@@ -3,7 +3,7 @@ title: Monetisasi Cloud, Billing & Kuota
 description: Integrasi payment gateway Midtrans & Stripe, tier paket langganan, dan penegakan kuota event bulanan.
 ---
 
-Fitur **Cloud Monetization & Billing** (Fase 4) mengelola kuota penggunaan event bulanan, batasan rate-limiting, dan integrasi multi-gateway pembayaran.
+Fitur **Cloud Monetization & Billing**  mengelola kuota penggunaan event bulanan, batasan rate-limiting, dan integrasi multi-gateway pembayaran.
 
 ---
 

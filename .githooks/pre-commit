@@ -3,11 +3,24 @@ set -e
 
 echo "=== [Git Hook] Running Pre-Commit Checks ==="
 
-# 1. Run linters & typecheck
+# Check if commit contains only docs/markdown files
+CHANGED_FILES=$(git diff --cached --name-only)
+CODE_CHANGED=$(echo "$CHANGED_FILES" | grep -vE '(\.md$|(^docs/|^apps/docs/)|^\.github/|^\.gitignore$)' || true)
+
+if [ -z "$CODE_CHANGED" ]; then
+    echo "ℹ️  Only documentation files modified. Running docs build check..."
+    if [ -d "apps/docs" ] && echo "$CHANGED_FILES" | grep -q "^apps/docs/"; then
+        (cd apps/docs && bun run build)
+    fi
+    echo "=== [Git Hook] Docs Fast-Check Passed ==="
+    exit 0
+fi
+
+# 1. Run full linters & typecheck for application code
 make lint
 
 # 2. Check for staged secrets or .env files
-if git diff --cached --name-only | grep -E '(\.env$|\.pem$|\.key$)'; then
+if echo "$CHANGED_FILES" | grep -E '(\.env$|\.pem$|\.key$)'; then
     echo "ERROR: Attempting to commit sensitive environment or key file!"
     exit 1
 fi

@@ -15,7 +15,7 @@ Portal `/ops` dirancang khusus untuk staf teknis dan support Tilik dengan otoris
 
 ---
 
-## 2. Fitur Dukungan & Pemulihan (Fase 7)
+## 2. Fitur Dukungan & Pemulihan 
 
 ### A. Live Session Impersonation
 Staf platform dapat melakukan delegasi sesi (*impersonate*) ke akun pengguna tenant untuk mereproduksi bug UI/UX:

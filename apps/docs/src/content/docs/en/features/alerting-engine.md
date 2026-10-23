@@ -5,7 +5,7 @@ description: Multi-condition alerting triggers, real-time webhook dispatch, and 
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-The **Alerting Engine** (Phase 3) provides automated real-time rule evaluation and instant webhook notifications when anomalies exceed predefined thresholds.
+The **Alerting Engine**  provides automated real-time rule evaluation and instant webhook notifications when anomalies exceed predefined thresholds.
 
 ---
 
