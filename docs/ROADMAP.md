@@ -286,3 +286,38 @@ Mencegah *vendor lock-in* dan memberikan kebebasan akses data bagi tim data ware
   - Integrasi multi-cloud storage: AWS S3, Cloudflare R2, dan Google Cloud Storage via S3-compatible API.
 - [ ] **2. Storage Integration Settings UI**:
   - Menu konfigurasi bucket storage di `/app/projects/[projectId]/settings` dengan validasi kredensial dan tes koneksi langsung.
+
+---
+
+## 📋 Fase 18: Enterprise Compliance — Workspace Audit Trail & Activity Logs *(Improvement)*
+
+Memberikan akuntabilitas dan jejak forensik bagi Workspace Owner & Admin terhadap seluruh tindakan sensitif:
+
+- [ ] **1. Dedicated Workspace Audit Logging Interceptor**:
+  - Tabel `workspace_audit_logs` untuk mencatat mutasi API key (create/revoke), pengelolaan member & role, perubahan billing plan, dan update alert rules / storage sync.
+  - Pencatatan konteks aktor: Actor ID, Email, IP Address, User Agent, dan metadata perubahan sebelum/sesudah.
+- [ ] **2. Workspace Audit Logs UI**:
+  - Tab *"Audit Logs"* di `/app/settings` dengan filter jenis aksi, pencarian aktor, dan drawer inspeksi diff JSON metadata.
+
+---
+
+## 📋 Fase 19: Database Query Performance & Read Replica Routing *(Improvement)*
+
+Mengoptimalkan throughput kueri analitik berat pada skala data jutaan event:
+
+- [ ] **1. Connection Pool Separation & Read-Replica Routing**:
+  - Pemisahan pool write (ingestion & mutasi) dan pool read (dashboard analytics).
+- [ ] **2. Adaptive Redis Query Caching**:
+  - Caching bertingkat untuk kueri agregasi historis (Cohort Matrix, Funnels, Top Events) dengan TTL adaptif guna mencegah full table scan berulang.
+
+---
+
+## 📋 Fase 20: SDK Telemetry Resilience & Offline Persistence *(Improvement)*
+
+Mencegah hilangnya event di browser saat terjadi network drop atau penutupan tab secara tiba-tiba:
+
+- [ ] **1. LocalStorage Fallback Queue**:
+  - Penyimpanan event sementara ke storage browser klien jika network offline, dan auto-flush saat koneksi pulih.
+- [ ] **2. Beacon API Integration**:
+  - Pemanggilan `navigator.sendBeacon` pada event `beforeunload` agar payload terakhir tetap terkirim saat tab ditutup.
+
