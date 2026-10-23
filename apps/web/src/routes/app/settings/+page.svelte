@@ -7,18 +7,14 @@
     type WorkspaceMember,
     type WorkspaceInvitation,
     type OutboxEmailItem,
-    type PlatformAdminUser,
   } from "$lib/auth-client";
   import {
     api,
     billingApi,
-    dlqApi,
     rbacApi,
     toSafeUserMessage,
     type Project,
     type PaymentTransaction,
-    type DeadLetterItem,
-    type DLQSummary,
     type CustomRole,
     type GranularPermission
   } from "$lib/api";
@@ -33,7 +29,6 @@
     Users,
     UserPlus,
     CreditCard,
-    ShieldCheck,
     Shield,
     Mail,
     Copy,
@@ -47,11 +42,10 @@
     ExternalLink,
     RefreshCw,
     Activity,
-    Code,
-    DatabaseZap
+    Code
   } from "lucide-svelte";
 
-  type SectionType = "team" | "roles" | "general" | "admin" | "dlq";
+  type SectionType = "team" | "roles" | "general";
   let activeSection = $state<SectionType>("team");
 
   let workspace = $state<WorkspaceInfo | null>(null);
@@ -59,14 +53,6 @@
   let invitations = $state<WorkspaceInvitation[]>([]);
   let outbox = $state<OutboxEmailItem[]>([]);
   let projects = $state<Project[]>([]);
-  let adminUsers = $state<PlatformAdminUser[]>([]);
-
-  // DLQ Backoffice State
-  let dlqItems = $state<DeadLetterItem[]>([]);
-  let dlqSummary = $state<DLQSummary>({ total_items: 0, pending_items: 0, replayed_items: 0 });
-  let dlqLoading = $state(false);
-  let dlqActionLoading = $state<number | "all" | "purge-all" | null>(null);
-  let inspectItem = $state<DeadLetterItem | null>(null);
 
   let loading = $state(true);
   let error = $state<string | null>(null);
@@ -152,10 +138,9 @@
     loading = true;
     error = null;
     try {
-      const [overview, projList, usersRes, txList] = await Promise.all([
+      const [overview, projList, txList] = await Promise.all([
         workspaceApi.getOverview(),
         api.getProjects().catch(() => []),
-        workspaceApi.listAdminUsers().catch(() => ({ users: [] })),
         billingApi.listTransactions().catch(() => []),
       ]);
 
@@ -164,7 +149,6 @@
       invitations = overview.invitations || [];
       outbox = overview.outbox || [];
       projects = projList || [];
-      adminUsers = usersRes.users || [];
       transactions = txList || [];
 
       wsName = workspace.name;
@@ -334,99 +318,6 @@
     }
   }
 
-  async function handleToggleUserBan(u: PlatformAdminUser) {
-    feedback = null;
-    try {
-      await workspaceApi.updateAdminUser(u.id, { banned: !u.banned });
-      await loadAll();
-      feedback = {
-        type: "success",
-        text: `User ${u.email} ${!u.banned ? "suspended" : "reactivated"}.`
-      };
-    } catch (err: any) {
-      feedback = { type: "error", text: toSafeUserMessage(err, "Unable to update user status.") };
-    }
-  }
-
-  async function handleToggleUserVerified(u: PlatformAdminUser) {
-    feedback = null;
-    try {
-      await workspaceApi.updateAdminUser(u.id, { emailVerified: !u.emailVerified });
-      await loadAll();
-      feedback = { type: "success", text: `Updated email verification status for ${u.email}.` };
-    } catch (err: any) {
-      feedback = { type: "error", text: toSafeUserMessage(err, "Unable to update verification status.") };
-    }
-  }
-
-  async function fetchDLQ() {
-    dlqLoading = true;
-    try {
-      const res = await dlqApi.listDeadLetters(100, 0);
-      dlqItems = res.items || [];
-      dlqSummary = res.summary || { total_items: 0, pending_items: 0, replayed_items: 0 };
-    } catch (err: any) {
-      feedback = { type: "error", text: toSafeUserMessage(err, "Failed to load Dead-Letter Queue items.") };
-    } finally {
-      dlqLoading = false;
-    }
-  }
-
-  async function runDLQAction(
-    loadingKey: number | "all" | "purge-all",
-    action: () => Promise<string>,
-    confirmMsg?: string
-  ) {
-    if (confirmMsg && !confirm(confirmMsg)) return;
-    dlqActionLoading = loadingKey;
-    feedback = null;
-    try {
-      const msg = await action();
-      await fetchDLQ();
-      feedback = { type: "success", text: msg };
-    } catch (err: any) {
-      feedback = { type: "error", text: toSafeUserMessage(err, "Action failed.") };
-    } finally {
-      dlqActionLoading = null;
-    }
-  }
-
-  const handleReplayDLQ = (id: number) =>
-    runDLQAction(id, async () => {
-      await dlqApi.replayDeadLetter(id);
-      return `Dead-letter message #${id} re-enqueued to stream.`;
-    });
-
-  const handleReplayAllDLQ = () =>
-    runDLQAction(
-      "all",
-      async () => {
-        const res = await dlqApi.replayAllDeadLetters();
-        return `Successfully reenqueued ${res.count} dead-letter messages to stream.`;
-      },
-      "Replay all pending dead-letter messages to ingestion stream?"
-    );
-
-  const handlePurgeDLQ = (id: number) =>
-    runDLQAction(
-      id,
-      async () => {
-        await dlqApi.purgeDeadLetter(id);
-        return `Dead-letter record #${id} purged permanently.`;
-      },
-      `Permanently purge dead-letter record #${id}?`
-    );
-
-  const handlePurgeAllDLQ = () =>
-    runDLQAction(
-      "purge-all",
-      async () => {
-        await dlqApi.purgeAllDeadLetters();
-        return "All dead-letter items have been purged.";
-      },
-      "Permanently purge ALL dead-letter queue records? This action cannot be undone."
-    );
-
   const quotaPct = $derived.by(() => {
     if (!workspace || !workspace.monthlyEventQuota) return 0;
     return Math.min(100, (workspace.usedEventsThisMonth / workspace.monthlyEventQuota) * 100);
@@ -483,30 +374,6 @@
       >
         <CreditCard class="w-3.5 h-3.5" />
         Organization & Billing
-      </button>
-
-      <button
-        type="button"
-        onclick={() => (activeSection = "admin")}
-        class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 {activeSection === 'admin' ? 'bg-[var(--brand-primary)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
-      >
-        <ShieldCheck class="w-3.5 h-3.5" />
-        Admin & Outbox
-      </button>
-
-      <button
-        type="button"
-        onclick={() => {
-          activeSection = "dlq";
-          fetchDLQ();
-        }}
-        class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 {activeSection === 'dlq' ? 'bg-[var(--brand-primary)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
-      >
-        <DatabaseZap class="w-3.5 h-3.5" />
-        Resilience & DLQ
-        {#if dlqSummary.pending_items > 0}
-          <span class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-rose-500 text-white font-bold">{dlqSummary.pending_items}</span>
-        {/if}
       </button>
     </div>
   </div>
@@ -1095,356 +962,6 @@
               </div>
             {/if}
           </Card>
-        {:else}
-          <!-- PLATFORM ADMIN (BETTER-AUTH ADMIN PLUGIN) & LOCAL DEV OUTBOX -->
-          <Card class="space-y-4">
-            <div class="pb-3 border-b border-[var(--border-subtle)] flex items-center justify-between">
-              <div>
-                <h2 class="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <ShieldCheck class="w-4 h-4 text-[var(--brand-primary)]" />
-                  Platform User Directory (Better-Auth Admin Plugin)
-                </h2>
-                <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Inspect registered users, verify email status, check 2FA adoption, or suspend accounts.
-                </p>
-              </div>
-              <Badge variant="emerald">{adminUsers.length} Users</Badge>
-            </div>
-
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead class="border-b border-[var(--border-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  <tr>
-                    <th class="pb-3 pr-4">User</th>
-                    <th class="pb-3 px-3">Email Status</th>
-                    <th class="pb-3 px-3">2FA</th>
-                    <th class="pb-3 px-3">Status</th>
-                    <th class="pb-3 pl-3 text-right">Admin Actions</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-[var(--border-subtle)]">
-                  {#each adminUsers as u (u.id)}
-                    <tr class="hover:bg-[var(--bg-surface-muted)]/50 transition-colors">
-                      <td class="py-3.5 pr-4">
-                        <div class="flex items-center gap-2.5">
-                          <img
-                            src={getUserAvatar({ image: u.image })}
-                            alt={u.name}
-                            class="w-8 h-8 rounded-full object-cover border border-[var(--border-subtle)]"
-                          />
-                          <div>
-                            <div class="font-bold text-[var(--text-primary)]">{u.name}</div>
-                            <div class="text-[11px] font-mono text-[var(--text-muted)]">{u.email}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td class="py-3.5 px-3">
-                        <button
-                          type="button"
-                          onclick={() => handleToggleUserVerified(u)}
-                          class="cursor-pointer"
-                          title="Click to toggle emailVerified"
-                        >
-                          {#if u.emailVerified}
-                            <Badge variant="emerald">Verified</Badge>
-                          {:else}
-                            <Badge variant="amber">Unverified</Badge>
-                          {/if}
-                        </button>
-                      </td>
-                      <td class="py-3.5 px-3">
-                        {#if u.twoFactorEnabled}
-                          <Badge variant="emerald">2FA On</Badge>
-                        {:else}
-                          <Badge variant="neutral">Off</Badge>
-                        {/if}
-                      </td>
-                      <td class="py-3.5 px-3">
-                        {#if u.banned}
-                          <Badge variant="rose">Suspended</Badge>
-                        {:else}
-                          <Badge variant="emerald">Active</Badge>
-                        {/if}
-                      </td>
-                      <td class="py-3.5 pl-3 text-right">
-                        <button
-                          type="button"
-                          onclick={() => handleToggleUserBan(u)}
-                          class="px-3 py-1 rounded-full text-[11px] font-semibold {u.banned ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)]' : 'text-rose-600 hover:bg-rose-500/10'} cursor-pointer"
-                        >
-                          {u.banned ? "Reactivate" : "Suspend"}
-                        </button>
-                      </td>
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-
-          <!-- Local Dev Email Outbox -->
-          <Card class="space-y-4">
-            <div class="pb-3 border-b border-[var(--border-subtle)] flex items-center justify-between">
-              <div>
-                <h2 class="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <Mail class="w-4 h-4 text-[var(--brand-primary)]" />
-                  Transactional Email Outbox (Reset Password, Verify & Invites)
-                </h2>
-                <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Captures outgoing Better-Auth emails so you can test Reset Password, Email Verification, and Invitations locally without an external SMTP server.
-                </p>
-              </div>
-              <Badge variant="neutral">{outbox.length} recent</Badge>
-            </div>
-
-            {#if outbox.length === 0}
-              <div class="py-6 text-center text-xs text-[var(--text-muted)]">
-                No transactional emails dispatched in this session yet.
-              </div>
-            {:else}
-              <div class="space-y-2.5">
-                {#each outbox as item (item.id)}
-                  <div class="p-3.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="min-w-0">
-                      <div class="flex items-center gap-2">
-                        <Badge variant="emerald">{item.type}</Badge>
-                        <span class="text-xs font-bold text-[var(--text-primary)] truncate">{item.subject}</span>
-                      </div>
-                      <div class="text-[11px] font-mono text-[var(--text-muted)] mt-1 truncate">
-                        To: {item.to} · {new Date(item.createdAt).toLocaleTimeString()}
-                      </div>
-                    </div>
-                    <a
-                      href={item.url}
-                      class="px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--brand-primary)] hover:border-[var(--brand-primary)] inline-flex items-center gap-1.5 shrink-0"
-                    >
-                      <span>Open Link</span>
-                      <ExternalLink class="w-3 h-3" />
-                    </a>
-                  </div>
-                {/each}
-              </div>
-            {/if}
-          </Card>
-        {/if}
-
-        <!-- 4. RESILIENCE & DEAD-LETTER QUEUE (DLQ) SECTION -->
-        {#if activeSection === "dlq"}
-          <!-- DLQ Stats Cards -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Card class="space-y-1 bg-gradient-to-br from-rose-500/10 to-transparent border-rose-500/20">
-              <span class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">Pending Failures</span>
-              <div class="text-2xl font-black text-[var(--text-primary)]">{dlqSummary.pending_items}</div>
-              <p class="text-[10px] text-[var(--text-muted)]">Unresolved poisoned / failed events</p>
-            </Card>
-
-            <Card class="space-y-1 bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-500/20">
-              <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Replayed to Stream</span>
-              <div class="text-2xl font-black text-[var(--text-primary)]">{dlqSummary.replayed_items}</div>
-              <p class="text-[10px] text-[var(--text-muted)]">Recovered & enqueued back</p>
-            </Card>
-
-            <Card class="space-y-1 bg-[var(--bg-surface-muted)]">
-              <span class="text-[11px] font-semibold text-[var(--text-secondary)]">Total Recorded</span>
-              <div class="text-2xl font-black text-[var(--text-primary)]">{dlqSummary.total_items}</div>
-              <p class="text-[10px] text-[var(--text-muted)]">Lifetime captured dead letters</p>
-            </Card>
-          </div>
-
-          <!-- DLQ Management Card -->
-          <Card class="space-y-4">
-            <div class="pb-3 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 class="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <DatabaseZap class="w-4 h-4 text-rose-500" />
-                  Dead-Letter Queue (DLQ) & Poison Message Engine
-                </h2>
-                <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Inspect failed payloads, retry processing after fixing schema or network issues, or purge irrecoverable poison pills.
-                </p>
-              </div>
-
-              <div class="flex items-center gap-2 shrink-0">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  loading={dlqLoading}
-                  onclick={fetchDLQ}
-                >
-                  <RefreshCw class="w-3.5 h-3.5" />
-                  Refresh
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  loading={dlqActionLoading === "all"}
-                  disabled={dlqSummary.pending_items === 0}
-                  onclick={handleReplayAllDLQ}
-                >
-                  <RefreshCw class="w-3.5 h-3.5" />
-                  Replay All ({dlqSummary.pending_items})
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  loading={dlqActionLoading === "purge-all"}
-                  disabled={dlqItems.length === 0}
-                  onclick={handlePurgeAllDLQ}
-                >
-                  <Trash2 class="w-3.5 h-3.5" />
-                  Purge All
-                </Button>
-              </div>
-            </div>
-
-            {#if dlqLoading && dlqItems.length === 0}
-              <div class="py-12 text-center text-xs text-[var(--text-muted)] flex flex-col items-center justify-center gap-2">
-                <RefreshCw class="w-6 h-6 animate-spin text-[var(--brand-primary)]" />
-                Loading Dead-Letter Queue records...
-              </div>
-            {:else if dlqItems.length === 0}
-              <div class="py-12 text-center text-xs text-[var(--text-muted)] space-y-1">
-                <div class="font-bold text-[var(--text-primary)] text-sm">Dead-Letter Queue is empty! 🎉</div>
-                <p>All ingestion messages processed cleanly. No poisoned payloads detected.</p>
-              </div>
-            {:else}
-              <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                  <thead class="border-b border-[var(--border-subtle)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    <tr>
-                      <th class="pb-3 pr-3">ID / Time</th>
-                      <th class="pb-3 px-3">Project</th>
-                      <th class="pb-3 px-3">Failure Reason</th>
-                      <th class="pb-3 px-3">Status</th>
-                      <th class="pb-3 px-3">Retries</th>
-                      <th class="pb-3 pl-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-[var(--border-subtle)]">
-                    {#each dlqItems as item (item.id)}
-                      <tr class="hover:bg-[var(--bg-surface-muted)]/50 transition-colors">
-                        <td class="py-3.5 pr-3 font-mono">
-                          <span class="font-bold text-[var(--text-primary)]">#{item.id}</span>
-                          <div class="text-[10px] text-[var(--text-muted)]">
-                            {new Date(item.failed_at).toLocaleString()}
-                          </div>
-                        </td>
-                        <td class="py-3.5 px-3">
-                          <span class="font-bold text-[var(--text-primary)]">{item.project_name || "Unknown"}</span>
-                          <div class="text-[10px] font-mono text-[var(--text-muted)]">
-                            {item.project_id ? item.project_id.slice(0, 8) + '...' : 'N/A'}
-                          </div>
-                        </td>
-                        <td class="py-3.5 px-3 max-w-xs">
-                          <span class="text-rose-600 dark:text-rose-400 font-mono text-[11px] break-words line-clamp-2">
-                            {item.reason}
-                          </span>
-                        </td>
-                        <td class="py-3.5 px-3">
-                          {#if item.status === "replayed"}
-                            <Badge variant="emerald">Replayed</Badge>
-                          {:else}
-                            <Badge variant="rose">Failed</Badge>
-                          {/if}
-                        </td>
-                        <td class="py-3.5 px-3 font-mono text-[11px] text-[var(--text-secondary)]">
-                          {item.attempts}
-                        </td>
-                        <td class="py-3.5 pl-3 text-right whitespace-nowrap space-x-1">
-                          <button
-                            type="button"
-                            onclick={() => (inspectItem = item)}
-                            class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--bg-surface-muted)] text-[var(--text-primary)] hover:bg-[var(--border-subtle)] cursor-pointer inline-flex items-center gap-1"
-                          >
-                            <Code class="w-3 h-3" />
-                            Payload
-                          </button>
-                          {#if item.status !== "replayed"}
-                            <button
-                              type="button"
-                              disabled={dlqActionLoading === item.id}
-                              onclick={() => handleReplayDLQ(item.id)}
-                              class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--brand-soft)] text-[var(--brand-primary)] hover:opacity-90 cursor-pointer inline-flex items-center gap-1"
-                            >
-                              <RefreshCw class="w-3 h-3 {dlqActionLoading === item.id ? 'animate-spin' : ''}" />
-                              Replay
-                            </button>
-                          {/if}
-                          <button
-                            type="button"
-                            disabled={dlqActionLoading === item.id}
-                            onclick={() => handlePurgeDLQ(item.id)}
-                            class="px-2 py-1 rounded-full text-[11px] font-semibold text-rose-600 hover:bg-rose-500/10 cursor-pointer"
-                            title="Delete permanently"
-                          >
-                            <Trash2 class="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    {/each}
-                  </tbody>
-                </table>
-              </div>
-            {/if}
-          </Card>
-
-          <!-- Inspect Payload Modal -->
-          {#if inspectItem}
-            <div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-              <div class="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4">
-                <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-                  <div>
-                    <h3 class="text-base font-bold text-[var(--text-primary)]">
-                      DLQ Payload Inspector: Record #{inspectItem.id}
-                    </h3>
-                    <p class="text-xs text-[var(--text-muted)] font-mono">
-                      Event ID: {inspectItem.event_id || 'N/A'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onclick={() => (inspectItem = null)}
-                    class="p-1 rounded-full hover:bg-[var(--bg-surface-muted)] text-[var(--text-muted)] cursor-pointer"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <div class="space-y-1.5">
-                  <div class="text-[11px] font-semibold text-[var(--text-secondary)]">Error Reason:</div>
-                  <div class="p-2.5 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 font-mono text-xs break-words">
-                    {inspectItem.reason}
-                  </div>
-                </div>
-
-                <div class="space-y-1.5">
-                  <div class="text-[11px] font-semibold text-[var(--text-secondary)]">Raw JSON Payload:</div>
-                  <pre class="p-3 rounded-2xl bg-[var(--bg-surface-muted)] font-mono text-xs text-[var(--text-primary)] overflow-x-auto max-h-72 border border-[var(--border-subtle)] select-all">{JSON.stringify(inspectItem.payload, null, 2)}</pre>
-                </div>
-
-                <div class="pt-2 flex items-center justify-end gap-2">
-                  <Button variant="outline" size="sm" onclick={() => (inspectItem = null)}>
-                    Close
-                  </Button>
-                  {#if inspectItem.status !== "replayed"}
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      loading={dlqActionLoading === inspectItem.id}
-                      onclick={async () => {
-                        const id = inspectItem!.id;
-                        await handleReplayDLQ(id);
-                        inspectItem = null;
-                      }}
-                    >
-                      <RefreshCw class="w-3.5 h-3.5" />
-                      Replay Message Now
-                    </Button>
-                  {/if}
-                </div>
-              </div>
-            </div>
-          {/if}
         {/if}
       </div>
 

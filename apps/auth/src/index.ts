@@ -153,14 +153,16 @@ app.get("/api/workspace", async (c) => {
       inviteUrl: `${webOrigin}/app/settings?accept_invite=${row.id}`,
     }));
 
-    // Query persisted email outbox from Postgres, fallback to devEmailOutbox
+    // Query persisted email outbox from Postgres, scoped to current user or active invitations
     let persistedOutbox: any[] = [];
     try {
       const outboxRes = await pool.query(
         `SELECT id, type, recipient AS to, subject, url, provider, delivery_status, created_at AS "createdAt"
          FROM auth_email_outbox
+         WHERE recipient = $1
          ORDER BY created_at DESC
-         LIMIT 20`
+         LIMIT 20`,
+        [session.user.email]
       );
       if (outboxRes.rows.length > 0) {
         persistedOutbox = outboxRes.rows;
@@ -169,7 +171,8 @@ app.get("/api/workspace", async (c) => {
       // fallback
     }
 
-    const finalOutbox = persistedOutbox.length > 0 ? persistedOutbox : devEmailOutbox.slice(0, 20);
+    const filteredDevOutbox = devEmailOutbox.filter((item) => item.to === session.user.email);
+    const finalOutbox = persistedOutbox.length > 0 ? persistedOutbox : filteredDevOutbox.slice(0, 20);
 
     return c.json({
       workspace: {
@@ -192,6 +195,16 @@ app.get("/api/workspace", async (c) => {
   }
 });
 
+// Helper to check if session user has owner or admin role in a given organization
+async function requireWorkspaceAdminRole(userId: string, orgId: string): Promise<boolean> {
+  const memberCheck = await pool.query(
+    `SELECT role FROM "member" WHERE "userId" = $1 AND "organizationId" = $2`,
+    [userId, orgId]
+  );
+  if (memberCheck.rows.length === 0) return false;
+  return ["owner", "admin"].includes(memberCheck.rows[0].role);
+}
+
 app.patch("/api/workspace", async (c) => {
   const session = await requireSessionUser(c);
   if (!session) {
@@ -200,6 +213,11 @@ app.patch("/api/workspace", async (c) => {
 
   try {
     const workspace = await getOrCreateUserWorkspace(session.user);
+    const hasAdminAccess = await requireWorkspaceAdminRole(session.user.id, workspace.id);
+    if (!hasAdminAccess) {
+      return c.json({ error: { message: "Forbidden: Workspace owner or admin role required." } }, 403);
+    }
+
     const body = await c.req.json();
 
     const name = typeof body.name === "string" && body.name.trim() ? body.name.trim() : workspace.name;
@@ -244,6 +262,11 @@ app.post("/api/workspace/invitations", async (c) => {
 
   try {
     const workspace = await getOrCreateUserWorkspace(session.user);
+    const hasAdminAccess = await requireWorkspaceAdminRole(session.user.id, workspace.id);
+    if (!hasAdminAccess) {
+      return c.json({ error: { message: "Forbidden: Workspace owner or admin role required." } }, 403);
+    }
+
     const body = await c.req.json();
     const email = (body.email || "").trim().toLowerCase();
     const role = ["owner", "admin", "viewer", "member"].includes(body.role) ? body.role : "viewer";
@@ -347,6 +370,15 @@ app.delete("/api/workspace/invitations/:inviteId", async (c) => {
 
   const inviteId = c.req.param("inviteId");
   try {
+    const invRes = await pool.query(`SELECT "organizationId" FROM "invitation" WHERE "id" = $1`, [inviteId]);
+    if (invRes.rows.length === 0) {
+      return c.json({ error: { message: "Invitation not found." } }, 404);
+    }
+    const hasAdminAccess = await requireWorkspaceAdminRole(session.user.id, invRes.rows[0].organizationId);
+    if (!hasAdminAccess) {
+      return c.json({ error: { message: "Forbidden: Workspace owner or admin role required." } }, 403);
+    }
+
     await pool.query(`DELETE FROM "invitation" WHERE "id" = $1`, [inviteId]);
     return c.json({ revoked: true, id: inviteId });
   } catch (err: any) {
@@ -364,6 +396,15 @@ app.patch("/api/workspace/members/:memberId", async (c) => {
 
   const memberId = c.req.param("memberId");
   try {
+    const memRes = await pool.query(`SELECT "organizationId" FROM "member" WHERE "id" = $1`, [memberId]);
+    if (memRes.rows.length === 0) {
+      return c.json({ error: { message: "Member not found." } }, 404);
+    }
+    const hasAdminAccess = await requireWorkspaceAdminRole(session.user.id, memRes.rows[0].organizationId);
+    if (!hasAdminAccess) {
+      return c.json({ error: { message: "Forbidden: Workspace owner or admin role required." } }, 403);
+    }
+
     const body = await c.req.json();
     const role = ["owner", "admin", "viewer", "member"].includes(body.role) ? body.role : "viewer";
     const customRoleId = body.customRoleId || null;
@@ -387,6 +428,15 @@ app.delete("/api/workspace/members/:memberId", async (c) => {
 
   const memberId = c.req.param("memberId");
   try {
+    const memRes = await pool.query(`SELECT "organizationId" FROM "member" WHERE "id" = $1`, [memberId]);
+    if (memRes.rows.length === 0) {
+      return c.json({ error: { message: "Member not found." } }, 404);
+    }
+    const hasAdminAccess = await requireWorkspaceAdminRole(session.user.id, memRes.rows[0].organizationId);
+    if (!hasAdminAccess) {
+      return c.json({ error: { message: "Forbidden: Workspace owner or admin role required." } }, 403);
+    }
+
     await pool.query(`DELETE FROM "member" WHERE "id" = $1`, [memberId]);
     return c.json({ removed: true, id: memberId });
   } catch (err: any) {
@@ -886,6 +936,10 @@ app.get("/api/workspace/admin/users", async (c) => {
   if (!session) {
     return c.json({ error: { message: "Unauthorized" } }, 401);
   }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff) {
+    return c.json({ error: { message: "Platform staff access required." } }, 403);
+  }
 
   try {
     const usersRes = await pool.query(
@@ -905,6 +959,10 @@ app.patch("/api/workspace/admin/users/:targetUserId", async (c) => {
   const session = await requireSessionUser(c);
   if (!session) {
     return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff) {
+    return c.json({ error: { message: "Platform staff access required." } }, 403);
   }
 
   const targetUserId = c.req.param("targetUserId");
