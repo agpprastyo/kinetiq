@@ -22,12 +22,13 @@
 | **Fase 8** | Advanced Product Analytics — User Retention Heatmap & N-Day/N-Week Cohort Matrix | ✅ **SELESAI** | **100%** |
 | **Fase 9** | Custom Dashboard Insights & Saved Charts (Widget Builder) | ✅ **SELESAI** | **100%** |
 | **Fase 10** | Automated Intelligence — Weekly Email Digest & Anomaly Traffic Drop Detector | ✅ **SELESAI** | **100%** |
-| **Fase 11** | High-Throughput Pipeline Optimization & Custom Insights Advanced Aggregations | 📋 **TERENCANA** | **0%** |
-| **Fase 12** | Developer Experience & Alerting Resilience (Live Inspector & Smart Snooze) | 📋 **TERENCANA** | **0%** |
-| **Fase 13** | Transactional Mailer Engine & Outbox Reliability Dispatcher | 📋 **TERENCANA** | **0%** |
-| **Fase 14** | Deep Product Analytics — User Explorer & Activity Timeline View | 📋 **TERENCANA** | **0%** |
-| **Fase 15** | Ingestion Intelligence — Client Fingerprinting & Geo-IP/Device Breakdown | 📋 **TERENCANA** | **0%** |
-| **Fase 16** | Enterprise Data Portability — Automated Parquet/JSONL Cloud Storage Sync (S3/R2/GCS) | 📋 **TERENCANA** | **0%** |
+| **Fase 11** | Security Hardening & Client Resilience (Issue #45 Broken Access Control & Issue #43 Auth Resilience) | 📋 **TERENCANA (PRIORITAS TINGGI)** | **0%** |
+| **Fase 12** | High-Throughput Pipeline Optimization & Custom Insights Advanced Aggregations | 📋 **TERENCANA** | **0%** |
+| **Fase 13** | Developer Experience & Alerting Resilience (Live Inspector & Smart Snooze) | 📋 **TERENCANA** | **0%** |
+| **Fase 14** | Transactional Mailer Engine & Outbox Reliability Dispatcher | 📋 **TERENCANA** | **0%** |
+| **Fase 15** | Deep Product Analytics — User Explorer & Activity Timeline View | 📋 **TERENCANA** | **0%** |
+| **Fase 16** | Ingestion Intelligence — Client Fingerprinting & Geo-IP/Device Breakdown | 📋 **TERENCANA** | **0%** |
+| **Fase 17** | Enterprise Data Portability — Automated Parquet/JSONL Cloud Storage Sync (S3/R2/GCS) | 📋 **TERENCANA** | **0%** |
 
 ---
 
@@ -187,7 +188,26 @@ Automasi notifikasi cerdas agar user tidak perlu setiap hari membuka dashboard:
 
 ---
 
-## 📋 Fase 11: High-Throughput Pipeline Optimization & Custom Insights Advanced Aggregations *(Improvement)*
+## 📋 Fase 11: Security Hardening & Client Resilience (Issue #45 & Issue #43) *(Prioritas Utama)*
+
+Fokus pada remediasi celah keamanan broken access control, pencegahan kebocoran data antar-tenant, dan ketahanan UI saat service backend/auth offline:
+
+- [ ] **1. Remediasi Broken Access Control & Cross-Tenant Data Leakage (Issue #45)**:
+  - **Pembersihan Frontend (`/app/settings`)**:
+    - Hapus tab dan seluruh markup **"Resilience & DLQ"** dari halaman client settings (fitur ini eksklusif milik portal internal `/ops`).
+    - Hapus tab dan markup **"Admin & Outbox"** (Platform User Directory & Local Dev Email Outbox) dari halaman client settings.
+    - Bersihkan pemanggilan `dlqApi`, `fetchDLQ()`, `workspaceApi.listAdminUsers()`, dan `adminUsers` dari `loadAll()`.
+  - **Otorisasi Backend (`apps/auth/src/index.ts`)**:
+    - Batasi endpoint `/api/workspace/admin/users*` agar hanya dapat diakses oleh staf platform internal (`isPlatformStaff = true` atau role superadmin).
+    - Filter query outbox di `GET /api/workspace` agar hanya menampilkan email milik pengguna yang sedang login atau organisasi aktif terkait (bukan outbox global seluruh sistem).
+    - Tambahkan authorization guard pada mutasi workspace (`PATCH /api/workspace`, `PATCH/DELETE /api/workspace/members/*`, `DELETE /api/workspace/invitations/*`) untuk memastikan pemanggil berstatus `owner` atau `admin` pada workspace tersebut.
+- [ ] **2. Web Client Resilience & Network Connection Feedback (Issue #43)**:
+  - Global network error interceptor / toast alert untuk mendeteksi ketika auth service `:3001` atau backend API unreachable (`ERR_CONNECTION_REFUSED`), menggantikan console error spam dengan feedback UI yang ramah (*"Auth service unreachable, please check connection"*).
+  - Fallback error boundary pada dynamically imported route chunks saat Vite HMR dev server melakukan polling restart.
+
+---
+
+## 📋 Fase 12: High-Throughput Pipeline Optimization & Custom Insights Advanced Aggregations *(Improvement)*
 
 Fokus pada efisiensi skala data masif dan fleksibilitas metrik kustom di dashboard:
 
@@ -202,7 +222,7 @@ Fokus pada efisiensi skala data masif dan fleksibilitas metrik kustom di dashboa
 
 ---
 
-## 📋 Fase 12: Developer Experience & Alerting Resilience *(Improvement)*
+## 📋 Fase 13: Developer Experience & Alerting Resilience *(Improvement)*
 
 Meningkatkan kenyamanan developer saat melakukan debugging live dan keandalan sistem notifikasi:
 
@@ -217,7 +237,7 @@ Meningkatkan kenyamanan developer saat melakukan debugging live dan keandalan si
 
 ---
 
-## 📋 Fase 13: Transactional Mailer Engine & Outbox Reliability Dispatcher *(Improvement)*
+## 📋 Fase 14: Transactional Mailer Engine & Outbox Reliability Dispatcher *(Improvement)*
 
 Memastikan seluruh email transaksional dan weekly digest terkirim dengan jaminan keandalan tinggi:
 
@@ -230,7 +250,7 @@ Memastikan seluruh email transaksional dan weekly digest terkirim dengan jaminan
 
 ---
 
-## 📋 Fase 14: Deep Product Analytics — User Explorer & Activity Timeline View *(Fitur Baru)*
+## 📋 Fase 15: Deep Product Analytics — User Explorer & Activity Timeline View *(Fitur Baru)*
 
 Memberikan visibilitas 360 derajat terhadap perilaku setiap pengguna aplikasi:
 
@@ -244,7 +264,7 @@ Memberikan visibilitas 360 derajat terhadap perilaku setiap pengguna aplikasi:
 
 ---
 
-## 📋 Fase 15: Ingestion Intelligence — Client Fingerprinting & Geo-IP/Device Breakdown *(Fitur Baru)*
+## 📋 Fase 16: Ingestion Intelligence — Client Fingerprinting & Geo-IP/Device Breakdown *(Fitur Baru)*
 
 Pengayaan metadata event otomatis tanpa membebani developer klien:
 
@@ -257,7 +277,7 @@ Pengayaan metadata event otomatis tanpa membebani developer klien:
 
 ---
 
-## 📋 Fase 16: Enterprise Data Portability — Automated Cloud Storage Sync (S3/R2/GCS) *(Fitur Baru)*
+## 📋 Fase 17: Enterprise Data Portability — Automated Cloud Storage Sync (S3/R2/GCS) *(Fitur Baru)*
 
 Mencegah *vendor lock-in* dan memberikan kebebasan akses data bagi tim data warehouse / BI:
 
