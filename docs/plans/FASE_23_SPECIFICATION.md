@@ -65,7 +65,7 @@ Fase ini berfokus pada:
 
 ### Non-Goals (Out of Scope)
 - Membuka kode Monorepo SaaS internal `streampulse-mvp` ke publik (repo monorepo tetap privat).
-- Setup sinkronisasi dua arah (two-way sync) otomatis dari repo publik kembali ke privat (perubahan upstream akan selalu di-push secara terkendali via sanitization script Fase 22).
+- Sinkronisasi dua arah otomatis buta. Alur sync & kontribusi komunitas diatur terkontrol di Fase 25 (reverse-import + leak scan).
 
 ---
 
