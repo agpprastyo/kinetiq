@@ -1,0 +1,118 @@
+import { defineConfig } from 'astro/config';
+import starlight from '@astrojs/starlight';
+import mermaid from 'astro-mermaid';
+
+export default defineConfig({
+  server: {
+    port: 4321,
+    host: true,
+  },
+  integrations: [
+    mermaid(),
+    starlight({
+      title: 'Tilik Documentation',
+      description: 'The Developer-First Real-Time Product Analytics Engine',
+      defaultLocale: 'root',
+      locales: {
+        root: {
+          label: 'Bahasa Indonesia',
+          lang: 'id',
+        },
+        en: {
+          label: 'English',
+          lang: 'en',
+        },
+      },
+      social: [
+        {
+          icon: 'github',
+          label: 'GitHub',
+          href: 'https://github.com/agpprastyo/streampulse-mvp',
+        },
+      ],
+      sidebar: [
+        {
+          label: '🚀 Memulai (Getting Started)',
+          translations: {
+            en: '🚀 Getting Started',
+          },
+          items: [
+            { label: 'Ringkasan & Arsitektur', translations: { en: 'Overview & Architecture' }, slug: 'getting-started/overview' },
+            { label: 'Panduan Cepat (Quickstart)', translations: { en: 'Quickstart Guide' }, slug: 'getting-started/quickstart' },
+            { label: 'Instalasi & Self-Hosting', translations: { en: 'Self-Hosting & Deployment' }, slug: 'getting-started/self-hosting' },
+            { label: 'Konfigurasi Environment', translations: { en: 'Environment Variables' }, slug: 'getting-started/configuration' },
+          ],
+        },
+        {
+          label: '📦 SDKs & Client Libraries',
+          translations: {
+            en: '📦 SDKs & Client Libraries',
+          },
+          items: [
+            { label: 'JavaScript / TypeScript SDK', translations: { en: 'JavaScript / TypeScript SDK' }, slug: 'sdks/javascript' },
+            { label: 'Node.js & Server SDK', translations: { en: 'Node.js & Server SDK' }, slug: 'sdks/node' },
+          ],
+        },
+        {
+          label: '💡 Konsep Inti (Core Concepts)',
+          translations: {
+            en: '💡 Core Concepts',
+          },
+          items: [
+            { label: 'Pipeline Ingestion & Redis Streams', translations: { en: 'Ingestion Pipeline & Redis Streams' }, slug: 'core-concepts/ingestion-pipeline' },
+            { label: 'Idempotensi & Pemrosesan Batch', translations: { en: 'Idempotency & Batch Processing' }, slug: 'core-concepts/idempotency' },
+            { label: 'Live Tail Streaming (SSE & Pub/Sub)', translations: { en: 'Live Tail Streaming (SSE & Pub/Sub)' }, slug: 'core-concepts/live-streaming' },
+          ],
+        },
+        {
+          label: '📊 Analitik & Insights',
+          translations: {
+            en: '📊 Analytics & Insights',
+          },
+          items: [
+            { label: 'Metrik Tren & Volume', translations: { en: 'Trend & Volume Metrics' }, slug: 'analytics/trends-and-volume' },
+            { label: 'Sequential Funnels', translations: { en: 'Sequential Conversion Funnels' }, slug: 'analytics/funnels' },
+            { label: 'Retention & Cohort Heatmap', translations: { en: 'Cohort Retention Heatmap' }, slug: 'analytics/retention' },
+            { label: 'Custom Widget Builder', translations: { en: 'Custom Insights Widget Builder' }, slug: 'analytics/widget-builder' },
+            { label: 'Automated Intelligence & Anomaly', translations: { en: 'Automated Intelligence & Anomaly' }, slug: 'analytics/automated-intelligence' },
+            { label: 'Alerting Engine & Webhook', translations: { en: 'Alerting Engine & Webhooks' }, slug: 'features/alerting-engine' },
+            { label: 'Billing, Paket & Kuota', translations: { en: 'Billing & Quotas' }, slug: 'features/billing-and-quotas' },
+          ],
+        },
+        {
+          label: '🛡️ Keamanan & Tata Kelola',
+          translations: {
+            en: '🛡️ Security & Governance',
+          },
+          items: [
+            { label: 'Autentikasi & Session (Better-Auth)', translations: { en: 'Authentication & Session Architecture' }, slug: 'security/authentication' },
+            { label: 'Multi-Tenant RBAC & Peran', translations: { en: 'Multi-Tenant RBAC & Permissions' }, slug: 'security/rbac' },
+            { label: 'Manajemen & Rotasi API Key', translations: { en: 'API Key Management & Rotation' }, slug: 'security/api-keys' },
+            { label: 'Dead-Letter Queue (DLQ) & Resilience', translations: { en: 'Dead-Letter Queue & Resilience' }, slug: 'security/dlq-resilience' },
+            { label: 'Platform Operations & Support (/ops)', translations: { en: 'Platform Operations & Support (/ops)' }, slug: 'features/platform-ops' },
+          ],
+        },
+        {
+          label: '📡 Referensi API (REST)',
+          translations: {
+            en: '📡 REST API Reference',
+          },
+          items: [
+            { label: 'Ingestion API', translations: { en: 'Ingestion API' }, slug: 'api-reference/ingest' },
+            { label: 'Analytics Query API', translations: { en: 'Analytics Query API' }, slug: 'api-reference/analytics' },
+            { label: 'Internal Session Introspect', translations: { en: 'Internal Session Introspect' }, slug: 'api-reference/internal-auth' },
+          ],
+        },
+        {
+          label: '📜 Rilis & Catatan Versi',
+          translations: {
+            en: '📜 Releases & Changelog',
+          },
+          items: [
+            { label: 'Riwayat Versi (Changelog)', translations: { en: 'Release Changelog' }, slug: 'releases/changelog' },
+          ],
+        },
+      ],
+    }),
+  ],
+});

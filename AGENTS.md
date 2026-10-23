@@ -42,6 +42,16 @@ Jika bekerja di worktree `Code-Review`:
   - **DILARANG** mengubah secara sepihak branch milik Core Dev tanpa koordinasi.
   - Fokus pada evaluasi, feedback review, dan approval gating.
 
+### 5. Docs Agent (`docs`)
+Jika bekerja di worktree `docs` (`/home/agprastyo/orca/workspaces/streampulse-mvp/docs`):
+- **Current Worktree**: `docs` (`/home/agprastyo/orca/workspaces/streampulse-mvp/docs`)
+- **Role & Responsibilities**:
+  - Menulis dan memelihara seluruh dokumentasi teknis: Portal Dokumentasi Resmi (`apps/docs`), Panduan Penggunaan (*User Guide*), Arsitektur & Spesifikasi, SDK Documentation, dan `CHANGELOG.md`.
+  - Mengelola struktur folder `docs/` dan `apps/docs/` agar rapi, mudah dicari, dan selalu sinkron dengan status fitur terbaru di `master`.
+  - Beroperasi pada tahap **6 (`Docs & Release`)** pada papan GitHub Project #8 sebelum tiket dinyatakan `Done`.
+- **Strict Boundary**:
+  - **DILARANG** mengubah business logic aplikasi atau skema migrasi database di luar folder dokumentasi dan panduan.
+
 ## Package Manager & JavaScript/TypeScript Runtime Rule
 - **ALWAYS use `bun`** for all JavaScript and TypeScript execution, testing, package management, and script running across the workspace (e.g., `bun run <script>`, `bun test`, `bun install`, `bun add <pkg>`, `bunx <cmd>`).
 - **NEVER use `npm`, `pnpm`, or `yarn`** directly in shell commands or scripts.
