@@ -991,6 +991,37 @@ export interface UserTimelineItem {
   occurred_at: string;
 }
 
+export interface ProjectStorageSync {
+  id?: string;
+  project_id?: string;
+  provider: "s3" | "r2" | "gcs" | "minio";
+  bucket_name: string;
+  endpoint_url?: string;
+  region: string;
+  access_key_id: string;
+  secret_access_key?: string;
+  prefix_path: string;
+  frequency: "hourly" | "daily";
+  is_enabled: boolean;
+  last_sync_at?: string | null;
+  last_sync_status?: "idle" | "syncing" | "success" | "failed";
+  last_error_message?: string | null;
+}
+
+export const storageSyncApi = {
+  get: (projectId: string) => request<ProjectStorageSync | null>(`/projects/${projectId}/storage-sync`),
+  put: (projectId: string, payload: Partial<ProjectStorageSync>) =>
+    request<ProjectStorageSync>(`/projects/${projectId}/storage-sync`, {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    }),
+  test: (projectId: string, payload: Partial<ProjectStorageSync>) =>
+    request<{ success: boolean; message: string }>(`/projects/${projectId}/storage-sync/test`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    })
+};
+
 export interface DeviceBreakdownItem {
   device_type: string;
   count: number;

@@ -130,8 +130,11 @@ func SetupWithContainer(c *Container) *fiber.App {
 	// Real-time live SSE stream
 	protected.Get("/projects/:projectID/live", c.LiveHandler.StreamLiveEvents)
 
-	// Data export endpoint
+	// Data export & Automated Cloud Storage Sync endpoints
 	protected.Get("/projects/:projectID/export", c.ExportHandler.ExportEvents)
+	protected.Get("/projects/:projectID/storage-sync", c.ExportHandler.GetStorageSync)
+	protected.Put("/projects/:projectID/storage-sync", c.ExportHandler.PutStorageSync)
+	protected.Post("/projects/:projectID/storage-sync/test", c.ExportHandler.TestStorageSync)
 
 	// Custom insight widget builder endpoints
 	if c.InsightHandler != nil {

@@ -16,6 +16,7 @@ import (
 
 	db "streampulse/db/sqlc"
 	"streampulse/internal/app"
+	"streampulse/internal/export"
 )
 
 func TestCSVExportStream(t *testing.T) {
@@ -111,4 +112,57 @@ func TestCSVExportStream(t *testing.T) {
 	if strings.Contains(string(bodyPast), "purchase_completed") {
 		t.Errorf("expected past filtered export to exclude purchase_completed, got %s", string(bodyPast))
 	}
+
+	// Test GET /storage-sync initially empty
+	reqGetSync := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/storage-sync", projectID.String()), nil)
+	reqGetSync.Header.Set("Cookie", "user1_session_cookie")
+	respGetSync, err := server.Test(reqGetSync)
+	if err != nil || respGetSync.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK on get storage-sync, got %d", respGetSync.StatusCode)
+	}
+
+	// Test PUT /storage-sync
+	syncPayload := `{"provider":"s3","bucket_name":"my-test-lake","region":"us-east-1","access_key_id":"AKIA123","secret_access_key":"supersecret","prefix_path":"events","frequency":"hourly","is_enabled":true}`
+	reqPutSync := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/v1/projects/%s/storage-sync", projectID.String()), strings.NewReader(syncPayload))
+	reqPutSync.Header.Set("Cookie", "user1_session_cookie")
+	reqPutSync.Header.Set("Content-Type", "application/json")
+	respPutSync, err := server.Test(reqPutSync)
+	if err != nil || respPutSync.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK on put storage-sync, got %d", respPutSync.StatusCode)
+	}
+
+	bodyPut, _ := io.ReadAll(respPutSync.Body)
+	if strings.Contains(string(bodyPut), "supersecret") {
+		t.Errorf("CRITICAL SECURITY: secret_access_key was not masked in response!")
+	}
+	if !strings.Contains(string(bodyPut), "********") {
+		t.Errorf("expected masked secret in response, got %s", string(bodyPut))
+	}
+
+	// Test POST /storage-sync/test with invalid missing credentials
+	reqTestSync := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/projects/%s/storage-sync/test", projectID.String()), strings.NewReader(`{"provider":"s3","bucket_name":""}`))
+	reqTestSync.Header.Set("Cookie", "user1_session_cookie")
+	reqTestSync.Header.Set("Content-Type", "application/json")
+	respTestSync, err := server.Test(reqTestSync)
+	if err != nil {
+		t.Fatalf("failed to execute test sync request: %v", err)
+	}
+	if respTestSync.StatusCode != http.StatusBadRequest {
+		t.Errorf("expected 400 Bad Request on empty test config, got %d", respTestSync.StatusCode)
+	}
+
+	// Test SyncWorker.ExecuteProjectSync seam
+	worker := export.NewSyncWorker(container.DBPool, nil, nil)
+	syncCfg := export.ProjectStorageSync{
+		ID:              uuid.New(),
+		ProjectID:       projectID,
+		Provider:        "s3",
+		BucketName:      "my-test-lake",
+		AccessKeyID:     "AKIA123",
+		SecretAccessKey: "supersecret",
+		PrefixPath:      "events",
+		Frequency:       "daily",
+		IsEnabled:       true,
+	}
+	_ = worker.ExecuteProjectSync(ctx, syncCfg, time.Now())
 }
