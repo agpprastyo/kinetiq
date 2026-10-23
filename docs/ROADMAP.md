@@ -29,6 +29,12 @@
 | **Fase 15** | Deep Product Analytics — User Explorer & Activity Timeline View | 📋 **TERENCANA** | **0%** |
 | **Fase 16** | Ingestion Intelligence — Client Fingerprinting & Geo-IP/Device Breakdown | 📋 **TERENCANA** | **0%** |
 | **Fase 17** | Enterprise Data Portability — Automated Parquet/JSONL Cloud Storage Sync (S3/R2/GCS) | 📋 **TERENCANA** | **0%** |
+| **Fase 26** | Plugin & Webhook Extensibility Framework (Ecosystem & Integrations) | 📋 **TERENCANA** | **0%** |
+| **Fase 27** | Self-Hosted Deployment & Operations — 1-Click Installer, Air-Gapped, Backup/Restore | 📋 **TERENCANA** | **0%** |
+| **Fase 28** | Self-Hosted Scalability & High Availability — Read Replica, Redis Sentinel, Helm | 📋 **TERENCANA** | **0%** |
+| **Fase 29** | Self-Hosted Enterprise Authentication — SSO (SAML/OIDC), LDAP, SCIM | 📋 **TERENCANA** | **0%** |
+| **Fase 30** | Self-Hosted Data Lifecycle — Retention, GDPR Deletion, Migration Tooling | 📋 **TERENCANA** | **0%** |
+| **Fase 31** | Self-Hosted Observability & Backup Automation — Monitoring Stack, DR Runbook | 📋 **TERENCANA** | **0%** |
 
 ---
 
@@ -389,3 +395,80 @@ Mengatur pemeliharaan dua repo (private monorepo + public `kinetiq`), sinkronisa
 - [ ] **4. Migrasi DB**: pisah `migrations/core` & `migrations/cloud` + test upgrade antar versi.
 - [ ] **5. Fase 25b (RFC)**: Open-Core — public jadi upstream, modul cloud sebagai overlay private.
 
+---
+
+## 📋 Fase 26: Plugin & Webhook Extensibility Framework *(Ecosystem & Integrations)*
+
+Menyediakan integrasi ekosistem pihak ketiga dan pengiriman event *real-time* yang andal untuk **Community** dan **Cloud**:
+
+- [ ] **1. Outbound Webhook Delivery Engine (Reliable Event Dispatcher)**:
+  - Antrean terpisah via Redis Stream / Worker goroutine pool di Go untuk dispatching HTTP POST asinkron tanpa membebani throughput ingestion.
+  - HMAC SHA-256 Signature verification (`X-Kinetiq-Signature`) dan timestamp untuk verifikasi integritas target endpoint.
+  - Exponential retry backoff (5x retries) dan circuit breaking otomatis (status `degraded`/`suspended`) untuk webhook yang gagal berkelanjutan.
+  - Webhook delivery history logger (100 log pengiriman terakhir per webhook: status code, latency ms, error message).
+- [ ] **2. SSRF Protection & Security Guardrails**:
+  - DNS pre-resolution & private IP filter (memblokir loopback `127.0.0.1`, RFC1918 internal subnets, dan link-local/cloud metadata `169.254.169.254`).
+  - Strict network timeout (connect: 3s, read: 5s).
+- [ ] **3. Webhooks & Integrations UI (`apps/web`)**:
+  - Manajemen webhook di dashboard (`/app/projects/:id/webhooks`): Create/Edit webhook modal, HMAC secret key viewer, dan Event Filter selector.
+  - Live test delivery button (`kinetiq.ping`) dengan modal preview payload & status response.
+  - Log viewer & drawer untuk inspeksi detail payload, response headers, dan tombol retry manual.
+
+
+
+---
+
+## 📋 Fase 27: Self-Hosted Deployment & Operations — 1-Click Installer, Air-Gapped, Backup/Restore *(Improvement — Self-Hosted)*
+
+Mempermudah adopsi Community Edition di lingkungan self-hosted (on-premise, air-gapped, edge) dengan deployment 1-click dan operasi hari-ke-2 (backup/restore/upgrade) yang andal. Spesifikasi detail: [`docs/plans/FASE_27_SPECIFICATION.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/plans/FASE_27_SPECIFICATION.md).
+
+- [ ] **1. 1-Click Installer & Bootstrap Wizard**: `install.sh` (Linux/macOS), web `/setup` first-run wizard, preflight checks.
+- [ ] **2. Reverse Proxy & TLS Terintegrasi**: Profil `docker-compose.tls.yml` (Caddy auto-LE / Nginx+certbot), custom cert mount, HSTS.
+- [ ] **3. Backup & Restore Terstandarisasi**: `kinetiq backup`/`restore` CLI, checksum validation, dry-run, scheduled backup sidecar.
+- [ ] **4. Air-Gapped / Offline Deployment**: Bundle image tarball + manifest digest, `install.sh --offline`.
+- [ ] **5. Health Check & Auto-Update Notifier**: `/healthz`, `/readyz`, opt-in update banner (no auto-apply).
+
+---
+
+## 📋 Fase 28: Self-Hosted Scalability & High Availability *(Improvement — Self-Hosted)*
+
+Pola deployment HA untuk self-hosted skala menengah-besar. Spesifikasi: [`docs/plans/FASE_28_SPECIFICATION.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/plans/FASE_28_SPECIFICATION.md).
+
+- [ ] **1. PostgreSQL HA & Read-Replica Routing**: `DATABASE_READ_URL`, replica lag fallback.
+- [ ] **2. Redis HA (Sentinel / Cluster)**: auto-failover.
+- [ ] **3. Horizontal Worker Scaling**: stateless worker, leader election, graceful drain.
+- [ ] **4. Kubernetes / Helm Chart**: HPA, PDB, anti-affinity.
+- [ ] **5. Capacity Planning Docs**: sizing guide.
+
+---
+
+## 📋 Fase 29: Self-Hosted Enterprise Authentication — SSO, LDAP, SCIM *(Improvement — Self-Hosted)*
+
+Autentikasi enterprise untuk self-hosted. Spesifikasi: [`docs/plans/FASE_29_SPECIFICATION.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/plans/FASE_29_SPECIFICATION.md).
+
+- [ ] **1. SAML 2.0 & OIDC SSO**: IdP metadata config, JIT provisioning, group-to-role mapping.
+- [ ] **2. LDAP / Active Directory**: bind/search/sync.
+- [ ] **3. SCIM 2.0 Provisioning**: `/scim/v2/Users`, `/Groups`.
+- [ ] **4. Session & Security**: SSO-only mode, MFA step-up.
+
+---
+
+## 📋 Fase 30: Self-Hosted Data Lifecycle — Retention, GDPR, Migration Tooling *(Improvement — Self-Hosted)*
+
+Siklus hidup data di self-hosted. Spesifikasi: [`docs/plans/FASE_30_SPECIFICATION.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/plans/FASE_30_SPECIFICATION.md).
+
+- [ ] **1. Retention Policy Engine**: per-project retention, partition drop, preview affected rows.
+- [ ] **2. GDPR / Privacy Deletion**: delete by distinct_id, right-to-be-forgotten API, audit log.
+- [ ] **3. Migration Tooling**: `kinetiq import posthog/mixpanel`, dry-run, idempotent.
+- [ ] **4. Storage Optimization**: TimescaleDB compression policy, vacuum scheduling.
+
+---
+
+## 📋 Fase 31: Self-Hosted Observability & Backup Automation — Monitoring Stack, DR Runbook *(Improvement — Self-Hosted)*
+
+Operasi hari-ke-2 untuk self-hosted. Spesifikasi: [`docs/plans/FASE_31_SPECIFICATION.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/plans/FASE_31_SPECIFICATION.md).
+
+- [ ] **1. Monitoring Stack Siap Pakai**: `docker-compose.monitoring.yml`, dashboard `kinetiq-overview.json`.
+- [ ] **2. Ops Alerting**: Prometheus alert rules + Alertmanager.
+- [ ] **3. Automated Backup & DR**: scheduled backup ke S3/R2/GCS, retention rotation, restore drill.
+- [ ] **4. Incident Response Runbook**: triage runbook, graceful degradation mode.
