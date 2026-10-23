@@ -329,7 +329,7 @@ Rebranding menyeluruh ke nama **Kinetiq** dan restrukturisasi dokumentasi (`apps
 
 - [ ] **1. Project Rebranding to Kinetiq**:
   - Rebranding identitas nama aplikasi dari `streampulse` / `tilik` menjadi **`Kinetiq`** (Open-Source Real-Time Event Telemetry & Product Analytics Engine).
-  - Update branding SDK menjadi `@kinetiq/sdk` (dengan alias backwards compatibility untuk `@tilik/sdk`).
+  - Clean rebrand SDK murni menjadi `@kinetiq/sdk` (clean cutover, tanpa backward compatibility alias).
 - [ ] **2. Documentation Taxonomy Decoupling (`apps/docs`)**:
   - Pemisahan navigasi Astro Starlight:
     - **Kinetiq Self-Hosted (Community Edition)**: 1-Click Docker Quickstart, Environment Variables, Reverse Proxy (Nginx/Caddy), Backup/Restore TimescaleDB, Hardware Sizing, REST API reference.
