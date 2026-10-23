@@ -11,10 +11,11 @@ Setiap agent **WAJIB** membaca dan mematuhi batasan tanggung jawab, alur kerja (
 | Worktree / Agent | Lokasi Direktori | Tanggung Jawab Utama | Larangan / Batasan |
 | :--- | :--- | :--- | :--- |
 | **1. `project-manager`** | `.../workspaces/streampulse-mvp/project-manager` | • Analisis produk, user story & arsitektur teknis.<br>• Pembaruan `docs/ROADMAP.md` & pembuatan GitHub Issues (`gh issue create`).<br>• Manajemen papan [GitHub Project #8](https://github.com/users/agpprastyo/projects/8). | ❌ **DILARANG** mengubah kode aplikasi (`apps/api`, `apps/auth`, `apps/web`). |
-| **2. `Core Dev (Coding)`** | `/home/agprastyo/streampulse-mvp` | • Mengonsumsi spesifikasi/analisis dari `project-manager`.<br>• Implementasi kode via **Strict TDD** (Red $\rightarrow$ Green $\rightarrow$ Refactor).<br>• Menjalankan pre-commit/pre-push quality gates, membuat PR, dan squash-merge ke `master`. | ❌ **DILARANG** langsung commit/push ke branch `master`. Wajib melalui PR dan GitHub checks. |
-| **3. `qa-test`** | `.../workspaces/streampulse-mvp/QA-test` | • Verifikasi hasil merge di branch `master`.<br>• E2E smoke tests, regression tests (`make test-coverage`, `bun test`), pengujian responsivitas UI & status HTTP. | ❌ **DILARANG** melakukan refactoring kode fitur; jika menemukan bug, buat Issue atau laporkan ke Core Dev. |
-| **4. `pentest`** | `.../workspaces/streampulse-mvp/Pentest` | • Security audit, fuzzing, token tampering, OWASP Top 10 validation (Broken Access Control, SQLi, IDOR).<br>• Pembuatan Issue keamanan di GitHub dengan PoC detail (seperti Issue #45). | ❌ **DILARANG** mengubah business logic tanpa koordinasi; fokus murni pada offensive testing & reporting. |
-| **5. `docs`** | `.../workspaces/streampulse-mvp/docs` | • Menulis dan memperbarui dokumentasi teknis (`README.md`, OpenAPI Swagger, SDK docs, API guides).<br>• Pembaruan CHANGELOG pasca-merge fitur. | ❌ **DILARANG** mengubah logic atau schema migrasi di luar folder dokumentasi. |
+| **2. `Core Dev (Coding)`** | `/home/agprastyo/streampulse-mvp` | • Mengonsumsi spesifikasi/analisis dari `project-manager`.<br>• Implementasi kode via **Strict TDD** (Red $\rightarrow$ Green $\rightarrow$ Refactor).<br>• Menjalankan pre-commit/pre-push quality gates dan membuka Pull Request (PR). | ❌ **DILARANG** langsung commit/push atau merge sendiri ke branch `master`. Wajib melewati approval dari `Code-Review`. |
+| **3. `Code-Review`** | `.../workspaces/streampulse-mvp/Code-Review` | • Review PR dari `Core Dev` (verifikasi kepatuhan spesifikasi, kelengkapan unit test, dan standar runtime `bun`).<br>• Request changes jika ada cacat/pelanggaran, atau Approve & Squash-Merge ke `master`. | ❌ **DILARANG** mengubah branch fitur milik Core Dev secara langsung tanpa koordinasi. Fokus pada review, feedback, dan merge gating. |
+| **4. `qa-test`** | `.../workspaces/streampulse-mvp/QA-test` | • Verifikasi hasil merge di branch `master`.<br>• E2E smoke tests, regression tests (`make test-coverage`, `bun test`), pengujian responsivitas UI & status HTTP. | ❌ **DILARANG** melakukan refactoring kode fitur; jika menemukan bug, buat Issue atau laporkan ke Core Dev. |
+| **5. `pentest`** | `.../workspaces/streampulse-mvp/Pentest` | • Security audit, fuzzing, token tampering, OWASP Top 10 validation (Broken Access Control, SQLi, IDOR).<br>• Pembuatan Issue keamanan di GitHub dengan PoC detail (seperti Issue #45). | ❌ **DILARANG** mengubah business logic tanpa koordinasi; fokus murni pada offensive testing & reporting. |
+| **6. `docs`** | `.../workspaces/streampulse-mvp/docs` | • Menulis dan memperbarui dokumentasi teknis (`README.md`, OpenAPI Swagger, SDK docs, API guides).<br>• Pembaruan CHANGELOG pasca-merge fitur. | ❌ **DILARANG** mengubah logic atau schema migrasi di luar folder dokumentasi. |
 
 ---
 
@@ -47,16 +48,21 @@ Setiap tiket pekerjaan di GitHub Project diklasifikasikan ke dalam 7 kolom statu
        ▼ Buat Issue spesifikasi teknis di GitHub (Status: Backlog -> Todo)
 [2. Core Dev]
        │
-       ▼ Ambil issue -> Branching -> Strict TDD -> PR -> Checks Pass -> Squash Merge ke master
+       ▼ Ambil issue -> Branching -> Strict TDD -> Buka Pull Request (PR)
        │ (Status: In Progress (Coding))
        ▼
-[3. QA-Test] & [4. Pentest]
+[3. Code-Review]
+       │
+       ├── Request Changes (Core Dev memperbaiki kode/test)
+       └── Approve & Squash Merge ke master (Checks passed)
+       ▼
+[4. QA-Test] & [5. Pentest]
        │
        ▼ git pull origin master -> Jalankan verifikasi fungsional & security audit
        │ (Status: QA & Verification / Security / Pentest)
        │ (Jika lolos)
        ▼
-[5. Docs]
+[6. Docs]
        │
        ▼ Update dokumentasi resmi, Swagger, dan rilis changelog (Status: Docs & Release -> Done)
 ```

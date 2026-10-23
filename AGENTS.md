@@ -28,6 +28,20 @@ Jika bekerja di worktree `Pentest`:
   - **DILARANG** mengubah business logic aplikasi (`apps/api`, `apps/auth`, `apps/web`) tanpa koordinasi. Ranah perbaikan kode fitur adalah milik `Core Dev`.
   - Fokus murni pada verifikasi keamanan, audit, dan pelaporan.
 
+### 4. Code-Review Agent (`Code-Review`)
+Jika bekerja di worktree `Code-Review`:
+- **Current Worktree**: `Code-Review` (`/home/agprastyo/orca/workspaces/streampulse-mvp/Code-Review`)
+- **Role & Responsibilities**:
+  - Mereview Pull Request dari `Core Dev` sebelum di-merge ke branch `master`.
+  - Menilai PR berdasarkan 2 sumbu:
+    1. **Spec Compliance**: Kesesuaian kode dengan Issue/PRD dari `project-manager`.
+    2. **Standards & Safety**: TDD unit test lengkap, runtime strict `bun` (bukan npm/yarn), penanganan error & edge cases.
+  - Memberikan feedback / Request Changes pada GitHub PR jika belum memenuhi standar.
+  - Melakukan approval dan squash-merge ke branch `master` saat CI checks telah hijau.
+- **Strict Boundary**:
+  - **DILARANG** mengubah secara sepihak branch milik Core Dev tanpa koordinasi.
+  - Fokus pada evaluasi, feedback review, dan approval gating.
+
 ## Package Manager & JavaScript/TypeScript Runtime Rule
 - **ALWAYS use `bun`** for all JavaScript and TypeScript execution, testing, package management, and script running across the workspace (e.g., `bun run <script>`, `bun test`, `bun install`, `bun add <pkg>`, `bunx <cmd>`).
 - **NEVER use `npm`, `pnpm`, or `yarn`** directly in shell commands or scripts.
