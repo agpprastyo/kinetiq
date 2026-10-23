@@ -63,22 +63,61 @@ gh project item-edit --id <ITEM_ID> --project-id PVT_kwHOBZmvYs4BoYAR --field-id
 
 ---
 
-## 4. Format Spesifikasi GitHub Issue yang Baik
+## 4. Tipologi PRD & Standar Spesifikasi Teknis
 
-Setiap issue yang dibuat atau dipindahkan ke `Todo` untuk `Core Dev` harus memiliki:
-1. **Title**: Mengikuti semantic commit (`feat: ...`, `fix: ...`).
-2. **Summary & Root Cause**: Penjelasan masalah atau fitur yang ingin dibangun.
+Untuk memastikan setiap tiket yang dikonsumsi oleh `Core Dev` memiliki kejelasan teknis tinggi dan bebas ambiguitas, PM mengklasifikasikan tiket berdasarkan **4 Tipologi Template Standar** (tersedia di `docs/templates/`):
+
+### 1. Standard Feature PRD (`docs/templates/PRD_FEATURE_TEMPLATE.md`)
+- **Kapan digunakan**: Fitur baru pada aplikasi, modul UI/UX baru, atau penambahan alur interaksi pengguna (misal: Live Stream Inspector, Smart Snooze, Saved Widgets).
+- **Komponen Wajib**:
+  - `Goals` vs `Non-Goals` (Out-of-Scope).
+  - `User Flow` langkah-demi-langkah.
+  - `Functional Requirements` (`REQ-001`, `REQ-002`, ...).
+  - `Edge Cases & Guardrails` (koneksi putus, partial submission, invalid state).
+
+### 2. Performance & Reliability PRD (`docs/templates/PRD_PERFORMANCE_TEMPLATE.md`)
+- **Kapan digunakan**: Optimasi throughput, latensi database, connection pool, replica routing, atau query tuning (misal: Fase 19 Database Read Replica Routing).
+- **Komponen Wajib**:
+  - `Current Baseline` vs `Target SLO` vs `Performance Budget` (P50, P95, QPS).
+  - `Load Profile & Known Bottlenecks` (heavy queries, connection exhaustion).
+  - `Graceful Fallback & Circuit Breaking`.
+  - Benchmark assertions (`go test -bench=.`).
+
+### 3. API & Platform Capability PRD (`docs/templates/PRD_API_TEMPLATE.md`)
+- **Kapan digunakan**: REST endpoints baru, ingest protocols, integrasi webhooks eksternal, atau perubahan pada `@tilik/sdk`.
+- **Komponen Wajib**:
+  - `API Contract & Resource Model` (Request/Response JSON examples).
+  - `Rate Limits & Idempotency Key Strategy`.
+  - `Backward Compatibility & Breaking Changes Assessment`.
+  - SDK parity & retry logic.
+
+### 4. Security, Permissions & Compliance PRD (`docs/templates/PRD_SECURITY_TEMPLATE.md`)
+- **Kapan digunakan**: Audit finding remediation, Broken Access Control, RBAC, tenant isolation, dan compliance audit trail (misal: Fase 18 Workspace Audit Trail).
+- **Komponen Wajib**:
+  - `Actors & Permission Matrix` terperinci (Owner, Admin, Member, Viewer).
+  - `Privilege Escalation & IDOR Guardrails`.
+  - `Mandatory Audit Log Fields` (actor, IP, timestamp, action diff).
+
+---
+
+## 5. Format Spesifikasi GitHub Issue yang Baik
+
+Setiap issue yang dibuat atau dipindahkan ke `Todo` untuk `Core Dev` harus merujuk ke dokumen spesifikasi teknis lengkap di `docs/plans/` atau memuat struktur standar berikut:
+1. **Title**: Mengikuti semantic commit (`feat: ...`, `fix: ...`, `perf: ...`, `sec: ...`).
+2. **Summary & Problem Statement**: Penjelasan masalah atau kapabilitas yang dibangun.
 3. **Target Files**: Daftar file/modul yang perlu diubah.
-4. **Acceptance Criteria (Checklist)**:
+4. **Goals & Non-Goals**: Batasan ruang lingkup implementasi yang ketat.
+5. **Acceptance Criteria (Checklist)**:
    - [ ] Unit & integration test cases spesifik.
-   - [ ] Behavioral requirements.
-   - [ ] Tidak melanggar role/authorization & tidak ada regression test failure.
-5. **Quality Gates Command**:
+   - [ ] Edge cases & error handling terverifikasi.
+   - [ ] Tidak melanggar role/authorization & zero regression.
+6. **Quality Gates Command**:
    - `bun test` untuk TS/JS.
    - `go test ./...` untuk Golang API.
 
 ---
 
-## 5. Sinkronisasi Antar-Worktree Orca
+## 6. Sinkronisasi Antar-Worktree Orca
 - Menggunakan GitHub Issue & PR sebagai saluran komunikasi utama (Source of Truth).
 - Menghormati runtime rules: **Bun only** untuk JS/TS (`bun run`, `bun test`), dilarang `npm`/`pnpm`/`yarn`.
+- Selalu memarkir ide/inisiatif baru di `Backlog / Specs` terlebih dahulu sebelum dipindahkan ke `Todo`.
