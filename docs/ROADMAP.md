@@ -22,6 +22,12 @@
 | **Fase 8** | Advanced Product Analytics — User Retention Heatmap & N-Day/N-Week Cohort Matrix | ✅ **SELESAI** | **100%** |
 | **Fase 9** | Custom Dashboard Insights & Saved Charts (Widget Builder) | ✅ **SELESAI** | **100%** |
 | **Fase 10** | Automated Intelligence — Weekly Email Digest & Anomaly Traffic Drop Detector | ✅ **SELESAI** | **100%** |
+| **Fase 11** | High-Throughput Pipeline Optimization & Custom Insights Advanced Aggregations | 📋 **TERENCANA** | **0%** |
+| **Fase 12** | Developer Experience & Alerting Resilience (Live Inspector & Smart Snooze) | 📋 **TERENCANA** | **0%** |
+| **Fase 13** | Transactional Mailer Engine & Outbox Reliability Dispatcher | 📋 **TERENCANA** | **0%** |
+| **Fase 14** | Deep Product Analytics — User Explorer & Activity Timeline View | 📋 **TERENCANA** | **0%** |
+| **Fase 15** | Ingestion Intelligence — Client Fingerprinting & Geo-IP/Device Breakdown | 📋 **TERENCANA** | **0%** |
+| **Fase 16** | Enterprise Data Portability — Automated Parquet/JSONL Cloud Storage Sync (S3/R2/GCS) | 📋 **TERENCANA** | **0%** |
 
 ---
 
@@ -178,3 +184,85 @@ Automasi notifikasi cerdas agar user tidak perlu setiap hari membuka dashboard:
 - [x] **2. Anomaly Traffic Drop Detector**:
   - Deteksi penurunan drastis volume event (>50% drop dibandingkan rata-rata 3 hari terakhir di jam yang sama).
   - Trigger instant alert ke channel Slack/Discord/Telegram untuk mencegah SDK mati atau integrasi frontend klien yang rusak.
+
+---
+
+## 📋 Fase 11: High-Throughput Pipeline Optimization & Custom Insights Advanced Aggregations *(Improvement)*
+
+Fokus pada efisiensi skala data masif dan fleksibilitas metrik kustom di dashboard:
+
+- [ ] **1. Ingestion Pipeline & High-Throughput Batching**:
+  - In-memory adaptive buffer & sliding batch flusher di API untuk ingestion masif (ribuan event per detik).
+  - Optimalisasi Redis pipeline multi-exec (`XADD` batches) dan zero-allocation JSON streaming decoding.
+  - Minimalisasi alokasi memori dan latency p99 ingestion di bawah 20ms.
+- [ ] **2. Custom Insights Widget Enhancements**:
+  - Dukungan fungsi agregasi lanjutan pada `project_insights`: `avg_property`, `min_property`, `max_property`.
+  - Filter rentang waktu per-widget independen (*"Last 24h"*, *"Last 7d"*, *"Last 30d"*).
+  - Fleksibilitas visual: dukungan reorder posisi widget di Bento grid dashboard.
+
+---
+
+## 📋 Fase 12: Developer Experience & Alerting Resilience *(Improvement)*
+
+Meningkatkan kenyamanan developer saat melakukan debugging live dan keandalan sistem notifikasi:
+
+- [ ] **1. Real-Time Live Stream Inspector & Filter**:
+  - Filter instan di sisi klien pada halaman `/app/projects/[projectId]/live` berdasarkan `event_name`, `distinct_id`, atau nilai properti.
+  - Kontrol stream interaktif: tombol *"Pause/Resume Stream"* untuk membekukan feed tanpa memutus koneksi SSE.
+  - Fitur *"Copy as cURL"* dan *"Copy Raw JSON"* per-event untuk mempermudah reproduksi bug integrasi SDK.
+- [ ] **2. Alerting Resilience & Smart Snooze / Recovery**:
+  - Notifikasi *"Resolved / Recovered"* otomatis saat traffic atau kondisi alert kembali normal di bawah threshold.
+  - Fitur *"Snooze Alert"* (pilihan: 1 jam, 6 jam, 24 jam) langsung dari dashboard agar tim on-call tidak terganggu *alert fatigue*.
+  - Live preview payload uji coba alert sebelum rule disimpan.
+
+---
+
+## 📋 Fase 13: Transactional Mailer Engine & Outbox Reliability Dispatcher *(Improvement)*
+
+Memastikan seluruh email transaksional dan weekly digest terkirim dengan jaminan keandalan tinggi:
+
+- [ ] **1. Asynchronous Outbox Worker & Retries**:
+  - Background worker berdedikasi untuk memproses antrean tabel `auth_email_outbox`.
+  - Strategi *Exponential Backoff Retry* untuk kegagalan sementara pada SMTP atau provider Resend.
+  - Pelacakan status siklus hidup email: `stored` $\rightarrow$ `sending` $\rightarrow$ `sent` / `failed` disertai pencatatan `error_message` mendalam.
+- [ ] **2. Outbox Retention & Housekeeping**:
+  - Auto-purge riwayat email yang telah berstatus `sent` lebih dari 30 hari guna menjaga kebersihan storage database.
+
+---
+
+## 📋 Fase 14: Deep Product Analytics — User Explorer & Activity Timeline View *(Fitur Baru)*
+
+Memberikan visibilitas 360 derajat terhadap perilaku setiap pengguna aplikasi:
+
+- [ ] **1. User Explorer Directory (`/app/projects/[projectId]/users`)**:
+  - Daftar seluruh user / pelanggan yang terlacak berdasarkan `distinct_id`.
+  - Pencarian cepat berdasarkan ID, email, atau atribut first-seen / last-seen.
+  - Ringkasan metrik per-user: Total events, session count, dan properti user profil (`identify()` payload).
+- [ ] **2. Vertical Interactive Activity Timeline**:
+  - Visualisasi kronologis vertikal seluruh event yang dilakukan oleh user terpilih (misal: `signup` $\rightarrow$ `dashboard_viewed` $\rightarrow$ `plan_upgraded`).
+  - Drawer inspeksi detail payload properties dan timestamp presisi per-event.
+
+---
+
+## 📋 Fase 15: Ingestion Intelligence — Client Fingerprinting & Geo-IP/Device Breakdown *(Fitur Baru)*
+
+Pengayaan metadata event otomatis tanpa membebani developer klien:
+
+- [ ] **1. Server-Side Client Enrichment**:
+  - Deteksi otomatis Geo-IP (Negara, Kota) dari IP remote klien tanpa menyimpan IP sensitif secara permanen.
+  - Parser User-Agent otomatis untuk mengekstrak Browser (Chrome/Safari/Firefox), Sistem Operasi (macOS/Windows/Linux/iOS/Android), dan Form-Factor Device (Desktop/Mobile/Tablet).
+  - Injeksi otomatis metadata enrichment ke kolom `properties` (`$geo_country`, `$device_type`, `$os`, `$browser`).
+- [ ] **2. Demographic & Device Analytics Widgets**:
+  - Komponen visual donat & bar chart distribusi Device dan Peta Negara di overview dashboard proyek.
+
+---
+
+## 📋 Fase 16: Enterprise Data Portability — Automated Cloud Storage Sync (S3/R2/GCS) *(Fitur Baru)*
+
+Mencegah *vendor lock-in* dan memberikan kebebasan akses data bagi tim data warehouse / BI:
+
+- [ ] **1. Scheduled Data Batch Exporter**:
+  - Background export job harian/mingguan yang mengekspor seluruh raw event ke format terkompresi `JSONL.gz` atau `Apache Parquet`.
+  - Integrasi multi-cloud storage: AWS S3, Cloudflare R2, dan Google Cloud Storage via S3-compatible API.
+- [ ] **2. Storage Integration Settings UI**:
+  - Menu konfigurasi bucket storage di `/app/projects/[projectId]/settings` dengan validasi kredensial dan tes koneksi langsung.
