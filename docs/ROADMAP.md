@@ -316,8 +316,50 @@ Mengoptimalkan throughput kueri analitik berat pada skala data jutaan event:
 
 Mencegah hilangnya event di browser saat terjadi network drop atau penutupan tab secara tiba-tiba:
 
-- [ ] **1. LocalStorage Fallback Queue**:
-  - Penyimpanan event sementara ke storage browser klien jika network offline, dan auto-flush saat koneksi pulih.
-- [ ] **2. Beacon API Integration**:
-  - Pemanggilan `navigator.sendBeacon` pada event `beforeunload` agar payload terakhir tetap terkirim saat tab ditutup.
+- [ ] **1. Pluggable Local Storage Engine (`IndexedDB` / `localStorage` / `Memory`)**:
+  - Penyimpanan event asinkron ke storage browser klien jika network offline, dengan auto-sync instan saat event `online` terdeteksi.
+- [ ] **2. Beacon API & Page Lifecycle Unload**:
+  - Pemanggilan `fetch(..., { keepalive: true })` atau `navigator.sendBeacon` pada event `visibilitychange` / `pagehide` agar payload terakhir tetap terkirim saat tab ditutup.
+
+---
+
+## 📋 Fase 21: Kinetiq Rebranding & Documentation Decoupling *(Public Release Prep)*
+
+Rebranding menyeluruh ke nama **Kinetiq** dan restrukturisasi dokumentasi (`apps/docs`) agar memisahkan secara ketat panduan **Self-Hosted Community Edition** dengan kapabilitas **Managed Cloud Platform**:
+
+- [ ] **1. Project Rebranding to Kinetiq**:
+  - Rebranding identitas nama aplikasi dari `streampulse` / `tilik` menjadi **`Kinetiq`** (Open-Source Real-Time Event Telemetry & Product Analytics Engine).
+  - Update branding SDK menjadi `@kinetiq/sdk` (dengan alias backwards compatibility untuk `@tilik/sdk`).
+- [ ] **2. Documentation Taxonomy Decoupling (`apps/docs`)**:
+  - Pemisahan navigasi Astro Starlight:
+    - **Kinetiq Self-Hosted (Community Edition)**: 1-Click Docker Quickstart, Environment Variables, Reverse Proxy (Nginx/Caddy), Backup/Restore TimescaleDB, Hardware Sizing, REST API reference.
+    - **Kinetiq Cloud (Enterprise / SaaS)**: Quotas & Pricing, Midtrans/Stripe Billing, Platform Superadmin Ops (`/ops`), Multi-Tenant RBAC Invites, Emergency 2FA & Impersonation.
+  - Sembunyikan endpoint internal superadmin (`/api/v1/ops/*`) dari dokumentasi publik self-hosted.
+
+---
+
+## 📋 Fase 22: Codebase Splitting & Self-Hosted Engine Sanitization *(Public Release Prep)*
+
+Menyiapkan distribusi open-source self-hosted yang aman dan bersih dari kode/rahasia monetisasi cloud:
+
+- [ ] **1. Automated Sanitization Script (`scripts/export-self-hosted.sh`)**:
+  - Script otomatis untuk mengekstrak core ingestion, worker, timescaleDB storage, analytics dashboard, dan SDK ke direktori distribusi mandiri.
+  - Pengecualian mutlak (*exclusion rules*): Hapus kode billing (`apps/api/internal/billing`, Midtrans/Stripe), modul superadmin backoffice (`apps/api/internal/superadmin`, portal `/ops`), dan audit internal platform.
+- [ ] **2. Self-Hosted Packaging & Standalone Verification**:
+  - Verifikasi file `docker-compose.yml` 1-click self-hosted (TimescaleDB, Redis, Kinetiq API, Kinetiq Web) dapat berjalan sukses dari nol tanpa dependensi cloud.
+  - Health check & automated regression test pada distribusi self-hosted hasil sanitasi.
+
+---
+
+## 📋 Fase 23: Public Repository Provisioning & 1-Click Open-Source Release *(Public Release)*
+
+Mempublikasikan Kinetiq ke komunitas open-source global:
+
+- [ ] **1. New Public GitHub Repository Provisioning (`agpprastyo/kinetiq`)**:
+  - Inisialisasi repository publik baru dengan commit history bersih (clean initial commit tanpa commit audit/rahasia masa lalu).
+  - README.md interaktif kelas dunia: Badges, Architecture Diagram, 1-Click Deploy button, Demo GIF, dan Benchmark Comparison vs PostHog/Mixpanel.
+- [ ] **2. Automated Release Workflow & Container Registry**:
+  - GitHub Actions CI/CD untuk build dan publish Docker Image publik ke GitHub Container Registry (`ghcr.io/agpprastyo/kinetiq-api`, `ghcr.io/agpprastyo/kinetiq-web`).
+  - Pembuatan GitHub Release `v1.0.0` (Community Edition).
+
 
