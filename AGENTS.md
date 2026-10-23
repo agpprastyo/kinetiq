@@ -3,6 +3,13 @@
 ## Agent Roles & Worktree Directives
 - **Direct Reference**: [`docs/MULTI_AGENT_STANDARDS.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/Pentest/docs/MULTI_AGENT_STANDARDS.md)
 
+### 0. Core Dev Agent (`Core Dev`)
+Jika bekerja di worktree `Core Dev` (`/home/agprastyo/streampulse-mvp`):
+- Mengonsumsi issue teknis dari `project-manager`.
+- Implementasi fitur/bugfix dengan siklus Strict TDD (Red $\rightarrow$ Green $\rightarrow$ Refactor).
+- Membuka Pull Request (PR) setelah seluruh checks lokal dan CI hijau.
+- **Larangan Ketat**: **DILARANG MERGE SENDIRI PR KE MASTER**. Hak dan wewenang squash-merge ke branch `master` dipegang secara eksklusif oleh agen `Code-Review` setelah proses approval selesai.
+
 ### 1. Project Manager Agent (`project-manager`)
 Jika bekerja di worktree `project-manager`:
 - **Wajib membaca panduan operasional**: `docs/PM_OPERATIONAL_GUIDE.md` dan `docs/MULTI_AGENT_STANDARDS.md`.
@@ -37,10 +44,10 @@ Jika bekerja di worktree `Code-Review`:
     1. **Spec Compliance**: Kesesuaian kode dengan Issue/PRD dari `project-manager`.
     2. **Standards & Safety**: TDD unit test lengkap, runtime strict `bun` (bukan npm/yarn), penanganan error & edge cases.
   - Memberikan feedback / Request Changes pada GitHub PR jika belum memenuhi standar.
-  - Melakukan approval dan squash-merge ke branch `master` saat CI checks telah hijau.
+  - **Eksklusivitas Penggabungan (Merge Authority)**: Satu-satunya agen yang berwenang melakukan approval dan eksekusi squash-merge (`gh pr merge --squash --delete-branch`) ke branch `master` saat CI checks telah hijau.
 - **Strict Boundary**:
   - **DILARANG** mengubah secara sepihak branch milik Core Dev tanpa koordinasi.
-  - Fokus pada evaluasi, feedback review, dan approval gating.
+  - Fokus pada evaluasi, feedback review, dan approval/merge gating.
 
 ### 5. Docs Agent (`docs`)
 Jika bekerja di worktree `docs` (`/home/agprastyo/orca/workspaces/streampulse-mvp/docs`):
