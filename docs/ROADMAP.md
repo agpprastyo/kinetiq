@@ -18,10 +18,10 @@
 | **Fase 4** | Cloud Monetization — Polymorphic Payment Gateway (Midtrans/Xendit + Stripe) & Redis Quota Enforcement | ✅ **SELESAI** | **100%** |
 | **Fase 5** | Resilience Backoffice, DLQ Inspector & 1-Click Replay Engine, PostgreSQL BRIN & Redis Stream Trimming | ✅ **SELESAI** | **100%** |
 | **Fase 6** | Tilik Mission Control — Dedicated `/ops` Portal, Multi-Staff Roles, Granular RBAC Permissions & Audit Logs | ✅ **SELESAI** | **100%** |
-| **Fase 7** | Platform Support Excellence — Live User Impersonation & Emergency 2FA Account Recovery | 🚀 **NEXT** | **0%** |
-| **Fase 8** | Advanced Product Analytics — User Retention Heatmap & N-Day/N-Week Cohort Matrix | 📋 **PLANNED** | **0%** |
-| **Fase 9** | Custom Dashboard Insights & Saved Charts (Widget Builder) | 📋 **PLANNED** | **0%** |
-| **Fase 10** | Automated Intelligence — Weekly Email Digest & Anomaly Traffic Drop Detector | 📋 **PLANNED** | **0%** |
+| **Fase 7** | Platform Support Excellence — Live User Impersonation & Emergency 2FA Account Recovery | ✅ **SELESAI** | **100%** |
+| **Fase 8** | Advanced Product Analytics — User Retention Heatmap & N-Day/N-Week Cohort Matrix | ✅ **SELESAI** | **100%** |
+| **Fase 9** | Custom Dashboard Insights & Saved Charts (Widget Builder) | ✅ **SELESAI** | **100%** |
+| **Fase 10** | Automated Intelligence — Weekly Email Digest & Anomaly Traffic Drop Detector | 🚀 **NEXT** | **0%** |
 
 ---
 
@@ -127,48 +127,48 @@ Pusat kendali operasional platform yang diisolasi secara ketat di portal `/ops` 
 
 ---
 
-## 🚀 Fase 7: Platform Support Excellence — Live Impersonation & Emergency 2FA Recovery *(0% NEXT)*
+## ✅ Fase 7: Platform Support Excellence — Live Impersonation & Emergency 2FA Recovery *(100% SELESAI)*
 
 Menyempurnakan kapabilitas customer support internal di portal `/ops`:
 
-- [ ] **1. Better-Auth Admin Impersonation (`admin.impersonateUser`)**:
+- [x] **1. Better-Auth Admin Impersonation (`admin.impersonateUser`)**:
   - Endpoint backend untuk meng-generate impersonation session token ke tenant tertentu tanpa membocorkan kata sandi.
   - Tombol *"Impersonate Tenant"* di daftar tenant `/ops` yang memungkinkan platform staff membuka dashboard tenant dengan banner peringatan audit visual (*"You are currently impersonating [User] - Audit Logging Active"*).
   - Mekanisme 1-Click Stop Impersonation untuk kembali ke `/ops`.
-- [ ] **2. Emergency 2FA Account Recovery**:
+- [x] **2. Emergency 2FA Account Recovery**:
   - Tombol aksi darurat di portal staff untuk me-reset 2FA bagi user yang kehilangan Authenticator app & recovery codes setelah verifikasi identitas manual.
   - Pencatatan otomatis ke `platform_audit_logs` dengan alasan reset wajib diisi.
 
 ---
 
-## 📋 Fase 8: Advanced Product Analytics — User Retention Heatmap & Cohort Matrix *(0% PLANNED)*
+## ✅ Fase 8: Advanced Product Analytics — User Retention Heatmap & Cohort Matrix *(100% SELESAI)*
 
 Meningkatkan kedalaman analisis produk ke level enterprise (setara Mixpanel/PostHog):
 
-- [ ] **1. Backend Cohort Retention Engine (`apps/api/internal/analytics`)**:
+- [x] **1. Backend Cohort Retention Engine (`apps/api/internal/analytics`)**:
   - SQL kueri efisien untuk menghitung N-Day (Day 0, 1, 7, 14, 30) dan N-Week retention rate berdasarkan `distinct_id` / `user_id`.
   - Definisi initial event (misal: `signup` atau `app_opened`) vs return event (misal: `feature_used` atau `purchase`).
   - Endpoint REST API: `GET /api/v1/projects/:projectId/analytics/retention`.
-- [ ] **2. Retention Heatmap Grid UI**:
+- [x] **2. Retention Heatmap Grid UI**:
   - Tabel matriks kohort interaktif di halaman proyek dashboard (`/app/projects/[projectId]`) dengan degradasi warna emerald (gradien intensitas persentase retensi).
   - Filter rentang tanggal dan segmentasi kohort (Harian / Mingguan).
 
 ---
 
-## 📋 Fase 9: Custom Dashboard Insights & Saved Charts (Widget Builder) *(0% PLANNED)*
+## ✅ Fase 9: Custom Dashboard Insights & Saved Charts (Widget Builder) *(100% SELESAI)*
 
 Memberikan fleksibilitas bagi pengguna untuk menyusun metrik dashboard sesuai kebutuhan bisnis spesifik:
 
-- [ ] **1. Schema & Backend Custom Widgets**:
+- [x] **1. Schema & Backend Custom Widgets**:
   - Tabel `project_insights` / `custom_widgets` (nama widget, tipe visualisasi: bar/line/metric, aggregation: count/unique/sum, target event, dan filter properti).
   - CRUD REST API: `GET/POST/PUT/DELETE /api/v1/projects/:projectId/insights`.
-- [ ] **2. Interactive Widget Builder UI**:
+- [x] **2. Interactive Widget Builder UI**:
   - Modal "Add Custom Insight / Widget" dengan live preview chart.
-  - Drag-and-drop / pin widget ke Bento dashboard proyek.
+  - Custom insight widget grid di Bento dashboard proyek (`/app/projects/[projectId]`) dengan auto-computed real-time values.
 
 ---
 
-## 📋 Fase 10: Automated Intelligence — Weekly Email Digest & Anomaly Traffic Drop Detector *(0% PLANNED)*
+## 🚀 Fase 10: Automated Intelligence — Weekly Email Digest & Anomaly Traffic Drop Detector *(0% NEXT)*
 
 Automasi notifikasi cerdas agar user tidak perlu setiap hari membuka dashboard:
 
