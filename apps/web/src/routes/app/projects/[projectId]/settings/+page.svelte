@@ -220,6 +220,22 @@
     }
   }
 
+  async function handleSnoozeAlertRule(ruleId: string, hours: number) {
+    try {
+      await api.snoozeAlertRule(projectId, ruleId, hours);
+      alertRules = await api.listAlertRules(projectId);
+      settingsMessage = {
+        type: "success",
+        text: hours > 0 ? `Alert rule snoozed for ${hours}h.` : "Alert rule snooze cancelled."
+      };
+    } catch (err: any) {
+      settingsMessage = {
+        type: "error",
+        text: toSafeUserMessage(err, "Failed to snooze alert rule.")
+      };
+    }
+  }
+
   const duplicateNameConflict = $derived(
     projectName.trim().length > 0 &&
       allProjects.some(
@@ -832,9 +848,22 @@
                       <span class="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
                         {rule.channel_type}
                       </span>
-                      {#if !rule.is_active}
+                      <!-- Status Badge -->
+                      {#if rule.status === "firing"}
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 animate-pulse">
+                          Firing
+                        </span>
+                      {:else if rule.status === "snoozed" || (rule.snoozed_until && new Date(rule.snoozed_until) > new Date())}
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                          Snoozed
+                        </span>
+                      {:else if !rule.is_active}
                         <span class="px-2 py-0.5 rounded-full text-[10px] bg-slate-500/10 text-slate-400">
                           Paused
+                        </span>
+                      {:else}
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                          Healthy
                         </span>
                       {/if}
                     </div>
@@ -844,10 +873,31 @@
                       <span>Kondisi: <code class="font-mono">{rule.condition} {rule.threshold_count}</code> dlm {rule.window_minutes}m</span>
                       <span>·</span>
                       <span>Cooldown: {rule.cooldown_minutes}m</span>
+                      {#if rule.snoozed_until && new Date(rule.snoozed_until) > new Date()}
+                        <span>·</span>
+                        <span class="text-amber-600 dark:text-amber-400 font-medium">
+                          Snooze sampai: {new Date(rule.snoozed_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      {/if}
                     </div>
                   </div>
 
-                  <div class="flex items-center gap-2 self-end sm:self-center">
+                  <div class="flex items-center gap-2 self-end sm:self-center flex-wrap">
+                    <!-- Snooze Selector Menu -->
+                    <select
+                      class="px-2 py-1 text-[11px] rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-secondary)] focus:outline-none focus:border-[var(--brand-primary)]"
+                      onchange={(e) => {
+                        const val = Number((e.target as HTMLSelectElement).value);
+                        handleSnoozeAlertRule(rule.id, val);
+                      }}
+                    >
+                      <option value="" disabled selected>Snooze...</option>
+                      <option value="1">Snooze 1h</option>
+                      <option value="6">Snooze 6h</option>
+                      <option value="24">Snooze 24h</option>
+                      <option value="0">Cancel Snooze</option>
+                    </select>
+
                     <Button
                       variant="secondary"
                       size="sm"

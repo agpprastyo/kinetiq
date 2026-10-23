@@ -19,6 +19,7 @@ type Service interface {
 	UpdateRule(ctx context.Context, rule AlertRule) (*AlertRule, error)
 	DeleteRule(ctx context.Context, ruleID uuid.UUID) error
 	TestRule(ctx context.Context, ruleID uuid.UUID) error
+	SnoozeRule(ctx context.Context, ruleID uuid.UUID, durationHours int) (*AlertRule, error)
 	EvaluateAndTrigger(ctx context.Context, rule AlertRule, currentCount int64, now time.Time)
 }
 
@@ -80,6 +81,15 @@ func (s *AlertingService) TestRule(ctx context.Context, ruleID uuid.UUID) error 
 	return s.dispatcher.DispatchRule(ctx, *rule, payload)
 }
 
+func (s *AlertingService) SnoozeRule(ctx context.Context, ruleID uuid.UUID, durationHours int) (*AlertRule, error) {
+	var snoozedUntil *time.Time
+	if durationHours > 0 {
+		until := time.Now().UTC().Add(time.Duration(durationHours) * time.Hour)
+		snoozedUntil = &until
+	}
+	return s.repo.SnoozeRule(ctx, ruleID, snoozedUntil)
+}
+
 // TrackEventAndEvaluate records event occurrence into a Redis sliding-window sorted set
 // and evaluates against active rules for the project.
 func (s *AlertingService) TrackEventAndEvaluate(ctx context.Context, projectID uuid.UUID, eventName string) error {
@@ -115,6 +125,11 @@ func (s *AlertingService) TrackEventAndEvaluate(ctx context.Context, projectID u
 			continue
 		}
 
+		// Snooze check: suppress evaluation if snoozed_until is still in the future
+		if rule.SnoozedUntil != nil && now.Before(*rule.SnoozedUntil) {
+			continue
+		}
+
 		windowSec := int64(rule.WindowMinutes * 60)
 		if windowSec <= 0 {
 			windowSec = 300 // default 5m
@@ -129,6 +144,9 @@ func (s *AlertingService) TrackEventAndEvaluate(ctx context.Context, projectID u
 
 		if EvaluateAlert(rule, count) {
 			s.EvaluateAndTrigger(ctx, rule, count, now)
+		} else if rule.Status == "firing" {
+			// Auto-recovery notification when count drops below breach threshold
+			s.triggerRecovery(ctx, rule, count, now)
 		}
 	}
 
@@ -186,4 +204,40 @@ func (s *AlertingService) EvaluateAndTrigger(ctx context.Context, rule AlertRule
 
 		_ = s.repo.UpdateLastTriggered(bgCtx, ruleUUID, triggerTime)
 	}(rule, payload, now)
+}
+
+func (s *AlertingService) triggerRecovery(ctx context.Context, rule AlertRule, currentCount int64, now time.Time) {
+	ruleUUID, err := uuid.Parse(rule.ID)
+	if err != nil {
+		return
+	}
+
+	payload := DispatchPayload{
+		RuleID:         rule.ID,
+		RuleName:       rule.Name,
+		ProjectID:      rule.ProjectID,
+		EventName:      rule.EventName,
+		Condition:      rule.Condition,
+		CurrentCount:   currentCount,
+		ThresholdCount: rule.ThresholdCount,
+		WindowMinutes:  rule.WindowMinutes,
+		TriggeredAt:    now.Format(time.RFC3339),
+		IsRecovery:     true,
+	}
+
+	go func(r AlertRule, p DispatchPayload) {
+		bgCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
+		if err := s.dispatcher.DispatchRule(bgCtx, r, p); err != nil {
+			s.logger.Error("failed to dispatch recovery notification",
+				slog.String("rule_id", r.ID),
+				slog.String("channel_type", r.ChannelType),
+				slog.String("error", err.Error()),
+			)
+			return
+		}
+
+		_ = s.repo.UpdateRuleStatus(bgCtx, ruleUUID, "healthy")
+	}(rule, payload)
 }

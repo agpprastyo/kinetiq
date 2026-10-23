@@ -19,6 +19,8 @@ type AlertRule struct {
 	IsActive        bool       `json:"is_active"`
 	CooldownMinutes int        `json:"cooldown_minutes"`
 	LastTriggeredAt *time.Time `json:"last_triggered_at,omitempty"`
+	SnoozedUntil    *time.Time `json:"snoozed_until,omitempty"`
+	Status          string     `json:"status"` // healthy, firing, snoozed
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 }

@@ -23,6 +23,8 @@ type Repository interface {
 	UpdateRule(ctx context.Context, rule AlertRule) (*AlertRule, error)
 	DeleteRule(ctx context.Context, ruleID uuid.UUID) error
 	UpdateLastTriggered(ctx context.Context, ruleID uuid.UUID, triggeredAt time.Time) error
+	UpdateRuleStatus(ctx context.Context, ruleID uuid.UUID, status string) error
+	SnoozeRule(ctx context.Context, ruleID uuid.UUID, snoozedUntil *time.Time) (*AlertRule, error)
 }
 
 type SQLRepository struct {
@@ -55,25 +57,30 @@ func (r *SQLRepository) CreateRule(ctx context.Context, rule AlertRule) (*AlertR
 	}
 
 	var created AlertRule
+	status := rule.Status
+	if status == "" {
+		status = "healthy"
+	}
 	err := r.pool.QueryRow(ctx, `
 		INSERT INTO alert_rules (
 			id, project_id, name, event_name, condition,
 			threshold_count, window_minutes, webhook_url, webhook_secret,
 			channel_type, telegram_chat_id, is_active, cooldown_minutes,
-			created_at, updated_at
+			snoozed_until, status, created_at, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, $8, $9,
 			$10, $11, $12, $13,
-			NOW(), NOW()
+			$14, $15, NOW(), NOW()
 		)
 		RETURNING id, project_id, name, event_name, condition,
 		          threshold_count, window_minutes, webhook_url, webhook_secret,
 		          channel_type, telegram_chat_id, is_active, cooldown_minutes,
-		          last_triggered_at, created_at, updated_at
+		          last_triggered_at, snoozed_until, status, created_at, updated_at
 	`, ruleID, rule.ProjectID, rule.Name, rule.EventName, rule.Condition,
 		rule.ThresholdCount, window, rule.WebhookURL, rule.WebhookSecret,
-		channelType, rule.TelegramChatID, rule.IsActive, cooldown).Scan(
+		channelType, rule.TelegramChatID, rule.IsActive, cooldown,
+		rule.SnoozedUntil, status).Scan(
 		&created.ID,
 		&created.ProjectID,
 		&created.Name,
@@ -88,6 +95,8 @@ func (r *SQLRepository) CreateRule(ctx context.Context, rule AlertRule) (*AlertR
 		&created.IsActive,
 		&created.CooldownMinutes,
 		&created.LastTriggeredAt,
+		&created.SnoozedUntil,
+		&created.Status,
 		&created.CreatedAt,
 		&created.UpdatedAt,
 	)
@@ -103,7 +112,7 @@ func (r *SQLRepository) GetRule(ctx context.Context, ruleID uuid.UUID) (*AlertRu
 		SELECT id, project_id, name, event_name, condition,
 		       threshold_count, window_minutes, webhook_url, webhook_secret,
 		       channel_type, telegram_chat_id, is_active, cooldown_minutes,
-		       last_triggered_at, created_at, updated_at
+		       last_triggered_at, snoozed_until, status, created_at, updated_at
 		FROM alert_rules
 		WHERE id = $1
 	`, ruleID).Scan(
@@ -121,6 +130,8 @@ func (r *SQLRepository) GetRule(ctx context.Context, ruleID uuid.UUID) (*AlertRu
 		&rule.IsActive,
 		&rule.CooldownMinutes,
 		&rule.LastTriggeredAt,
+		&rule.SnoozedUntil,
+		&rule.Status,
 		&rule.CreatedAt,
 		&rule.UpdatedAt,
 	)
@@ -138,7 +149,7 @@ func (r *SQLRepository) ListRules(ctx context.Context, projectID uuid.UUID) ([]A
 		SELECT id, project_id, name, event_name, condition,
 		       threshold_count, window_minutes, webhook_url, webhook_secret,
 		       channel_type, telegram_chat_id, is_active, cooldown_minutes,
-		       last_triggered_at, created_at, updated_at
+		       last_triggered_at, snoozed_until, status, created_at, updated_at
 		FROM alert_rules
 		WHERE project_id = $1
 		ORDER BY created_at DESC
@@ -166,6 +177,8 @@ func (r *SQLRepository) ListRules(ctx context.Context, projectID uuid.UUID) ([]A
 			&rule.IsActive,
 			&rule.CooldownMinutes,
 			&rule.LastTriggeredAt,
+			&rule.SnoozedUntil,
+			&rule.Status,
 			&rule.CreatedAt,
 			&rule.UpdatedAt,
 		); err != nil {
@@ -181,7 +194,7 @@ func (r *SQLRepository) ListActiveRulesForProject(ctx context.Context, projectID
 		SELECT id, project_id, name, event_name, condition,
 		       threshold_count, window_minutes, webhook_url, webhook_secret,
 		       channel_type, telegram_chat_id, is_active, cooldown_minutes,
-		       last_triggered_at, created_at, updated_at
+		       last_triggered_at, snoozed_until, status, created_at, updated_at
 		FROM alert_rules
 		WHERE project_id = $1 AND is_active = true
 	`, projectID)
@@ -208,6 +221,8 @@ func (r *SQLRepository) ListActiveRulesForProject(ctx context.Context, projectID
 			&rule.IsActive,
 			&rule.CooldownMinutes,
 			&rule.LastTriggeredAt,
+			&rule.SnoozedUntil,
+			&rule.Status,
 			&rule.CreatedAt,
 			&rule.UpdatedAt,
 		); err != nil {
@@ -256,7 +271,7 @@ func (r *SQLRepository) UpdateRule(ctx context.Context, rule AlertRule) (*AlertR
 		RETURNING id, project_id, name, event_name, condition,
 		          threshold_count, window_minutes, webhook_url, webhook_secret,
 		          channel_type, telegram_chat_id, is_active, cooldown_minutes,
-		          last_triggered_at, created_at, updated_at
+		          last_triggered_at, snoozed_until, status, created_at, updated_at
 	`, ruleUUID, rule.Name, rule.EventName, rule.Condition,
 		rule.ThresholdCount, window, rule.WebhookURL, rule.WebhookSecret,
 		channelType, rule.TelegramChatID, rule.IsActive, cooldown).Scan(
@@ -274,6 +289,8 @@ func (r *SQLRepository) UpdateRule(ctx context.Context, rule AlertRule) (*AlertR
 		&updated.IsActive,
 		&updated.CooldownMinutes,
 		&updated.LastTriggeredAt,
+		&updated.SnoozedUntil,
+		&updated.Status,
 		&updated.CreatedAt,
 		&updated.UpdatedAt,
 	)
@@ -300,8 +317,63 @@ func (r *SQLRepository) DeleteRule(ctx context.Context, ruleID uuid.UUID) error 
 func (r *SQLRepository) UpdateLastTriggered(ctx context.Context, ruleID uuid.UUID, triggeredAt time.Time) error {
 	_, err := r.pool.Exec(ctx, `
 		UPDATE alert_rules
-		SET last_triggered_at = $2
+		SET last_triggered_at = $2,
+		    status = 'firing'
 		WHERE id = $1
 	`, ruleID, triggeredAt)
 	return err
+}
+
+func (r *SQLRepository) UpdateRuleStatus(ctx context.Context, ruleID uuid.UUID, status string) error {
+	_, err := r.pool.Exec(ctx, `
+		UPDATE alert_rules
+		SET status = $2
+		WHERE id = $1
+	`, ruleID, status)
+	return err
+}
+
+func (r *SQLRepository) SnoozeRule(ctx context.Context, ruleID uuid.UUID, snoozedUntil *time.Time) (*AlertRule, error) {
+	status := "snoozed"
+	if snoozedUntil == nil {
+		status = "healthy"
+	}
+	var updated AlertRule
+	err := r.pool.QueryRow(ctx, `
+		UPDATE alert_rules
+		SET snoozed_until = $2,
+		    status = $3,
+		    updated_at = NOW()
+		WHERE id = $1
+		RETURNING id, project_id, name, event_name, condition,
+		          threshold_count, window_minutes, webhook_url, webhook_secret,
+		          channel_type, telegram_chat_id, is_active, cooldown_minutes,
+		          last_triggered_at, snoozed_until, status, created_at, updated_at
+	`, ruleID, snoozedUntil, status).Scan(
+		&updated.ID,
+		&updated.ProjectID,
+		&updated.Name,
+		&updated.EventName,
+		&updated.Condition,
+		&updated.ThresholdCount,
+		&updated.WindowMinutes,
+		&updated.WebhookURL,
+		&updated.WebhookSecret,
+		&updated.ChannelType,
+		&updated.TelegramChatID,
+		&updated.IsActive,
+		&updated.CooldownMinutes,
+		&updated.LastTriggeredAt,
+		&updated.SnoozedUntil,
+		&updated.Status,
+		&updated.CreatedAt,
+		&updated.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrAlertRuleNotFound
+		}
+		return nil, err
+	}
+	return &updated, nil
 }

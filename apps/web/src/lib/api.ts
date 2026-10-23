@@ -28,6 +28,8 @@ export interface AlertRule {
   is_active: boolean;
   cooldown_minutes: number;
   last_triggered_at?: string | null;
+  snoozed_until?: string | null;
+  status?: "healthy" | "firing" | "snoozed" | string;
   created_at: string;
   updated_at: string;
 }
@@ -399,6 +401,12 @@ export const api = {
   testAlertRule: (projectId: string, ruleId: string) =>
     request<{ tested: boolean; id: string }>(`/projects/${projectId}/alerts/${ruleId}/test`, {
       method: "POST",
+    }),
+
+  snoozeAlertRule: (projectId: string, ruleId: string, durationHours: number) =>
+    request<AlertRule>(`/projects/${projectId}/alerts/${ruleId}/snooze`, {
+      method: "POST",
+      body: JSON.stringify({ duration_hours: durationHours }),
     }),
 
   getProjectQuota: (projectId: string, signal?: AbortSignal) =>

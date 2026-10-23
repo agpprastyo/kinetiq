@@ -26,6 +26,10 @@ type CreateRuleRequest struct {
 	CooldownMinutes int    `json:"cooldown_minutes" validate:"min=1,max=1440"`
 }
 
+type SnoozeRuleRequest struct {
+	DurationHours int `json:"duration_hours" validate:"min=0,max=720"` // 0 to un-snooze
+}
+
 type Handler struct {
 	service    Service
 	projectSvc project.Service
@@ -280,6 +284,47 @@ func (h *Handler) TestRule(c *fiber.Ctx) error {
 	}
 
 	return response.Success(c, fiber.StatusOK, fiber.Map{"tested": true, "id": ruleID.String()})
+}
+
+// SnoozeRule temporarily silences alerts for a given rule
+func (h *Handler) SnoozeRule(c *fiber.Ctx) error {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
+	}
+
+	projectID, err := uuid.Parse(c.Params("projectID"))
+	if err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+	ruleID, err := uuid.Parse(c.Params("ruleID"))
+	if err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Rule not found")
+	}
+
+	proj, err := h.projectSvc.Get(c.UserContext(), userID, projectID)
+	if err != nil || proj == nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+	if strings.ToLower(proj.Role) == "viewer" {
+		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Viewers cannot snooze alert rules")
+	}
+
+	var req SnoozeRuleRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "INVALID_REQUEST_BODY", "Invalid JSON body")
+	}
+
+	updatedRule, err := h.service.SnoozeRule(c.UserContext(), ruleID, req.DurationHours)
+	if err != nil {
+		if errors.Is(err, ErrAlertRuleNotFound) {
+			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Alert rule not found")
+		}
+		h.logger.Error("failed to snooze alert rule", slog.String("error", err.Error()))
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to snooze alert rule")
+	}
+
+	return response.Success(c, fiber.StatusOK, updatedRule)
 }
 
 func isValidChannel(channel string) bool {

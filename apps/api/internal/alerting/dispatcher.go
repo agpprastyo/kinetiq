@@ -24,6 +24,7 @@ type DispatchPayload struct {
 	WindowMinutes  int    `json:"window_minutes,omitempty"`
 	TriggeredAt    string `json:"triggered_at,omitempty"`
 	IsTest         bool   `json:"is_test,omitempty"`
+	IsRecovery     bool   `json:"is_recovery,omitempty"`
 }
 
 type Dispatcher struct {
@@ -95,6 +96,8 @@ func (d *Dispatcher) dispatchSlack(ctx context.Context, webhookURL string, paylo
 	tag := "🚨 *[Tilik Alert Triggered]*"
 	if payload.IsTest {
 		tag = "🔔 *[Tilik Test Alert]*"
+	} else if payload.IsRecovery {
+		tag = "🟢 *[Tilik Alert Recovered]*"
 	}
 
 	slackBody := map[string]interface{}{
@@ -140,6 +143,9 @@ func (d *Dispatcher) dispatchDiscord(ctx context.Context, webhookURL string, pay
 	if payload.IsTest {
 		title = "🔔 Tilik Test Notification"
 		color = 1091561 // Emerald green
+	} else if payload.IsRecovery {
+		title = "🟢 Tilik Alert Recovered"
+		color = 5763719 // Green
 	}
 
 	discordBody := map[string]interface{}{
@@ -185,6 +191,8 @@ func (d *Dispatcher) dispatchTelegram(ctx context.Context, apiURLOrToken, chatID
 	title := "🚨 *Tilik Alert Triggered*"
 	if payload.IsTest {
 		title = "🔔 *Tilik Test Alert*"
+	} else if payload.IsRecovery {
+		title = "🟢 *Tilik Alert Recovered*"
 	}
 
 	text := fmt.Sprintf("%s\n\n*Rule:* %s\n*Event:* `%s`\n*Condition:* `%s`\n*Current Volume:* `%d` (Threshold: %d in %dm)\n*Triggered:* `%s`",

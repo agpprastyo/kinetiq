@@ -15,7 +15,11 @@
     Search,
     ChevronDown,
     ChevronRight,
-    ArrowLeft
+    ArrowLeft,
+    Copy,
+    Check,
+    Terminal,
+    Activity
   } from "lucide-svelte";
 
   const projectId = $derived(page.params.projectId as string);
@@ -27,13 +31,24 @@
   let disconnectFn: (() => void) | null = null;
   let expandedRows = $state<Record<string, boolean>>({});
 
+  // Developer Tooling: Copied visual feedback states
+  let copiedId = $state<string | null>(null);
+  let copiedCurlId = $state<string | null>(null);
+
+  // Rate Metric: Sliding window count for events received in the last 60 seconds
+  let eventTimestamps = $state<number[]>([]);
+  let eventsPerMinute = $state(0);
+  let rateInterval: any = null;
+
   let filteredEvents = $derived(
-    events.filter((e) =>
-      filterText.trim() === ""
-        ? true
-        : e.name.toLowerCase().includes(filterText.toLowerCase()) ||
-          (e.distinct_id && e.distinct_id.toLowerCase().includes(filterText.toLowerCase()))
-    )
+    events.filter((e) => {
+      const query = filterText.trim().toLowerCase();
+      if (!query) return true;
+      const matchName = e.name.toLowerCase().includes(query);
+      const matchDistinct = e.distinct_id ? e.distinct_id.toLowerCase().includes(query) : false;
+      const matchProps = e.properties ? JSON.stringify(e.properties).toLowerCase().includes(query) : false;
+      return matchName || matchDistinct || matchProps;
+    })
   );
 
   onMount(async () => {
@@ -44,11 +59,20 @@
     }
 
     startStream();
+
+    rateInterval = setInterval(() => {
+      const now = Date.now();
+      eventTimestamps = eventTimestamps.filter((t) => now - t <= 60000);
+      eventsPerMinute = eventTimestamps.length;
+    }, 1000);
   });
 
   onDestroy(() => {
     if (disconnectFn) {
       disconnectFn();
+    }
+    if (rateInterval) {
+      clearInterval(rateInterval);
     }
   });
 
@@ -59,6 +83,7 @@
     disconnectFn = connectLiveStream(projectId, (evt) => {
       if (!isPaused) {
         events = [evt, ...events.slice(0, 199)];
+        eventTimestamps = [...eventTimestamps, Date.now()];
       }
     });
   }
@@ -70,10 +95,46 @@
   function clearEvents() {
     events = [];
     expandedRows = {};
+    eventTimestamps = [];
+    eventsPerMinute = 0;
   }
 
   function toggleRow(id: string) {
     expandedRows[id] = !expandedRows[id];
+  }
+
+  async function copyRawJson(evt: LiveEvent, id: string, e: MouseEvent) {
+    e.stopPropagation();
+    const jsonStr = JSON.stringify(
+      {
+        event_name: evt.name,
+        distinct_id: evt.distinct_id,
+        properties: evt.properties || {},
+        timestamp: evt.timestamp,
+      },
+      null,
+      2
+    );
+    await navigator.clipboard.writeText(jsonStr);
+    copiedId = id;
+    setTimeout(() => {
+      if (copiedId === id) copiedId = null;
+    }, 2000);
+  }
+
+  async function copyAsCurl(evt: LiveEvent, id: string, e: MouseEvent) {
+    e.stopPropagation();
+    const payload = JSON.stringify({
+      event_name: evt.name,
+      distinct_id: evt.distinct_id || undefined,
+      properties: evt.properties || {},
+    });
+    const curl = `curl -X POST http://localhost:8080/api/v1/projects/${projectId}/events \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer <YOUR_API_KEY>" \\\n  -d '${payload}'`;
+    await navigator.clipboard.writeText(curl);
+    copiedCurlId = id;
+    setTimeout(() => {
+      if (copiedCurlId === id) copiedCurlId = null;
+    }, 2000);
   }
 </script>
 
@@ -101,6 +162,12 @@
 
     <!-- Live Status Pill & Action Buttons -->
     <div class="flex items-center gap-2.5">
+      <!-- Live Throughput Rate Gauge -->
+      <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-secondary)]">
+        <Activity class="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
+        <span>Rate: <strong class="text-[var(--text-primary)]">{eventsPerMinute}</strong>/min</span>
+      </div>
+
       <Badge variant={isPaused ? "amber" : "emerald"} pulse={!isPaused}>
         {isPaused ? "PAUSED" : "LIVE"}
       </Badge>
@@ -173,6 +240,7 @@
               <th class="px-4 py-3">Activity</th>
               <th class="px-4 py-3">User / Visitor</th>
               <th class="px-4 py-3">Details</th>
+              <th class="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-[var(--border-subtle)]">
@@ -180,7 +248,7 @@
               {@const rowId = evt.event_id || `${evt.timestamp}-${i}`}
               {@const isExpanded = !!expandedRows[rowId]}
               <tr
-                class="hover:bg-[var(--bg-surface-muted)] transition-colors cursor-pointer select-none"
+                class="hover:bg-[var(--bg-surface-muted)] transition-colors cursor-pointer select-none group"
                 onclick={() => toggleRow(rowId)}
               >
                 <td class="px-4 py-2.5 text-[var(--text-muted)]">
@@ -202,15 +270,73 @@
                 <td class="px-4 py-2.5 text-[var(--text-muted)] truncate max-w-md">
                   {JSON.stringify(evt.properties || {})}
                 </td>
+                <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button
+                      type="button"
+                      title="Copy Raw JSON"
+                      onclick={(e) => copyRawJson(evt, rowId, e)}
+                      class="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent hover:border-[var(--border-subtle)] transition-all cursor-pointer"
+                    >
+                      {#if copiedId === rowId}
+                        <Check class="w-3.5 h-3.5 text-emerald-500" />
+                      {:else}
+                        <Copy class="w-3.5 h-3.5" />
+                      {/if}
+                    </button>
+                    <button
+                      type="button"
+                      title="Copy as cURL"
+                      onclick={(e) => copyAsCurl(evt, rowId, e)}
+                      class="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] border border-transparent hover:border-[var(--border-subtle)] transition-all cursor-pointer"
+                    >
+                      {#if copiedCurlId === rowId}
+                        <Check class="w-3.5 h-3.5 text-emerald-500" />
+                      {:else}
+                        <Terminal class="w-3.5 h-3.5" />
+                      {/if}
+                    </button>
+                  </div>
+                </td>
               </tr>
 
               {#if isExpanded}
                 <tr class="bg-[var(--bg-surface-muted)]/60 border-t border-[var(--border-subtle)]">
-                  <td colspan="5" class="px-6 py-4">
+                  <td colspan="6" class="px-6 py-4">
                     <div class="p-3.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-2">
                       <div class="flex items-center justify-between text-[11px] text-[var(--text-muted)] pb-1 border-b border-[var(--border-subtle)]">
                         <span>Activity Details</span>
-                        <span>ID: {evt.event_id || "-"}</span>
+                        <div class="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onclick={(e) => copyRawJson(evt, rowId, e)}
+                            class="inline-flex items-center gap-1 text-[var(--brand-primary)] hover:underline cursor-pointer"
+                          >
+                            {#if copiedId === rowId}
+                              <Check class="w-3 h-3 text-emerald-500" />
+                              <span>Copied JSON</span>
+                            {:else}
+                              <Copy class="w-3 h-3" />
+                              <span>Copy JSON</span>
+                            {/if}
+                          </button>
+                          <span>•</span>
+                          <button
+                            type="button"
+                            onclick={(e) => copyAsCurl(evt, rowId, e)}
+                            class="inline-flex items-center gap-1 text-[var(--brand-primary)] hover:underline cursor-pointer"
+                          >
+                            {#if copiedCurlId === rowId}
+                              <Check class="w-3 h-3 text-emerald-500" />
+                              <span>Copied cURL</span>
+                            {:else}
+                              <Terminal class="w-3 h-3" />
+                              <span>Copy cURL</span>
+                            {/if}
+                          </button>
+                          <span>•</span>
+                          <span>ID: {evt.event_id || "-"}</span>
+                        </div>
                       </div>
                       <JsonViewer
                         value={{

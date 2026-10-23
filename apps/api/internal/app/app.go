@@ -151,6 +151,7 @@ func SetupWithContainer(c *Container) *fiber.App {
 		protected.Put("/projects/:projectID/alerts/:ruleID", c.AlertingHandler.UpdateRule)
 		protected.Delete("/projects/:projectID/alerts/:ruleID", c.AlertingHandler.DeleteRule)
 		protected.Post("/projects/:projectID/alerts/:ruleID/test", c.AlertingHandler.TestRule)
+		protected.Post("/projects/:projectID/alerts/:ruleID/snooze", c.AlertingHandler.SnoozeRule)
 	}
 
 	// Protected billing & quota endpoints

@@ -210,6 +210,12 @@ func (m *mockAlertRepo) DeleteRule(ctx context.Context, ruleID uuid.UUID) error 
 func (m *mockAlertRepo) UpdateLastTriggered(ctx context.Context, ruleID uuid.UUID, triggeredAt time.Time) error {
 	return nil
 }
+func (m *mockAlertRepo) UpdateRuleStatus(ctx context.Context, ruleID uuid.UUID, status string) error {
+	return nil
+}
+func (m *mockAlertRepo) SnoozeRule(ctx context.Context, ruleID uuid.UUID, snoozedUntil *time.Time) (*alerting.AlertRule, error) {
+	return nil, nil
+}
 
 func TestAlertingServiceEvaluation(t *testing.T) {
 	repo := &mockAlertRepo{
