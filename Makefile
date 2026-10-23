@@ -148,6 +148,12 @@ lint:
 	@cd apps/web && bun run check && bun run build
 	@echo "Web check passed."
 
+test-e2e:
+	@echo "Running Security & API Regression E2E Suite..."
+	@bash scripts/run-e2e-pntc.sh
+	@echo "Running Interactive Browser E2E Suite via Orca CLI..."
+	@bash scripts/run-browser-e2e.sh
+
 clean:
 	docker compose down -v
 

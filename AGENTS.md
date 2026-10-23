@@ -1,8 +1,36 @@
 # Project Guidelines & Rules
 
+## Agent Role & Boundary in this Worktree (`QA-test`)
+- **Direct Reference**: [`docs/MULTI_AGENT_STANDARDS.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/QA-test/docs/MULTI_AGENT_STANDARDS.md)
+- **Role**: **QA-Test Agent**
+- **Responsibilities**:
+  1. Melakukan verifikasi fungsional, regresi, dan integritas rute UI setelah PR di-merge ke `origin/master`.
+  2. Menjalankan pengujian Browser E2E menggunakan **Orca CLI Browser** (`orca tab create`, `orca goto`, `orca snapshot`, `orca click`, `orca eval`).
+  3. Memastikan **zero unhandled network error (401/403/500)** pada console dan network fetch di setiap rute dashboard (`/app/settings`, `/app/projects`, dll).
+  4. Mendokumentasikan temuan cacat/bug baru ke GitHub Issues (`gh issue create`) dan memperbarui matriks PNTC (`docs/PNTC_E2E_MATRIX.md`).
+- **Strict Boundaries (Pantangan)**:
+  - ❌ **DILARANG** mengubah atau merefaktor kode logika bisnis/fitur (`apps/api`, `apps/auth`, `apps/web`). Perbaikan kode adalah tanggung jawab agen `Core Dev`.
+  - ❌ **DILARANG** melakukan security offensive/exploit mendalam (itu adalah tanggung jawab agen `pentest`).
+
 ## Package Manager & JavaScript/TypeScript Runtime Rule
 - **ALWAYS use `bun`** for all JavaScript and TypeScript execution, testing, package management, and script running across the workspace (e.g., `bun run <script>`, `bun test`, `bun install`, `bun add <pkg>`, `bunx <cmd>`).
 - **NEVER use `npm`, `pnpm`, or `yarn`** directly in shell commands or scripts.
   - For `apps/web`: Use `bun run check`, `bun run build`, `bun test`, `bun dev`.
   - For `apps/auth`: Use `bun test`, `bunx tsc --noEmit`, `bun run src/index.ts`.
   - For `packages/sdk`: Use `bun test`, `bun run build`.
+
+## Post-Merge QA & E2E Protocol (Mandatory on master update)
+Setiap kali ada commit/merge baru ke `origin/master`, AI Agent penguji **WAJIB** mengikuti protokol berikut:
+1. **Generate / Update PNTC (Positive & Negative Test Cases)**:
+   - Analisis `git diff` dari commit terakhir yang di-merge.
+   - Buat skenario PNTC spesifik untuk fitur/bugfix baru tersebut dan tambahkan ke `docs/PNTC_E2E_MATRIX.md`.
+2. **Regression & Quality Gate**:
+   - Jalankan `make lint`, `make test-unit`, dan `make test-component` untuk memastikan tidak ada fungsionalitas lama yang rusak (*zero regression*).
+3. **Execute E2E Testing via Docker Compose**:
+   - Jalankan stack terisolasi: `make e2e-up`
+   - Eksekusi security & API regression test: `bash scripts/run-e2e-pntc.sh`
+   - Eksekusi Browser E2E menggunakan Orca CLI Browser workflow (`orca goto`, `orca snapshot`, `orca click`) untuk navigasi tab, form submission, dan verifikasi zero network error (`401/403/500`) pada rute interaktif (`/app/settings`, `/app/projects`, dll).
+   - Bersihkan stack setelah pengujian: `make e2e-down`
+4. **Report Results**:
+   - Dokumentasikan hasil eksekusi (PASS/FAIL, latency, status code) ke dalam laporan QA.
+

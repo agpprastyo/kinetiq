@@ -45,6 +45,7 @@ services:
       DATABASE_URL: "postgres://streampulse:streampulse@postgres:5432/streampulse?sslmode=disable"
       BETTER_AUTH_SECRET: "e2e-secret-key-must-be-at-least-32-chars-long"
       BETTER_AUTH_URL: "http://auth:3001"
+      AUTH_INTERNAL_SECRET: "e2e-secret-key-must-be-at-least-32-chars-long"
       WEB_ORIGIN: "http://localhost:5173"
     ports:
       - "3001:3001"
@@ -71,10 +72,12 @@ services:
     environment:
       APP_ENV: "production"
       PORT: "8080"
-      DB_URL: "postgres://streampulse:streampulse@postgres:5432/streampulse?sslmode=disable"
-      REDIS_ADDR: "redis:6379"
+      DATABASE_URL: "postgres://streampulse:streampulse@postgres:5432/streampulse?sslmode=disable"
+      REDIS_URL: "redis://redis:6379/0"
       AUTH_BASE_URL: "http://auth:3001"
-      JWT_SECRET: "e2e-secret-key-must-be-at-least-32-chars-long"
+      AUTH_INTERNAL_SECRET: "e2e-secret-key-must-be-at-least-32-chars-long"
+      PUBLIC_APP_URL: "http://localhost:5173"
+      WEB_ORIGIN: "http://localhost:5173"
     ports:
       - "8080:8080"
     healthcheck:
@@ -97,8 +100,8 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: "production"
-      DB_URL: "postgres://streampulse:streampulse@postgres:5432/streampulse?sslmode=disable"
-      REDIS_ADDR: "redis:6379"
+      DATABASE_URL: "postgres://streampulse:streampulse@postgres:5432/streampulse?sslmode=disable"
+      REDIS_URL: "redis://redis:6379/0"
 
   web:
     build:

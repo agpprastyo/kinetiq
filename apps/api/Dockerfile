@@ -1,5 +1,5 @@
 # Multi-stage Dockerfile for Tilik Go API & Worker
-FROM golang:1.25-alpine AS builder
+FROM golang:alpine AS builder
 
 WORKDIR /src
 RUN apk add --no-cache git ca-certificates
@@ -17,7 +17,6 @@ RUN apk add --no-cache ca-certificates tzdata
 
 COPY --from=builder /out/tilik-api /app/tilik-api
 COPY --from=builder /out/tilik-worker /app/tilik-worker
-COPY migrations /app/migrations
 
 EXPOSE 8080
 CMD ["/app/tilik-api"]
