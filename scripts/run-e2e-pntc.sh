@@ -183,7 +183,7 @@ record_result "ING-N01" "Ingestion" "Ingest tanpa header Authorization" "401" "$
 
 # ING-N02: Ingest invalid API key
 read -r CODE LAT <<< $(run_req "POST" "$API_URL/api/v1/ingest" '{"event_id":"evt-n02","event_name":"page_view"}' "Content-Type: application/json
-Authorization: Bearer sp_live_invalid_key_12345")
+Authorization: Bearer invalid-dummy-token")
 record_result "ING-N02" "Ingestion" "Ingest dengan API key palsu" "401" "$CODE" "$LAT"
 
 # ING-N03: Ingest malformed JSON body

@@ -1,4 +1,4 @@
-.PHONY: help run dev dev-all stop status seed run-auth run-api run-worker run-web infra-up infra-down clean test lint
+.PHONY: help run dev dev-all stop status seed run-auth run-api run-worker run-web infra-up infra-down clean test lint pentest
 
 help:
 	@echo "================================================================="
@@ -114,6 +114,9 @@ e2e-up:
 
 e2e-down:
 	docker compose -f docker-compose.e2e.yml down -v --remove-orphans
+
+pentest:
+	@bash scripts/run-pentest.sh
 
 loadtest-seed:
 	@bash loadtest/setup-seed.sh

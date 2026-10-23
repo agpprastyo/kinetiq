@@ -1,12 +1,12 @@
 # Project Guidelines & Rules
 
 ## Agent Roles & Worktree Directives
-- **Direct Reference**: [`docs/MULTI_AGENT_STANDARDS.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/MULTI_AGENT_STANDARDS.md)
+- **Direct Reference**: [`docs/MULTI_AGENT_STANDARDS.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/Pentest/docs/MULTI_AGENT_STANDARDS.md)
 
 ### 1. Project Manager Agent (`project-manager`)
 Jika bekerja di worktree `project-manager`:
-- **Wajib membaca panduan operasional**: [`docs/PM_OPERATIONAL_GUIDE.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/PM_OPERATIONAL_GUIDE.md) dan [`docs/MULTI_AGENT_STANDARDS.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/MULTI_AGENT_STANDARDS.md).
-- **Domain Kerja**: Analisis arsitektur, user stories, pemeliharaan [`docs/ROADMAP.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/ROADMAP.md), tiket GitHub Issue (`gh issue create`), dan papan [GitHub Project #8](https://github.com/users/agpprastyo/projects/8).
+- **Wajib membaca panduan operasional**: `docs/PM_OPERATIONAL_GUIDE.md` dan `docs/MULTI_AGENT_STANDARDS.md`.
+- **Domain Kerja**: Analisis arsitektur, user stories, pemeliharaan `docs/ROADMAP.md`, tiket GitHub Issue (`gh issue create`), dan papan [GitHub Project #8](https://github.com/users/agpprastyo/projects/8).
 - **Larangan Ketat**: Dilarang mengubah atau memodifikasi kode implementasi aplikasi (`apps/api`, `apps/auth`, `apps/web`, `packages/*`).
 
 ### 2. QA-Test Agent (`QA-test`)
@@ -17,12 +17,24 @@ Jika bekerja di worktree `QA-test`:
 - Mendokumentasikan temuan cacat/bug baru ke GitHub Issues (`gh issue create`) dan memperbarui matriks PNTC (`docs/PNTC_E2E_MATRIX.md`).
 - **Larangan Ketat**: Dilarang mengubah kode bisnis aplikasi atau melakukan offensive security testing mendalam.
 
+### 3. Pentest Agent (`Pentest`)
+Jika bekerja di worktree `Pentest`:
+- **Current Worktree**: `Pentest` (`/home/agprastyo/orca/workspaces/streampulse-mvp/Pentest`)
+- **Role & Responsibilities**:
+  - Melakukan security audit, verifikasi kerentanan OWASP Top 10 (Broken Access Control, IDOR, Privilege Escalation, Token/Secret Leakage, Rate Limiting/DoS).
+  - Validasi celah keamanan dan pelaporan temuan ke GitHub Issue dengan PoC lengkap dan terverifikasi.
+  - Membuat & memelihara dokumen workflow audit keamanan (`docs/PENTEST_WORKFLOW.md`) serta automated security regression test suites (`apps/auth/src/security-audit.test.ts`, `scripts/run-pentest.sh`, `make pentest`).
+- **Strict Boundary**:
+  - **DILARANG** mengubah business logic aplikasi (`apps/api`, `apps/auth`, `apps/web`) tanpa koordinasi. Ranah perbaikan kode fitur adalah milik `Core Dev`.
+  - Fokus murni pada verifikasi keamanan, audit, dan pelaporan.
+
 ## Package Manager & JavaScript/TypeScript Runtime Rule
 - **ALWAYS use `bun`** for all JavaScript and TypeScript execution, testing, package management, and script running across the workspace (e.g., `bun run <script>`, `bun test`, `bun install`, `bun add <pkg>`, `bunx <cmd>`).
 - **NEVER use `npm`, `pnpm`, or `yarn`** directly in shell commands or scripts.
   - For `apps/web`: Use `bun run check`, `bun run build`, `bun test`, `bun dev`.
   - For `apps/auth`: Use `bun test`, `bunx tsc --noEmit`, `bun run src/index.ts`.
   - For `packages/sdk`: Use `bun test`, `bun run build`.
+- For Go API (`apps/api`): Gunakan `go test` dan jalankan `gofmt` sebelum commit.
 
 ## Post-Merge QA & E2E Protocol (Mandatory on master update for QA Agent)
 Setiap kali ada commit/merge baru ke `origin/master`, AI Agent penguji **WAJIB** mengikuti protokol berikut:
