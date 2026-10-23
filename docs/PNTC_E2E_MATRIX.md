@@ -379,5 +379,21 @@ Matriks ini mencakup **14 Domain Arsitektur** dengan total **200 Skenario Penguj
 | `INT-N03` | **N** | Check anomaly tanpa parameter `event_name` | `GET /api/v1/projects/:id/intelligence/anomaly` | HTTP `400 Bad Request`, `MISSING_EVENT_NAME` |
 | `INT-N04` | **N** | Check anomaly dengan format project ID invalid | `GET /api/v1/projects/not-a-uuid/intelligence/anomaly?event_name=test` | HTTP `400 Bad Request`, `INVALID_PROJECT_ID` |
 
+---
+
+## 18. Transactional Mailer Engine & Outbox Reliability Dispatcher (`/internal/mailer`) - Phase 14
+
+| TC ID | Tipe | Skenario Pengujian | Target Komponen / Trigger | Expected Assertion |
+| :--- | :---: | :--- | :--- | :--- |
+| `MAIL-P01` | **P** | Dispatch email outbox pending secara sukses | `Dispatcher.DispatchBatch(ctx, 10)` dengan `status = 'pending'` | Item terkirim via provider, status berubah menjadi `'sent'`, `processed_at` tercatat |
+| `MAIL-P02` | **P** | Retry exponential backoff saat provider transient failure | Simulasi error SMTP/HTTP pada pengiriman pertama | `attempts` naik (+1), `status = 'pending'`, `next_retry_at` dijadwalkan dengan exponential delay |
+| `MAIL-P03` | **P** | Dead-lettering / failed terminal saat max attempts tercapai | Pengiriman gagal berulang kali hingga `attempts >= max_attempts` | `status = 'failed'`, `last_error` tercatat, tidak lagi diambil oleh poller normal |
+| `MAIL-P04` | **P** | Retention cleaner membersihkan outbox terkirim yang expired | `Cleaner.PurgeOldSentEmails(ctx, 30 days)` | Baris email dengan `status = 'sent'` lebih lama dari retensi berhasil dihapus |
+| `MAIL-P05` | **P** | Manual trigger force retry via ops portal | `POST /api/v1/ops/mailer/retry-failed` (Staff Session) | HTTP `200 OK`, `retried_count >= 0`, status kembali menjadi `'pending'` |
+| `MAIL-N01` | **N** | Dispatch outbox kosong atau tidak ada email pending | `Dispatcher.DispatchBatch(ctx, 10)` saat outbox kosong | `dispatched: 0`, tidak ada log error atau lock exception |
+| `MAIL-N02` | **N** | Manual force retry tanpa session staff | `POST /api/v1/ops/mailer/retry-failed` (Regular User Session) | HTTP `403 Forbidden`, `Tilik platform staff access required` |
+| `MAIL-N03` | **N** | Dispatcher menangani malformed recipient email | Outbox row dengan invalid email format | Gagal kirim tertangani gracefully tanpa membuat dispatcher thread panik |
+
+
 
 
