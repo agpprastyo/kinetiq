@@ -3,7 +3,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { authClient } from "$lib/auth-client";
-  import { api, type Project } from "$lib/api";
+  import { api, superadminApi, type Project } from "$lib/api";
   import { userStore, getUserAvatar } from "$lib/user.svelte";
   import type { LayoutProps } from "./$types";
   import Modal from "$lib/components/ui/Modal.svelte";
@@ -21,7 +21,8 @@
     Check,
     User,
     LayoutGrid,
-    Building2
+    Building2,
+    ShieldAlert
   } from "lucide-svelte";
 
   let { children }: LayoutProps = $props();
@@ -34,6 +35,38 @@
   let isProjectDropdownOpen = $state(false);
   let isSignOutModalOpen = $state(false);
   let signingOut = $state(false);
+
+  // Phase 7: Impersonation banner state
+  let impersonationData = $state<{ target: any; actor: any } | null>(null);
+
+  onMount(() => {
+    try {
+      const targetStr = sessionStorage.getItem("tilik_impersonated_target");
+      const actorStr = sessionStorage.getItem("tilik_impersonated_by");
+      if (targetStr && actorStr) {
+        impersonationData = {
+          target: JSON.parse(targetStr),
+          actor: JSON.parse(actorStr),
+        };
+      }
+    } catch (e) {
+      console.warn("Failed to parse impersonation session data", e);
+    }
+  });
+
+  async function handleStopImpersonation() {
+    try {
+      await superadminApi.stopImpersonating();
+      sessionStorage.removeItem("tilik_impersonated_target");
+      sessionStorage.removeItem("tilik_impersonated_by");
+      window.location.href = "/ops";
+    } catch (e) {
+      console.error("Failed to stop impersonation", e);
+      sessionStorage.removeItem("tilik_impersonated_target");
+      sessionStorage.removeItem("tilik_impersonated_by");
+      window.location.href = "/ops";
+    }
+  }
 
   async function refreshProjects() {
     try {
@@ -135,6 +168,24 @@
   </div>
 {:else if user}
   <div class="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] font-sans">
+    {#if impersonationData}
+      <!-- Impersonation Warning Banner -->
+      <div class="relative z-[60] bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 text-zinc-950 px-4 py-2 text-xs font-mono font-medium shadow-md flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 overflow-hidden">
+          <ShieldAlert class="w-4 h-4 shrink-0 text-zinc-950 animate-pulse" />
+          <span class="truncate">
+            <strong>[IMPERSONATION MODE]</strong> You are viewing this workspace as <span class="underline font-bold">{impersonationData.target.email}</span>. Operator actions are audited.
+          </span>
+        </div>
+        <button
+          onclick={handleStopImpersonation}
+          class="shrink-0 px-3 py-1 rounded-lg bg-zinc-950 text-amber-400 hover:bg-black font-bold text-[11px] transition-all cursor-pointer shadow-sm"
+        >
+          Exit to /ops
+        </button>
+      </div>
+    {/if}
+
     <!-- Top Bar: Fixed at top, full-width flush header -> Smoothly morphs into Floating Glassmorphism Pill on scroll -->
     <div
       class="fixed top-0 inset-x-0 z-50 pointer-events-none transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] {isScrolled

@@ -35,6 +35,9 @@ type TenantDetail struct {
 	CurrentMonthUsage int64     `json:"current_month_usage"`
 	UsagePercentage   float64   `json:"usage_percentage"`
 	TotalProjects     int       `json:"total_projects"`
+	OwnerUserID       string    `json:"owner_user_id"`
+	OwnerEmail        string    `json:"owner_email"`
+	TwoFactorEnabled  bool      `json:"two_factor_enabled"`
 	CreatedAt         time.Time `json:"created_at"`
 }
 

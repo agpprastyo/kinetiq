@@ -49,6 +49,16 @@ async function requireSessionUser(c: any) {
   if (!session || !session.user) {
     return null;
   }
+  // Ensure platform staff flags from user table are up to date
+  const staffRes = await pool.query(
+    `SELECT "isPlatformStaff", "staffRole", "platformRoleId" FROM "user" WHERE "id" = $1`,
+    [session.user.id]
+  );
+  if (staffRes.rows.length > 0) {
+    (session.user as any).isPlatformStaff = Boolean(staffRes.rows[0].isPlatformStaff);
+    (session.user as any).staffRole = staffRes.rows[0].staffRole;
+    (session.user as any).platformRoleId = staffRes.rows[0].platformRoleId;
+  }
   return session;
 }
 
@@ -483,6 +493,185 @@ app.post("/api/ops/staff/revoke", async (c) => {
   } catch (err: any) {
     console.error("[Ops Revoke Staff Error]", err);
     return c.json({ error: { message: "Unable to revoke staff access." } }, 500);
+  }
+});
+
+// Emergency 2FA Account Recovery (Ops Superadmin / Support)
+app.post("/api/ops/users/:userId/reset-2fa", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff) {
+    return c.json({ error: { message: "Platform staff access required." } }, 403);
+  }
+
+  const targetUserId = c.req.param("userId");
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+    if (!reason) {
+      return c.json({ error: { message: "A mandatory justification reason is required for emergency 2FA reset." } }, 400);
+    }
+
+    // 1. Reset user flag
+    const updateRes = await pool.query(
+      `UPDATE "user" SET "twoFactorEnabled" = FALSE, "updatedAt" = NOW() WHERE "id" = $1 RETURNING "id", "email"`,
+      [targetUserId]
+    );
+    if (updateRes.rows.length === 0) {
+      return c.json({ error: { message: "Target user not found." } }, 404);
+    }
+
+    // 2. Remove twoFactor table entries
+    await pool.query(`DELETE FROM "twoFactor" WHERE "userId" = $1`, [targetUserId]);
+
+    // 3. Log into platform_audit_logs
+    const ipAddress = c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "127.0.0.1";
+    const userAgent = c.req.header("user-agent") || "unknown";
+    const auditDetails = JSON.stringify({
+      message: `Emergency 2FA Reset performed for user ${updateRes.rows[0].email}`,
+      targetEmail: updateRes.rows[0].email,
+      reason,
+    });
+    await pool.query(
+      `INSERT INTO platform_audit_logs (actor_id, actor_email, action, target_type, target_id, details, ip_address, user_agent, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, NOW())`,
+      [
+        session.user.id,
+        session.user.email,
+        "EMERGENCY_2FA_RESET",
+        "user",
+        targetUserId,
+        auditDetails,
+        ipAddress,
+        userAgent,
+      ]
+    );
+
+    return c.json({
+      status: "ok",
+      userId: targetUserId,
+      twoFactorReset: true,
+      message: "Two-factor authentication successfully deactivated for user.",
+    });
+  } catch (err: any) {
+    console.error("[Ops Emergency 2FA Reset Error]", err);
+    return c.json({ error: { message: "Failed to reset two-factor authentication." } }, 500);
+  }
+});
+
+// Live Tenant Impersonation (Ops Platform Staff)
+app.post("/api/ops/impersonate", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff) {
+    return c.json({ error: { message: "Platform staff access required." } }, 403);
+  }
+
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const targetUserId = body?.userId;
+    if (!targetUserId) {
+      return c.json({ error: { message: "Target userId is required for impersonation." } }, 400);
+    }
+
+    const targetUserRes = await pool.query(`SELECT "id", "name", "email", "role", "isPlatformStaff" FROM "user" WHERE "id" = $1`, [targetUserId]);
+    if (targetUserRes.rows.length === 0) {
+      return c.json({ error: { message: "Target user not found." } }, 404);
+    }
+    const targetUser = targetUserRes.rows[0];
+
+    // Log into platform_audit_logs
+    const ipAddress = c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "127.0.0.1";
+    const userAgent = c.req.header("user-agent") || "unknown";
+    const auditDetails = JSON.stringify({
+      message: `Staff ${session.user.email} initiated impersonation of ${targetUser.email}`,
+      targetEmail: targetUser.email,
+      actorEmail: session.user.email,
+    });
+    await pool.query(
+      `INSERT INTO platform_audit_logs (actor_id, actor_email, action, target_type, target_id, details, ip_address, user_agent, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, NOW())`,
+      [
+        session.user.id,
+        session.user.email,
+        "USER_IMPERSONATION_STARTED",
+        "user",
+        targetUserId,
+        auditDetails,
+        ipAddress,
+        userAgent,
+      ]
+    );
+
+    return c.json({
+      status: "ok",
+      impersonating: true,
+      targetUser: {
+        id: targetUser.id,
+        name: targetUser.name,
+        email: targetUser.email,
+      },
+      actor: {
+        id: session.user.id,
+        email: session.user.email,
+      },
+    });
+  } catch (err: any) {
+    console.error("[Ops Impersonation Error]", err);
+    return c.json({ error: { message: "Failed to initiate user impersonation." } }, 500);
+  }
+});
+
+app.post("/api/ops/stop-impersonating", async (c) => {
+  const session = await requireSessionUser(c);
+  if (!session) {
+    return c.json({ error: { message: "Unauthorized" } }, 401);
+  }
+  const userRecord = session.user as any;
+  if (!userRecord.isPlatformStaff) {
+    return c.json({ error: { message: "Platform staff access required." } }, 403);
+  }
+
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const targetUserId = body?.targetUserId || session.user.id;
+
+    // Log stop impersonation
+    const ipAddress = c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "127.0.0.1";
+    const userAgent = c.req.header("user-agent") || "unknown";
+    const auditDetails = JSON.stringify({
+      message: `Staff ${session.user.email} stopped impersonation`,
+      actorEmail: session.user.email,
+    });
+    await pool.query(
+      `INSERT INTO platform_audit_logs (actor_id, actor_email, action, target_type, target_id, details, ip_address, user_agent, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, NOW())`,
+      [
+        session.user.id,
+        session.user.email,
+        "USER_IMPERSONATION_ENDED",
+        "user",
+        targetUserId,
+        auditDetails,
+        ipAddress,
+        userAgent,
+      ]
+    );
+
+    return c.json({
+      status: "ok",
+      stopped: true,
+      message: "Impersonation session concluded.",
+    });
+  } catch (err: any) {
+    console.error("[Ops Stop Impersonation Error]", err);
+    return c.json({ error: { message: "Failed to conclude user impersonation." } }, 500);
   }
 });
 

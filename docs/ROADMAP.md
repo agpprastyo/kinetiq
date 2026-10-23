@@ -3,7 +3,7 @@
 **Brand Identity:** **Tilik** *(Jawa/Indonesia: Mengamati dengan teliti, menengok, menginspeksi)*  
 **SDK & Key Identity:** `@tilik/sdk` | `tilik.track()` | API Key Prefix: `tlk_live_<prefix>_<secret>`  
 **Target Business Model:** Dual-Distribution (**100% Feature-Complete Open-Source Self-Hosted** + **Managed Cloud SaaS**)  
-**Last Updated:** 2026-10-18
+**Last Updated:** 2026-10-23
 
 ---
 
@@ -17,7 +17,11 @@
 | **Fase 3** | End-to-End Alerting Engine (Slack/Discord/Telegram/Webhook) & Real-Time Onboarding Detector | ✅ **SELESAI** | **100%** |
 | **Fase 4** | Cloud Monetization — Polymorphic Payment Gateway (Midtrans/Xendit + Stripe) & Redis Quota Enforcement | ✅ **SELESAI** | **100%** |
 | **Fase 5** | Resilience Backoffice, DLQ Inspector & 1-Click Replay Engine, PostgreSQL BRIN & Redis Stream Trimming | ✅ **SELESAI** | **100%** |
-| **Fase 6** | Tilik Mission Control — Platform Owner Control Plane (Live Ingestion EPS, Tenant Directory, Quota Overrides, Impersonation & Financials) | 🚀 **IN PROGRESS** | **0%** |
+| **Fase 6** | Tilik Mission Control — Dedicated `/ops` Portal, Multi-Staff Roles, Granular RBAC Permissions & Audit Logs | ✅ **SELESAI** | **100%** |
+| **Fase 7** | Platform Support Excellence — Live User Impersonation & Emergency 2FA Account Recovery | 🚀 **NEXT** | **0%** |
+| **Fase 8** | Advanced Product Analytics — User Retention Heatmap & N-Day/N-Week Cohort Matrix | 📋 **PLANNED** | **0%** |
+| **Fase 9** | Custom Dashboard Insights & Saved Charts (Widget Builder) | 📋 **PLANNED** | **0%** |
+| **Fase 10** | Automated Intelligence — Weekly Email Digest & Anomaly Traffic Drop Detector | 📋 **PLANNED** | **0%** |
 
 ---
 
@@ -99,34 +103,78 @@
 
 ---
 
-## 🚀 Fase 6: Tilik Mission Control — Platform Owner Control Plane *(0% IN PROGRESS)*
+## ✅ Fase 6: Tilik Mission Control & Dedicated Platform Ops (`/ops`) *(100% SELESAI)*
 
-Pusat kendali internal khusus **Pemilik Platform (Platform Owner / Founder)** untuk memonitor, mengaudit, dan mengintervensi operasional SaaS secara terpusat di `/app/admin`:
+Pusat kendali operasional platform yang diisolasi secara ketat di portal `/ops` dengan dukungan multi-staff roles dan granular CRUD permissions:
 
-- [ ] **1. Real-Time Platform Vitals & Ingestion Telemetry**:
+- [x] **1. Real-Time Platform Vitals & Ingestion Telemetry**:
   - Live Ingestion Velocity (Throughput EPS - Events Per Second) di seluruh platform.
   - Redis Stream saturation & worker consumer group lag status (`events:stream`).
-  - PostgreSQL pool health (Acquired, Idle, Max Connections) dan perkiraan ukuran database global.
-  - Endpoint backend: `GET /api/v1/admin/overview`.
-- [ ] **2. Tenant & Multi-Organization Governance**:
+  - PostgreSQL pool health (Acquired, Idle, Max Connections) dan estimasi ukuran database global (`GET /api/v1/admin/overview`).
+- [x] **2. Tenant & Multi-Organization Governance**:
   - Global tenant browser (seluruh workspace, owners, dan proyek).
-  - Proyek dengan traffic tertinggi (mendeteksi *spikes* dan *noisy neighbor*).
-  - Force-Pause / Resume proyek bermasalah langsung oleh platform owner.
-  - Endpoint backend: `GET /api/v1/admin/tenants`, `POST /api/v1/admin/projects/:id/force-pause`.
-- [ ] **3. Quota Overrides, Rate Limit Bypasses & Abuse Shield**:
-  - Manual monthly quota override per workspace untuk pelanggan enterprise / pilot trial tanpa perlu transaksi checkout.
-  - Custom data retention assignment.
-  - Endpoint backend: `PATCH /api/v1/admin/tenants/:orgId/quota`.
-- [ ] **4. Global Financial Ledger & Revenue Analytics**:
-  - Total omzet bulanan (split IDR via Midtrans & USD via Stripe).
-  - Monitoring transaksi pending, settled, expired, atau failed.
-  - Manual payment reconciliation activator (menandai transaksi paid secara darurat jika webhook gateway terputus).
-  - Endpoint backend: `GET /api/v1/admin/financials`, `POST /api/v1/admin/financials/reconcile/:id`.
-- [ ] **5. Security, User Impersonation & Audit Trail**:
-  - Better-Auth Admin Impersonation (`admin.impersonateUser`): masuk ke dashboard tenant sebagai user terkait untuk investigasi customer support tanpa membocorkan kata sandi.
-  - Reset 2FA darurat untuk user yang kehilangan authenticator & recovery key.
-  - Audit Trail Log: mencatat riwayat tindakan administratif internal (siapa mengubah apa, kapan, dan dari IP mana).
-  - Endpoint backend: `GET /api/v1/admin/audit-logs`, `POST /api/v1/admin/impersonate`.
-- [ ] **6. Dedicated Mission Control Web UI (`/app/admin`)**:
-  - Halaman command center mandiri bertema Emerald Command Grid, ticker status EPS real-time, tab navigasi komprehensif, dan security badge bagi pemegang platform role `owner`/`admin`.
+  - Force-Pause / Resume proyek bermasalah langsung oleh platform staff (`POST /api/v1/admin/projects/:id/force-pause`).
+- [x] **3. Quota Overrides & Abuse Shield**:
+  - Manual monthly quota override per workspace untuk pelanggan enterprise / pilot trial (`PATCH /api/v1/admin/tenants/:orgId/quota`).
+- [x] **4. Global Financial Ledger & Revenue Reconciliation**:
+  - Total omzet bulanan (IDR Midtrans & USD Stripe).
+  - Monitoring transaksi pending, settled, expired, atau failed beserta manual payment reconciler (`POST /api/v1/admin/financials/reconcile/:id`).
+- [x] **5. Dedicated Security Architecture & Staff Portal (`/ops`)**:
+  - Portal terisolasi `/ops` dengan login terpisah (`/ops/login`).
+  - Multi-staff roles (`superadmin`, `support`, `billing`, `analyst`).
+  - Granular CRUD Custom Roles & Permissions builder untuk platform ops dan workspace teams.
+  - Platform Audit Trail: mencatat riwayat tindakan administratif internal (`platform_audit_logs`).
 
+---
+
+## 🚀 Fase 7: Platform Support Excellence — Live Impersonation & Emergency 2FA Recovery *(0% NEXT)*
+
+Menyempurnakan kapabilitas customer support internal di portal `/ops`:
+
+- [ ] **1. Better-Auth Admin Impersonation (`admin.impersonateUser`)**:
+  - Endpoint backend untuk meng-generate impersonation session token ke tenant tertentu tanpa membocorkan kata sandi.
+  - Tombol *"Impersonate Tenant"* di daftar tenant `/ops` yang memungkinkan platform staff membuka dashboard tenant dengan banner peringatan audit visual (*"You are currently impersonating [User] - Audit Logging Active"*).
+  - Mekanisme 1-Click Stop Impersonation untuk kembali ke `/ops`.
+- [ ] **2. Emergency 2FA Account Recovery**:
+  - Tombol aksi darurat di portal staff untuk me-reset 2FA bagi user yang kehilangan Authenticator app & recovery codes setelah verifikasi identitas manual.
+  - Pencatatan otomatis ke `platform_audit_logs` dengan alasan reset wajib diisi.
+
+---
+
+## 📋 Fase 8: Advanced Product Analytics — User Retention Heatmap & Cohort Matrix *(0% PLANNED)*
+
+Meningkatkan kedalaman analisis produk ke level enterprise (setara Mixpanel/PostHog):
+
+- [ ] **1. Backend Cohort Retention Engine (`apps/api/internal/analytics`)**:
+  - SQL kueri efisien untuk menghitung N-Day (Day 0, 1, 7, 14, 30) dan N-Week retention rate berdasarkan `distinct_id` / `user_id`.
+  - Definisi initial event (misal: `signup` atau `app_opened`) vs return event (misal: `feature_used` atau `purchase`).
+  - Endpoint REST API: `GET /api/v1/projects/:projectId/analytics/retention`.
+- [ ] **2. Retention Heatmap Grid UI**:
+  - Tabel matriks kohort interaktif di halaman proyek dashboard (`/app/projects/[projectId]`) dengan degradasi warna emerald (gradien intensitas persentase retensi).
+  - Filter rentang tanggal dan segmentasi kohort (Harian / Mingguan).
+
+---
+
+## 📋 Fase 9: Custom Dashboard Insights & Saved Charts (Widget Builder) *(0% PLANNED)*
+
+Memberikan fleksibilitas bagi pengguna untuk menyusun metrik dashboard sesuai kebutuhan bisnis spesifik:
+
+- [ ] **1. Schema & Backend Custom Widgets**:
+  - Tabel `project_insights` / `custom_widgets` (nama widget, tipe visualisasi: bar/line/metric, aggregation: count/unique/sum, target event, dan filter properti).
+  - CRUD REST API: `GET/POST/PUT/DELETE /api/v1/projects/:projectId/insights`.
+- [ ] **2. Interactive Widget Builder UI**:
+  - Modal "Add Custom Insight / Widget" dengan live preview chart.
+  - Drag-and-drop / pin widget ke Bento dashboard proyek.
+
+---
+
+## 📋 Fase 10: Automated Intelligence — Weekly Email Digest & Anomaly Traffic Drop Detector *(0% PLANNED)*
+
+Automasi notifikasi cerdas agar user tidak perlu setiap hari membuka dashboard:
+
+- [ ] **1. Weekly Performance Email Digest**:
+  - Background worker cron yang mengompilasi total event, top events, conversion rate funnel, dan kuota tersisa selama 7 hari terakhir.
+  - Template email HTML responsif yang dikirim ke Workspace Owner & Admin setiap Senin pagi via mailer outbox.
+- [ ] **2. Anomaly Traffic Drop Detector**:
+  - Deteksi penurunan drastis volume event (>50% drop dibandingkan rata-rata 3 hari terakhir di jam yang sama).
+  - Trigger instant alert ke channel Slack/Discord/Telegram untuk mencegah SDK mati atau integrasi frontend klien yang rusak.

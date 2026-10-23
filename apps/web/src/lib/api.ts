@@ -505,6 +505,9 @@ export interface TenantDetail {
   current_month_usage: number;
   usage_percentage: number;
   total_projects: number;
+  owner_user_id?: string;
+  owner_email?: string;
+  two_factor_enabled?: boolean;
   created_at: string;
 }
 
@@ -756,6 +759,53 @@ export const superadminApi = {
       throw new Error(err?.error?.message || "Failed to revoke staff role");
     }
     return res.json();
+  },
+
+  resetUser2FA: async (userId: string, reason: string) => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/ops/users/${userId}/reset-2fa`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to reset 2FA");
+    }
+    return res.json() as Promise<{ status: string; userId: string; twoFactorReset: boolean; message: string }>;
+  },
+
+  impersonateUser: async (userId: string) => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/ops/impersonate`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to initiate impersonation");
+    }
+    return res.json() as Promise<{
+      status: string;
+      impersonating: boolean;
+      targetUser: { id: string; name: string; email: string };
+      actor: { id: string; email: string };
+    }>;
+  },
+
+  stopImpersonating: async (targetUserId?: string) => {
+    const res = await fetch(`${AUTH_BASE_URL}/api/ops/stop-impersonating`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetUserId }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || "Failed to conclude impersonation");
+    }
+    return res.json() as Promise<{ status: string; stopped: boolean }>;
   },
 };
 

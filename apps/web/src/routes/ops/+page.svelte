@@ -374,6 +374,57 @@
     }
   }
 
+  // Phase 7: Impersonation & Emergency 2FA Handlers
+  let reset2FAModalOpen = $state(false);
+  let resetting2FA = $state(false);
+  let targetTenantFor2FA = $state<TenantDetail | null>(null);
+  let reset2FAReason = $state("");
+
+  function openReset2FAModal(tenant: TenantDetail) {
+    targetTenantFor2FA = tenant;
+    reset2FAReason = "";
+    reset2FAModalOpen = true;
+  }
+
+  async function handleExecuteReset2FA() {
+    if (!targetTenantFor2FA?.owner_user_id) return;
+    if (!reset2FAReason.trim()) {
+      setFeedback("error", "Mandatory justification reason is required for 2FA emergency reset.");
+      return;
+    }
+    resetting2FA = true;
+    try {
+      const res = await superadminApi.resetUser2FA(targetTenantFor2FA.owner_user_id, reset2FAReason.trim());
+      setFeedback("success", res.message || "2FA successfully deactivated.");
+      reset2FAModalOpen = false;
+      targetTenantFor2FA = null;
+      loadTenants();
+    } catch (e: any) {
+      setFeedback("error", e.message || "Failed to reset 2FA.");
+    } finally {
+      resetting2FA = false;
+    }
+  }
+
+  async function handleImpersonateTenant(tenant: TenantDetail) {
+    if (!tenant.owner_user_id) {
+      setFeedback("error", "No owner user associated with this workspace.");
+      return;
+    }
+    if (!confirm(`Enter impersonation mode for tenant owner "${tenant.owner_email || tenant.organization_name}"? All actions will be logged in the audit trail.`)) {
+      return;
+    }
+    try {
+      const res = await superadminApi.impersonateUser(tenant.owner_user_id);
+      // Store impersonation metadata in sessionStorage for layout banner
+      sessionStorage.setItem("tilik_impersonated_target", JSON.stringify(res.targetUser));
+      sessionStorage.setItem("tilik_impersonated_by", JSON.stringify(res.actor));
+      window.location.href = "/app";
+    } catch (e: any) {
+      setFeedback("error", e.message || "Failed to initiate impersonation.");
+    }
+  }
+
   onMount(() => {
     loadOverview();
   });
@@ -504,6 +555,8 @@
         newQuotaInput = t.monthly_event_quota;
         newPlanInput = t.plan;
       }}
+      onImpersonate={handleImpersonateTenant}
+      onEmergencyReset2FA={openReset2FAModal}
     />
   {/if}
 
@@ -783,6 +836,48 @@
         class="px-4 py-2 rounded-xl text-xs font-bold {projectActionStatus === 'paused' ? 'bg-rose-500 text-white hover:bg-rose-400' : 'bg-emerald-500 text-black hover:bg-emerald-400'} disabled:opacity-50 cursor-pointer"
       >
         {executingProjectAction ? "Executing..." : `Confirm ${projectActionStatus.toUpperCase()}`}
+      </button>
+    </div>
+  </div>
+</Modal>
+
+<!-- Modal: Emergency 2FA Reset -->
+<Modal
+  open={reset2FAModalOpen}
+  title="Emergency 2FA Account Recovery"
+  oncancel={() => (reset2FAModalOpen = false)}
+>
+  <div class="space-y-4 font-mono">
+    <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs leading-relaxed">
+      ⚠️ <strong>Emergency Security Action:</strong> This will instantly deactivate 2-factor authentication and clear all security keys for <strong>{targetTenantFor2FA?.owner_email}</strong>. Mandatory reason is recorded in platform audit logs.
+    </div>
+
+    <div class="space-y-1.5">
+      <label for="reset-2fa-reason" class="text-xs text-zinc-400">Mandatory Justification / Ticket ID</label>
+      <input
+        id="reset-2fa-reason"
+        type="text"
+        placeholder="e.g. Support ticket #1024 - User lost authenticator..."
+        bind:value={reset2FAReason}
+        class="w-full px-3.5 py-2 rounded-xl text-xs bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-rose-500"
+      />
+    </div>
+
+    <div class="flex items-center justify-end gap-2.5 pt-4 border-t border-zinc-800">
+      <button
+        type="button"
+        onclick={() => (reset2FAModalOpen = false)}
+        class="px-4 py-2 rounded-xl text-xs text-zinc-400 hover:text-white"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        onclick={handleExecuteReset2FA}
+        disabled={resetting2FA || !reset2FAReason.trim()}
+        class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-500 hover:bg-rose-400 text-white disabled:opacity-50 cursor-pointer"
+      >
+        {resetting2FA ? "Resetting..." : "Confirm Emergency Reset"}
       </button>
     </div>
   </div>

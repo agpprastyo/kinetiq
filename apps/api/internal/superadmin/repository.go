@@ -99,6 +99,9 @@ func (r *pgRepository) ListTenants(ctx context.Context, limit, offset int) ([]Te
 			o.plan, 
 			o."monthlyEventQuota",
 			o."createdAt",
+			COALESCE(u.id, '') AS owner_user_id,
+			COALESCE(u.email, '') AS owner_email,
+			COALESCE(u."twoFactorEnabled", false) AS two_factor_enabled,
 			COALESCE((
 				SELECT COUNT(*) 
 				FROM projects p 
@@ -120,6 +123,8 @@ func (r *pgRepository) ListTenants(ctx context.Context, limit, offset int) ([]Te
 				AND e.occurred_at >= date_trunc('month', NOW())
 			), 0) AS current_usage
 		FROM "organization" o
+		LEFT JOIN "member" m ON m."organizationId" = o.id AND m.role = 'owner'
+		LEFT JOIN "user" u ON u.id = m."userId"
 		ORDER BY o."createdAt" DESC
 		LIMIT $1 OFFSET $2;
 	`
@@ -140,6 +145,9 @@ func (r *pgRepository) ListTenants(ctx context.Context, limit, offset int) ([]Te
 			&t.Plan,
 			&t.MonthlyEventQuota,
 			&t.CreatedAt,
+			&t.OwnerUserID,
+			&t.OwnerEmail,
+			&t.TwoFactorEnabled,
 			&t.TotalProjects,
 			&t.CurrentMonthUsage,
 		)
