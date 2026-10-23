@@ -94,7 +94,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	ingestionService := ingestion.NewIngestionService(rdb, logger)
 	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, quotaEnforcer, logger, cfg.IngestionMaxBatchSize)
 
-	baseAnalyticsService := analytics.NewAnalyticsService(queries, logger)
+	baseAnalyticsService := analytics.NewAnalyticsService(pool, queries, logger)
 	cachedAnalyticsService := analytics.NewCachedAnalyticsService(baseAnalyticsService, rdb, logger)
 	analyticsHandler := analytics.NewHandler(cachedAnalyticsService, projectService, logger)
 	liveHandler := live.NewHandler(rdb, logger)

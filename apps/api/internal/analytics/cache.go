@@ -176,3 +176,31 @@ func (c *CachedAnalyticsService) GetPropertyBreakdown(ctx context.Context, proje
 
 	return resp, nil
 }
+
+func (c *CachedAnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID, from, to time.Time, firstEvent, returnEvent, granularity string) (*RetentionResponse, error) {
+	key := c.cacheKey(projectID, "retention", fmt.Sprintf("first=%s&return=%s&granularity=%s&from=%s&to=%s", firstEvent, returnEvent, granularity, from.UTC().Format(time.RFC3339), to.UTC().Format(time.RFC3339)))
+
+	if c.redis != nil {
+		if val, err := c.redis.Get(ctx, key).Result(); err == nil {
+			var resp RetentionResponse
+			if err := json.Unmarshal([]byte(val), &resp); err == nil {
+				observability.DefaultMetrics.CacheHit()
+				return &resp, nil
+			}
+		}
+	}
+	observability.DefaultMetrics.CacheMiss()
+
+	resp, err := c.underlying.GetRetention(ctx, projectID, from, to, firstEvent, returnEvent, granularity)
+	if err != nil {
+		return nil, err
+	}
+
+	if c.redis != nil {
+		if b, err := json.Marshal(resp); err == nil {
+			_ = c.redis.Set(ctx, key, string(b), c.ttl).Err()
+		}
+	}
+
+	return resp, nil
+}

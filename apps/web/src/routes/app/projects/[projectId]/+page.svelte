@@ -20,6 +20,7 @@
   import VolumeChart from "$lib/components/ui/VolumeChart.svelte";
   import FunnelVisualizer from "$lib/components/analytics/FunnelVisualizer.svelte";
   import PropertyBreakdown from "$lib/components/analytics/PropertyBreakdown.svelte";
+  import RetentionHeatmap from "$lib/components/analytics/RetentionHeatmap.svelte";
   import { copyToClipboard } from "$lib/utils";
   import {
     RefreshCw,
@@ -52,6 +53,8 @@
   let funnel = $state<FunnelData | null>(null);
   let breakdown = $state<BreakdownItem[]>([]);
   let quota = $state<ProjectQuota | null>(null);
+  let retention = $state<any>(null);
+  let retentionLoading = $state(false);
 
   let selectedRange = $state("24h");
   let funnelStep1 = $state("page_view");
@@ -201,6 +204,7 @@
       await Promise.all([
         loadFunnel(undefined, signal),
         loadBreakdown(breakdownEvent, breakdownProp, signal),
+        loadRetention(signal),
       ]);
     } catch (err: any) {
       if (err?.name === "AbortError" || signal.aborted) return;
@@ -249,6 +253,18 @@
     } finally {
       if (!signal?.aborted) {
         breakdownLoading = false;
+      }
+    }
+  }
+
+  async function loadRetention(signal?: AbortSignal) {
+    retentionLoading = true;
+    const { from, to } = getDateRange(selectedRange);
+    try {
+      retention = await api.getRetention(projectId, from, to, "signup", "app_opened", "day", signal).catch(() => null);
+    } finally {
+      if (!signal?.aborted) {
+        retentionLoading = false;
       }
     }
   }
@@ -848,6 +864,15 @@
       {breakdown}
       loading={breakdownLoading}
       onFetchBreakdown={(ev, prop) => loadBreakdown(ev, prop)}
+    />
+  </div>
+
+  <!-- Enterprise Analytics: User Retention & Cohort Heatmap Matrix -->
+  <div class="pt-2">
+    <RetentionHeatmap
+      data={retention}
+      loading={retentionLoading}
+      onRefresh={() => loadRetention()}
     />
   </div>
 </div>

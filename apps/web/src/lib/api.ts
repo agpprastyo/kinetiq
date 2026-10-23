@@ -121,6 +121,27 @@ export interface BreakdownItem {
   count: number;
 }
 
+export interface RetentionPeriod {
+  period: number;
+  count: number;
+  percentage: number;
+}
+
+export interface CohortItem {
+  cohort_date: string;
+  total_users: number;
+  periods: RetentionPeriod[];
+}
+
+export interface RetentionData {
+  granularity: string;
+  first_event: string;
+  return_event: string;
+  from: string;
+  to: string;
+  cohorts: CohortItem[];
+}
+
 export interface RotateKeyResponse {
   project: Project;
   api_key: string;
@@ -318,6 +339,20 @@ export const api = {
   ) =>
     request<BreakdownItem[]>(
       `/projects/${projectId}/analytics/breakdown?event_name=${encodeURIComponent(eventName)}&property=${encodeURIComponent(property)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}`,
+      { signal }
+    ),
+
+  getRetention: (
+    projectId: string,
+    from: string,
+    to: string,
+    firstEvent: string = "signup",
+    returnEvent: string = "app_opened",
+    granularity: "day" | "week" = "day",
+    signal?: AbortSignal
+  ) =>
+    request<RetentionData>(
+      `/projects/${projectId}/analytics/retention?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&first_event=${encodeURIComponent(firstEvent)}&return_event=${encodeURIComponent(returnEvent)}&granularity=${granularity}`,
       { signal }
     ),
 

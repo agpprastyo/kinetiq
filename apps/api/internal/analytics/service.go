@@ -9,17 +9,20 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	db "streampulse/db/sqlc"
 )
 
 type AnalyticsService struct {
+	pool    *pgxpool.Pool
 	queries *db.Queries
 	logger  *slog.Logger
 }
 
-func NewAnalyticsService(queries *db.Queries, logger *slog.Logger) *AnalyticsService {
+func NewAnalyticsService(pool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger) *AnalyticsService {
 	return &AnalyticsService{
+		pool:    pool,
 		queries: queries,
 		logger:  logger,
 	}
@@ -228,4 +231,140 @@ func (s *AnalyticsService) GetPropertyBreakdown(ctx context.Context, projectID u
 		}
 	}
 	return items, nil
+}
+
+func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID, from, to time.Time, firstEvent, returnEvent, granularity string) (*RetentionResponse, error) {
+	if granularity != "week" {
+		granularity = "day"
+	}
+	if firstEvent == "" {
+		firstEvent = "signup"
+	}
+	if returnEvent == "" {
+		returnEvent = "app_opened"
+	}
+
+	dateTrunc := "day"
+	maxPeriods := 8
+	if granularity == "week" {
+		dateTrunc = "week"
+		maxPeriods = 5
+	}
+
+	// 1. Query initial cohorts and total users
+	cohortQuery := fmt.Sprintf(`
+		WITH initial_cohort AS (
+			SELECT 
+				distinct_id,
+				date_trunc('%s', MIN(occurred_at))::date AS cohort_date
+			FROM events
+			WHERE project_id = $1 
+			  AND event_name = $2
+			  AND occurred_at >= $3 
+			  AND occurred_at <= $4
+			GROUP BY distinct_id
+		)
+		SELECT 
+			cohort_date,
+			COUNT(DISTINCT distinct_id) AS total_users
+		FROM initial_cohort
+		GROUP BY cohort_date
+		ORDER BY cohort_date ASC;
+	`, dateTrunc)
+
+	rows, err := s.pool.Query(ctx, cohortQuery, projectID, firstEvent, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query initial cohorts: %w", err)
+	}
+	defer rows.Close()
+
+	type cohortMeta struct {
+		date       time.Time
+		totalUsers int64
+	}
+	var metaList []cohortMeta
+	for rows.Next() {
+		var m cohortMeta
+		if err := rows.Scan(&m.date, &m.totalUsers); err != nil {
+			return nil, fmt.Errorf("failed to scan cohort meta: %w", err)
+		}
+		metaList = append(metaList, m)
+	}
+
+	cohortResults := make([]CohortItem, 0, len(metaList))
+
+	// 2. Query return event periods per cohort
+	for _, m := range metaList {
+		periods := make([]RetentionPeriod, maxPeriods)
+		for p := 0; p < maxPeriods; p++ {
+			periods[p] = RetentionPeriod{
+				Period:     p,
+				Count:      0,
+				Percentage: 0.0,
+			}
+		}
+
+		if m.totalUsers > 0 {
+			periods[0].Count = m.totalUsers
+			periods[0].Percentage = 100.0
+
+			periodQuery := fmt.Sprintf(`
+				WITH initial_cohort AS (
+					SELECT 
+						distinct_id,
+						date_trunc('%s', MIN(occurred_at))::date AS cohort_date
+					FROM events
+					WHERE project_id = $1 
+					  AND event_name = $2
+					  AND occurred_at >= $3 
+					  AND occurred_at <= $4
+					GROUP BY distinct_id
+					HAVING date_trunc('%s', MIN(occurred_at))::date = $5
+				),
+				activity AS (
+					SELECT 
+						e.distinct_id,
+						FLOOR(EXTRACT(EPOCH FROM (date_trunc('%s', e.occurred_at) - c.cohort_date)) / %d)::int AS period
+					FROM events e
+					JOIN initial_cohort c ON c.distinct_id = e.distinct_id
+					WHERE e.project_id = $1 
+					  AND e.event_name = $6
+					  AND e.occurred_at >= c.cohort_date
+				)
+				SELECT period, COUNT(DISTINCT distinct_id)
+				FROM activity
+				WHERE period > 0 AND period < %d
+				GROUP BY period
+				ORDER BY period ASC;
+			`, dateTrunc, dateTrunc, dateTrunc, map[string]int{"day": 86400, "week": 604800}[granularity], maxPeriods)
+
+			pRows, err := s.pool.Query(ctx, periodQuery, projectID, firstEvent, from, to, m.date, returnEvent)
+			if err == nil {
+				for pRows.Next() {
+					var pIdx int
+					var pCount int64
+					if err := pRows.Scan(&pIdx, &pCount); err == nil && pIdx < maxPeriods {
+						periods[pIdx].Count = pCount
+						periods[pIdx].Percentage = math.Round((float64(pCount)/float64(m.totalUsers))*10000.0) / 100.0
+					}
+				}
+				pRows.Close()
+			}
+		}
+
+		cohortResults = append(cohortResults, CohortItem{
+			CohortDate: m.date.Format("2006-01-02"),
+			TotalUsers: m.totalUsers,
+			Periods:    periods,
+		})
+	}
+
+	return &RetentionResponse{
+		Granularity: granularity,
+		FirstEvent:  firstEvent,
+		ReturnEvent: returnEvent,
+		From:        from.UTC().Format(time.RFC3339),
+		To:          to.UTC().Format(time.RFC3339),
+		Cohorts:     cohortResults,
+	}, nil
 }

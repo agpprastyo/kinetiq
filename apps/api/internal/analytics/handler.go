@@ -255,3 +255,24 @@ func (h *Handler) GetPropertyBreakdown(c *fiber.Ctx) error {
 
 	return response.Success(c, fiber.StatusOK, items)
 }
+
+func (h *Handler) GetRetention(c *fiber.Ctx) error {
+	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	firstEvent := strings.TrimSpace(c.Query("first_event", "signup"))
+	returnEvent := strings.TrimSpace(c.Query("return_event", "app_opened"))
+	granularity := strings.TrimSpace(c.Query("granularity", "day"))
+
+	res, err := h.analyticsService.GetRetention(c.UserContext(), projectID, from, to, firstEvent, returnEvent, granularity)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to compute retention", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+
+	return response.Success(c, fiber.StatusOK, res)
+}

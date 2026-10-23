@@ -51,10 +51,32 @@ type PropertyBreakdownItem struct {
 	Count int64  `json:"count"`
 }
 
+type RetentionPeriod struct {
+	Period     int     `json:"period"`
+	Count      int64   `json:"count"`
+	Percentage float64 `json:"percentage"`
+}
+
+type CohortItem struct {
+	CohortDate string            `json:"cohort_date"`
+	TotalUsers int64             `json:"total_users"`
+	Periods    []RetentionPeriod `json:"periods"`
+}
+
+type RetentionResponse struct {
+	Granularity string       `json:"granularity"`
+	FirstEvent  string       `json:"first_event"`
+	ReturnEvent string       `json:"return_event"`
+	From        string       `json:"from"`
+	To          string       `json:"to"`
+	Cohorts     []CohortItem `json:"cohorts"`
+}
+
 type Service interface {
 	GetSummary(ctx context.Context, projectID uuid.UUID, from, to time.Time) (*SummaryResponse, error)
 	GetTopEvents(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int) (*TopEventsResponse, error)
 	GetVolume(ctx context.Context, projectID uuid.UUID, from, to time.Time, interval string) (*VolumeResponse, error)
 	GetFunnel(ctx context.Context, projectID uuid.UUID, from, to time.Time, steps []string) (*FunnelResponse, error)
 	GetPropertyBreakdown(ctx context.Context, projectID uuid.UUID, eventName, property string, from, to time.Time, limit int) ([]PropertyBreakdownItem, error)
+	GetRetention(ctx context.Context, projectID uuid.UUID, from, to time.Time, firstEvent, returnEvent, granularity string) (*RetentionResponse, error)
 }
