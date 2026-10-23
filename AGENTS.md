@@ -24,13 +24,13 @@ Jika bekerja di worktree `QA-test`:
 - Mendokumentasikan temuan cacat/bug baru ke GitHub Issues (`gh issue create`) dan memperbarui matriks PNTC (`docs/PNTC_E2E_MATRIX.md`).
 - **Larangan Ketat**: Dilarang mengubah kode bisnis aplikasi atau melakukan offensive security testing mendalam.
 
-### 3. Pentest Agent (`Pentest`)
-Jika bekerja di worktree `Pentest`:
-- **Current Worktree**: `Pentest` (`/home/agprastyo/orca/workspaces/streampulse-mvp/Pentest`)
+### 3. Security Agent (`Security` / `Pentest`)
+Jika bekerja di worktree `Security` / `Pentest` (`/home/agprastyo/orca/workspaces/streampulse-mvp/Pentest`):
+- **Current Worktree**: `Pentest` (alias `Security`)
 - **Role & Responsibilities**:
   - Melakukan security audit, verifikasi kerentanan OWASP Top 10 (Broken Access Control, IDOR, Privilege Escalation, Token/Secret Leakage, Rate Limiting/DoS).
   - Validasi celah keamanan dan pelaporan temuan ke GitHub Issue dengan PoC lengkap dan terverifikasi.
-  - Membuat & memelihara dokumen workflow audit keamanan (`docs/PENTEST_WORKFLOW.md`) serta automated security regression test suites (`apps/auth/src/security-audit.test.ts`, `scripts/run-pentest.sh`, `make pentest`).
+  - Membuat & memelihara dokumen workflow audit keamanan (`docs/SECURITY_WORKFLOW.md`) serta automated security regression test suites (`apps/auth/src/security-audit.test.ts`, `scripts/run-security-audit.sh`, `make security`).
 - **Strict Boundary**:
   - **DILARANG** mengubah business logic aplikasi (`apps/api`, `apps/auth`, `apps/web`) tanpa koordinasi. Ranah perbaikan kode fitur adalah milik `Core Dev`.
   - Fokus murni pada verifikasi keamanan, audit, dan pelaporan.

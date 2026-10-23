@@ -1,6 +1,6 @@
-# Panduan Alur Kerja Audit & Verifikasi Keamanan (Pentest Workflow)
+# Panduan Alur Kerja Audit & Verifikasi Keamanan (Security Workflow)
 
-Dokumen ini adalah panduan standar audit keamanan (Security & Red Teaming Verification) pada platform **Tilik (`streampulse-mvp`)**. Tujuannya adalah memastikan setiap endpoint, komponen frontend, dan mekanisme multi-tenancy aman dari kerentanan kritis sesuai standar industri **OWASP Top 10**.
+Dokumen ini adalah panduan standar audit dan verifikasi keamanan (Security & Threat Verification) pada platform **Tilik (`streampulse-mvp`)**. Tujuannya adalah memastikan setiap endpoint, komponen frontend, dan mekanisme multi-tenancy aman dari kerentanan kritis sesuai standar industri **OWASP Top 10**.
 
 ---
 
@@ -47,7 +47,7 @@ Dokumen ini adalah panduan standar audit keamanan (Security & Red Teaming Verifi
 
 ## 2. Alur Pengujian & Verifikasi (Verification Pipeline)
 
-Pentest workflow mengintegrasikan metodologi **`cloudflare/security-audit-skill`** berbasis trust-boundary reconnaissance, coverage tracking ledger, serta cross-verification:
+Alur kerja keamanan (*Security Workflow*) mengintegrasikan metodologi **`cloudflare/security-audit-skill`** berbasis trust-boundary reconnaissance, coverage tracking ledger, serta cross-verification:
 
 ```
 [Tahap 1: Reconnaissance & Trust Boundary Mapping]
@@ -61,7 +61,7 @@ Pentest workflow mengintegrasikan metodologi **`cloudflare/security-audit-skill`
    ▼
 [Tahap 3: Disproof Loop & Validation]
    │  • Setiap potensi celah diverifikasi ulang (disproof attempt) guna mengeliminasi false positive
-   │  • Jalankan regression suite: `make pentest` & `bun test`
+   │  • Jalankan regression suite: `make security` & `bun test`
    ▼
 [Tahap 4: Structured Finding & Issue Reporting]
    │  • Buat format PoC terverifikasi (Affected Principal, Resource, Impact, Minimal Fix)
@@ -77,13 +77,16 @@ Pengujian keamanan regresi terotomatisasi dapat dijalankan melalui Makefile:
 
 ```bash
 # Menjalankan seluruh regression test keamanan
+make security
+
+# Alias backward compatibility
 make pentest
 ```
 
 Perintah di atas akan mengeksekusi test suite keamanan berbasis `bun test` untuk memverifikasi isolasi tenant, penolakan akses unprivileged, dan pencegahan kebocoran token.
 
 ### B. Cloudflare Security Audit Skill Integration
-Pentest Agent didukung oleh specialized skill **`security-audit`** (`~/.gemini/skills/security-audit`) dari Cloudflare:
+Security Agent didukung oleh specialized skill **`security-audit`** (`~/.gemini/skills/security-audit`) dari Cloudflare:
 - **Coverage Ledger**: Evaluasi cakupan pengujian codebase secara granular.
 - **Domain Modules**:
   - `DATA-ISOLATION-AND-LIFECYCLE.md` (Multi-tenant data leak, IDOR, session context)

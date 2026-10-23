@@ -9,11 +9,11 @@
 - **Target Release / Fase**: [Contoh: Fase 18 Enterprise Compliance]
 - **Owner (PM)**: `project-manager`
 - **Target Worktree**: `Core Dev`
-- **Audit Verification**: `Pentest` / `QA-test`
+- **Audit Verification**: `Security` / `QA-test`
 - **Priority**: `P0-Blocker` / `P1-High`
 
 ### Problem & Threat Vector
-[Deskripsi risiko keamanan, temuan audit pentest, potensi privilege escalation, atau kepatuhan compliance yang harus dipenuhi.]
+[Deskripsi risiko keamanan, temuan audit keamanan, potensi privilege escalation, atau kepatuhan compliance yang harus dipenuhi.]
 
 ---
 

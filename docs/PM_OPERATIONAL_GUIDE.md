@@ -30,9 +30,9 @@ Setiap kali sesi kerja PM dimulai atau user meminta pengecekan project:
      ```bash
      gh project item-list 8 --owner @me --format json
      ```
-   - Catat status item: mana yang berada di `Backlog / Specs`, `Todo`, `In Progress`, `QA & Verification`, `Security / Pentest`, `Docs & Release`, atau `Done`.
+   - Catat status item: mana yang berada di `Backlog / Specs`, `Todo`, `In Progress`, `QA & Verification`, `Security`, `Docs & Release`, atau `Done`.
 3. **Analisis Kebutuhan**:
-   - **Prioritas P0/P1**: Periksa issue kritis dari audit/pentest (misal Broken Access Control, Data Leakage).
+   - **Prioritas P0/P1**: Periksa issue kritis dari audit keamanan (misal Broken Access Control, Data Leakage).
    - **Next Sprint / Todo**: Pastikan item yang masuk kolom `Todo` memiliki deskripsi teknis, root-cause, file teridentifikasi, dan acceptance criteria yang jelas untuk `Core Dev`.
    - **Backlog**: Rumuskan tiket baru jika ada inisiatif fase roadmap baru yang perlu dipecah.
 
@@ -45,7 +45,7 @@ Papan proyek menggunakan 7 kolom status terstruktur:
 2. `Todo` (BLUE) – Spesifikasi sudah siap diimplementasikan oleh `Core Dev`.
 3. `In Progress (Coding)` (YELLOW) – Sedang dikerjakan via TDD oleh `Core Dev`.
 4. `QA & Verification` (ORANGE) – PR di-merge, diverifikasi oleh `qa-test`.
-5. `Security / Pentest` (PURPLE) – Audit keamanan oleh `pentest`.
+5. `Security` (PURPLE) – Audit keamanan oleh `Security` agent.
 6. `Docs & Release` (PINK) – Update docs, OpenAPI, dan changelog oleh `docs`.
 7. `Done` (GREEN) – Selesai, lulus seluruh gates.
 

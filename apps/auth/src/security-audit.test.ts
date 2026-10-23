@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import app from "./index";
 
-describe("Security Audit & Pentest Regression Suite (Issue #45)", () => {
+describe("Security Audit Regression Suite (Issue #45)", () => {
   const getAuthCookie = async (email: string) => {
     const res = await app.request("/api/auth/sign-up/email", {
       method: "POST",

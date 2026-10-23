@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# scripts/run-pentest.sh
-# Automated Security & Pentest Verification Suite for Tilik (streampulse-mvp)
+# scripts/run-security-audit.sh
+# Automated Security Verification Suite for Tilik (streampulse-mvp)
 
 set -e
 
 echo "================================================================="
-echo "  [Tilik Pentest] Running Security Audit & Verification Suite     "
+echo "  [Tilik Security] Running Security Audit & Verification Suite   "
 echo "================================================================="
 
 # 1. Verify apps/auth dependencies
@@ -36,5 +36,5 @@ fi
 
 echo ""
 echo "================================================================="
-echo "  [Tilik Pentest] Audit Complete. Check results above.           "
+echo "  [Tilik Security] Audit Complete. Check results above.          "
 echo "================================================================="

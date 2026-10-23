@@ -1,4 +1,4 @@
-.PHONY: help run dev dev-all stop status seed run-auth run-api run-worker run-web infra-up infra-down clean test lint pentest
+.PHONY: help run dev dev-all stop status seed run-auth run-api run-worker run-web infra-up infra-down clean test lint pentest security
 
 help:
 	@echo "================================================================="
@@ -13,6 +13,7 @@ help:
 	@echo "  make migrate-up   - Jalankan migrasi database SQL"
 	@echo "  make test         - Jalankan seluruh unit & component test"
 	@echo "  make lint         - Jalankan seluruh linter & typecheck (Go + Auth + Web)"
+	@echo "  make security     - Jalankan automated security audit regression suite"
 	@echo "  make docs-dev     - Jalankan portal web dokumentasi Astro Starlight (:4321)"
 	@echo "  make docs-build   - Build web portal dokumentasi produksi"
 	@echo "================================================================="
@@ -117,8 +118,10 @@ e2e-up:
 e2e-down:
 	docker compose -f docker-compose.e2e.yml down -v --remove-orphans
 
-pentest:
-	@bash scripts/run-pentest.sh
+security:
+	@bash scripts/run-security-audit.sh
+
+pentest: security
 
 loadtest-seed:
 	@bash loadtest/setup-seed.sh
