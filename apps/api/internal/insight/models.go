@@ -23,7 +23,7 @@ type CreateInsightRequest struct {
 	Title       string  `json:"title" validate:"required,min=1,max=100"`
 	ChartType   string  `json:"chart_type" validate:"required,oneof=metric bar line donut"`
 	EventName   string  `json:"event_name" validate:"required,min=1,max=100"`
-	Aggregation string  `json:"aggregation" validate:"required,oneof=count unique_users sum_property"`
+	Aggregation string  `json:"aggregation" validate:"required,oneof=count unique_users sum_property avg_property min_property max_property"`
 	PropertyKey *string `json:"property_key,omitempty"`
 }
 
@@ -31,6 +31,6 @@ type UpdateInsightRequest struct {
 	Title       *string `json:"title,omitempty" validate:"omitempty,min=1,max=100"`
 	ChartType   *string `json:"chart_type,omitempty" validate:"omitempty,oneof=metric bar line donut"`
 	EventName   *string `json:"event_name,omitempty" validate:"omitempty,min=1,max=100"`
-	Aggregation *string `json:"aggregation,omitempty" validate:"omitempty,oneof=count unique_users sum_property"`
+	Aggregation *string `json:"aggregation,omitempty" validate:"omitempty,oneof=count unique_users sum_property avg_property min_property max_property"`
 	PropertyKey *string `json:"property_key,omitempty"`
 }

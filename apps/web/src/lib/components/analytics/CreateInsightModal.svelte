@@ -20,7 +20,7 @@
   let title = $state("");
   let chartType = $state<"metric" | "bar" | "line" | "donut">("metric");
   let eventName = $state("");
-  let aggregation = $state<"count" | "unique_users" | "sum_property">("count");
+  let aggregation = $state<"count" | "unique_users" | "sum_property" | "avg_property" | "min_property" | "max_property">("count");
   let propertyKey = $state("");
   let submitting = $state(false);
   let error = $state("");
@@ -35,6 +35,9 @@
       error = "";
     }
   });
+
+  const isNumericPropertyAggregation = (agg: string) =>
+    ["sum_property", "avg_property", "min_property", "max_property"].includes(agg);
 
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
@@ -55,7 +58,7 @@
         chart_type: chartType,
         event_name: eventName.trim(),
         aggregation,
-        property_key: aggregation === "sum_property" ? (propertyKey.trim() || "amount") : undefined,
+        property_key: isNumericPropertyAggregation(aggregation) ? (propertyKey.trim() || "amount") : undefined,
       });
       onClose();
     } catch (err: any) {
@@ -136,6 +139,9 @@
               <option value="count">Total Occurrence (Count)</option>
               <option value="unique_users">Unique Users (Distinct ID)</option>
               <option value="sum_property">Sum of Property Value</option>
+              <option value="avg_property">Average of Property Value</option>
+              <option value="min_property">Min Property Value</option>
+              <option value="max_property">Max Property Value</option>
             </select>
           </div>
         </div>
@@ -168,7 +174,7 @@
           {/if}
         </div>
 
-        {#if aggregation === "sum_property"}
+        {#if isNumericPropertyAggregation(aggregation)}
           <div>
             <label for="insight-prop-key" class="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
               Property Key (Numeric JSON field)

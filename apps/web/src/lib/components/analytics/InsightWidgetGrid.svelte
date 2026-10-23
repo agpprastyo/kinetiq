@@ -60,6 +60,12 @@
         return "Unique Users";
       case "sum_property":
         return `Sum (${prop || "amount"})`;
+      case "avg_property":
+        return `Avg (${prop || "amount"})`;
+      case "min_property":
+        return `Min (${prop || "amount"})`;
+      case "max_property":
+        return `Max (${prop || "amount"})`;
       default:
         return "Total Events (Count)";
     }

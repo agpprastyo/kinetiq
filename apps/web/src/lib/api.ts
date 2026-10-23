@@ -883,7 +883,7 @@ export interface ProjectInsight {
   title: string;
   chart_type: "metric" | "bar" | "line" | "donut";
   event_name: string;
-  aggregation: "count" | "unique_users" | "sum_property";
+  aggregation: "count" | "unique_users" | "sum_property" | "avg_property" | "min_property" | "max_property";
   property_key?: string;
   computed_value: number;
   created_at: string;
@@ -894,7 +894,7 @@ export interface CreateInsightPayload {
   title: string;
   chart_type: "metric" | "bar" | "line" | "donut";
   event_name: string;
-  aggregation: "count" | "unique_users" | "sum_property";
+  aggregation: "count" | "unique_users" | "sum_property" | "avg_property" | "min_property" | "max_property";
   property_key?: string;
 }
 

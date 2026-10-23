@@ -120,6 +120,45 @@ func (r *pgRepository) ComputeValue(ctx context.Context, projectID uuid.UUID, ev
 		var val float64
 		err := r.pool.QueryRow(ctx, query, projectID, eventName).Scan(&val)
 		return val, err
+	case "avg_property":
+		prop := "amount"
+		if propertyKey != nil && *propertyKey != "" {
+			prop = *propertyKey
+		}
+		query = fmt.Sprintf(`
+			SELECT COALESCE(AVG((properties->>'%s')::numeric), 0)::float8
+			FROM events
+			WHERE project_id = $1 AND event_name = $2 AND (properties->>'%s') ~ '^-?[0-9]+(\.[0-9]+)?$';
+		`, prop, prop)
+		var val float64
+		err := r.pool.QueryRow(ctx, query, projectID, eventName).Scan(&val)
+		return val, err
+	case "min_property":
+		prop := "amount"
+		if propertyKey != nil && *propertyKey != "" {
+			prop = *propertyKey
+		}
+		query = fmt.Sprintf(`
+			SELECT COALESCE(MIN((properties->>'%s')::numeric), 0)::float8
+			FROM events
+			WHERE project_id = $1 AND event_name = $2 AND (properties->>'%s') ~ '^-?[0-9]+(\.[0-9]+)?$';
+		`, prop, prop)
+		var val float64
+		err := r.pool.QueryRow(ctx, query, projectID, eventName).Scan(&val)
+		return val, err
+	case "max_property":
+		prop := "amount"
+		if propertyKey != nil && *propertyKey != "" {
+			prop = *propertyKey
+		}
+		query = fmt.Sprintf(`
+			SELECT COALESCE(MAX((properties->>'%s')::numeric), 0)::float8
+			FROM events
+			WHERE project_id = $1 AND event_name = $2 AND (properties->>'%s') ~ '^-?[0-9]+(\.[0-9]+)?$';
+		`, prop, prop)
+		var val float64
+		err := r.pool.QueryRow(ctx, query, projectID, eventName).Scan(&val)
+		return val, err
 	default: // "count"
 		query = `SELECT COALESCE(COUNT(*), 0)::float8 FROM events WHERE project_id = $1 AND event_name = $2;`
 		var val float64

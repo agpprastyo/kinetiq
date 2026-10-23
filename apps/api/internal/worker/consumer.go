@@ -55,7 +55,7 @@ func DefaultConfig() Config {
 		GroupName:    "streampulse-workers",
 		ConsumerName: fmt.Sprintf("worker-%d", time.Now().UnixNano()),
 		StartPos:     "$",
-		BatchSize:    50,
+		BatchSize:    100,
 		BlockTimeout: 2 * time.Second,
 		MinIdleTime:  30 * time.Second,
 		MaxRetries:   5,
