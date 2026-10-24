@@ -102,3 +102,68 @@ Untuk mengoptimalkan kuota token:
    - `qa-test` dan `docs` dapat dialokasikan ke CLI lokal alternatif (seperti **Codex** di `/home/agprastyo/.local/bin/codex`) atau model yang lebih ringan (`flash` / `flash_lite`).
 3. **Pembersihan Context**:
    - Jalankan `/compact` secara berkala jika conversation context sudah mencapai lebih dari 50 turn untuk menghemat token.
+
+---
+
+## 🚀 Update: Core Dev Parallel Sessions (Effective 2026-10-24)
+
+Karena bottleneck pada peran `Core Dev`, repositori kini menjalankan **dua sesi Core Dev secara paralel** di worktree/lingkungan terpisah:
+
+- **Core Dev Session 1**: Fokus pada implementasi fitur utama sesuai prioritas tertinggi dari `project-manager`.
+- **Core Dev Session 2**: Fokus pada perbaikan, optimasi, atau fitur paralel dengan batasan ruang lingkup yang terpisah.
+
+### Aturan Partisi Kerja
+1. **Pembagian Issue**: `project-manager` wajib menetapkan `Core Dev Session` (1 atau 2) pada setiap issue yang dipindahkan ke `Todo`.
+2. **Branching Terpisah**: Setiap sesi wajib menggunakan branch terpisah (`feat/issue-<num>-<slug>`, `fix/issue-<num>-<slug>`) dan tidak menumpang branch yang sama.
+3. **File Ownership**: Hindari mengerjakan file yang sama secara bersamaan; jika terpaksa, koordinasi melalui GitHub Issue/PR dengan strategi rebase/merge agresif.
+4. **PR Terpisah**: Setiap sesi membuka PR sendiri untuk issue yang diambil, dengan judul & deskripsi sesuai template.
+5. **Merge Gating**: Tetap wajib melalui `Code-Review` (approve & squash-merge) ke `master`. **Dilarang merge sendiri**.
+
+### Dampak pada Alur Kerja
+- Papan Project #8 tetap menjadi Source of Truth untuk pembagian tugas.
+- Status `In Progress (Coding)` menunjukkan issue sedang dikerjakan oleh salah satu sesi Core Dev.
+- Jika terjadi konflik merge antar-PR Core Dev, `Code-Review` berwenang meminta koordinasi antar-sesi.
+
+---
+
+## 📋 Status Rules & Workflow Clarification (Anti-Bingung)
+
+### Definisi Status yang Tegas
+
+| Status | Arti | Siapa yang Mengatur |
+|---|---|---|
+| **`Backlog / Specs`** | Masih dalam tahap analisa, riset, atau pematangan spesifikasi. Belum cukup matang buat diambil `Core Dev`. | `project-manager` |
+| **`Todo`** | **SPEC SUDAH MATANG & SIAP DIAMBIL.** Acceptance Criteria jelas, ruang lingkup jelas, target file teridentifikasi. Hanya boleh ada disini kalo issue ini *butuh* diimplementasi oleh `Core Dev`. | `project-manager` |
+| **`In Progress (Coding)`** | `Core Dev` udah ambil issue ini, bikin branch, mulai coding dengan TDD. | `Core Dev` |
+| **`QA & Verification`** | PR udah di-`squash-merge` ke `master`. `qa-test` verifikasi fungsional/regresi. | `qa-test` / `Code-Review` |
+| **`Security`** | Perlu / sedang di-audit oleh `Security/Pentest`. Biasanya hasil temuan dari verifikasi atau issue security spesifik. | `Security/Pentest` |
+| **`Docs & Release`** | Perlu update docs, OpenAPI, SDK docs, atau CHANGELOG. | `docs` |
+| **`Done`** | Semua gate lulus (coding + review + QA/Security + Docs kalo dibutuhkan). Issue bisa di-close. | Sesuai gate yang relevan |
+
+### Aturan "Close vs Move ke Todo"
+
+- **Butuh implementasi kode/infra/config (Go/TS/SQL/Migration/CI config yang dijalankan agent lain)** → Pindahin `Backlog / Specs` -> `Todo`. Biar `Core Dev` bisa langsung ambil.
+- **Kerjaan murni dokumentasi/proses yang dikerjakan LANGSUNG oleh `project-manager` (mis. update `MULTI_AGENT_STANDARDS.md`, rapihin governance)** → **CLOSE** issue nya. Jangan masuk `Todo`.
+- **Spesifikasi udah jadi issue (#99–#103, #96, #98, dll)** → Karena spesifikasinya udah ada & jelas, kalo ini rencana buat di-implementasi nanti ya tetep harus di `Todo`. Kalo spek doang & udah final, **TIDAK** auto-close.
+- **"Udah dianalisis" != "Siap dikerjakan"**. Yang jadi patokan adalah: *"Apakah ada yang wajib coding buat nutup issue ini?"* kalo **ya** -> `Todo`. Kalo **nggak, kita yang selesaiin sekarang** -> `Close`.
+
+### Siapa yang Boleh Pindahin Status
+
+| Transisi | Yang Boleh |
+|---|---|
+| `Backlog / Specs` -> `Todo` | **Hanya `project-manager`** (harus pastiin spec udah cukup buat diambil) |
+| `Todo` -> `In Progress (Coding)` | **Hanya `Core Dev`** (saat beneran mulai kerja, bikin branch) |
+| `In Progress` -> `QA & Verification` / lewat PR + merge | **Hanya `Code-Review`** via approve & squash-merge ke `master` |
+| `QA/Security/Docs` -> `Done` / Close | Sesuai peran masing-masing kalo semua checklist terpenuhi |
+| Close Issue | `project-manager` / yang menyelesaikan langsung. **Jangan** asal close kalo masih harus lewat pipeline coding |
+
+### Checklist "Ready for Todo"
+
+Sebelum mindahin ke `Todo`, `project-manager` wajib pastiin ini terpenuhi:
+
+- [ ] **Problem statement** jelas
+- [ ] **Scope & Non-Goals** ditulis
+- [ ] **Acceptance Criteria** bisa diuji (bisa dicek lulus/tidak)
+- [ ] **Target files/modules** kebayang (minimal area yang kena)
+- [ ] **Butuh coding?** kalo ya -> wajib ada di `Todo`. Kalo nggak -> pertimbangkan `Close`.
+- [ ] **Sudah cukup detail** buat `Core Dev` langsung mulai tanpa harus balik tanya clarifikasi panjang
