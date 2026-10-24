@@ -167,3 +167,30 @@ Sebelum mindahin ke `Todo`, `project-manager` wajib pastiin ini terpenuhi:
 - [ ] **Target files/modules** kebayang (minimal area yang kena)
 - [ ] **Butuh coding?** kalo ya -> wajib ada di `Todo`. Kalo nggak -> pertimbangkan `Close`.
 - [ ] **Sudah cukup detail** buat `Core Dev` langsung mulai tanpa harus balik tanya clarifikasi panjang
+---
+
+## 🏁 Done & Closure Authority (Anti-Bingung)
+
+### Siapa Yang Berhak Memindahkan ke Done & Menutup (Close) Issue
+
+<|channel|> Tipe Issue | Jalur | Siapa yang Close |
+|---|---|---|
+| **Fitur aplikasi** (Core Dev PR, merge ke master) | QA -> Security (opsional) -> Docs -> Done | **Docs Agent** (setelah update docs/changelog) |
+| **Perubahan CI/infra/config** (#105-112) | QA verify lint/build -> Done | **QA-Test Agent** (setelah verifikasi lulus) |
+| **Dokumentasi/proses murni** (#113) | Langsung close setelah commit | **Project Manager** (yang mengerjakan langsung) |
+| **Security finding** (pentest) | Security audit -> fix oleh Core Dev -> QA -> Done | **Security/Pentest** (setelah remediasi terverifikasi) |
+| **Bug report dari QA** | QA buat issue -> Core Dev fix -> QA re-verify -> Done | **QA-Test Agent** (setelah re-verifikasi lulus) |
+
+### Aturan Mutlak
+1. **`Done` hanya boleh dipindahkan oleh agen yang memegang gate terakhir** sesuai tabel di atas. Tidak boleh asal geser.
+2. **Close Issue = Done.** Jangan close issue yang belum lulus gate terakhirnya.
+3. **QA-Test Agent**: Boleh sign-off & handoff, **BOLEH close** untuk issue CI/infra/docs (karena gate terakhirnya QA). Tidak boleh close fitur aplikasi (itu wewenang Docs Agent).
+4. **Docs Agent**: Wewenang close untuk fitur aplikasi (setelah docs/changelog update).
+5. **Project Manager**: Wewenang close untuk issue yang dikerjakan langsung (docs/process, governance, roadmap).
+6. **Security/Pentest**: Wewenang close untuk issue security yang sudah diremediasi & terverifikasi.
+7. **Core Dev**: **TIDAK PERNAH** close issue. Hanya buat PR yang mereferensikan issue (`Resolves #N`).
+
+### Untuk Issue Non-Fitur (CI, Infra, Docs, Process)
+- Tidak perlu lewat `Docs & Release` (karena nggak ada docs/changelog yang perlu diupdate).
+- QA verify (lint/build/test) -> langsung pindah ke **`Done`** dan **close issue** oleh **QA-Test Agent**.
+- Tidak perlu audit security mendalam kecuali issue secara eksplisit menyentuh security (gitleaks, SSRF, dll).
