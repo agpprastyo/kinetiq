@@ -7,6 +7,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
+	"streampulse/internal/compliance"
 	"streampulse/internal/response"
 	"streampulse/internal/validator"
 )
@@ -31,6 +32,7 @@ type ProjectResponse struct {
 
 type Handler struct {
 	service   Service
+	audit     compliance.Service
 	validator *validator.CustomValidator
 	logger    *slog.Logger
 }
@@ -41,6 +43,10 @@ func NewHandler(service Service, v *validator.CustomValidator, logger *slog.Logg
 		validator: v,
 		logger:    logger,
 	}
+}
+
+func (h *Handler) SetAuditService(audit compliance.Service) {
+	h.audit = audit
 }
 
 // CreateProject godoc
@@ -89,6 +95,25 @@ func (h *Handler) CreateProject(c *fiber.Ctx) error {
 
 	projCopy := *proj
 	projCopy.APIKey = ""
+
+	if h.audit != nil {
+		actorEmail, _ := c.Locals("userEmail").(string)
+		actorName, _ := c.Locals("userName").(string)
+		pID := proj.ID
+		_ = h.audit.Record(c.UserContext(), compliance.RecordAuditParams{
+			WorkspaceID: userID,
+			ProjectID:   &pID,
+			ActorID:     userID,
+			ActorName:   actorName,
+			ActorEmail:  actorEmail,
+			Action:      "project.create",
+			TargetType:  "project",
+			TargetID:    proj.ID.String(),
+			Metadata:    map[string]interface{}{"name": proj.Name},
+			IPAddress:   c.IP(),
+			UserAgent:   c.Get("User-Agent"),
+		})
+	}
 
 	return response.Success(c, fiber.StatusCreated, ProjectResponse{
 		ID:        proj.ID.String(),
@@ -369,6 +394,25 @@ func (h *Handler) CreateAPIKey(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Unable to create API key")
 	}
 
+	if h.audit != nil {
+		actorEmail, _ := c.Locals("userEmail").(string)
+		actorName, _ := c.Locals("userName").(string)
+		pID := projectID
+		_ = h.audit.Record(c.UserContext(), compliance.RecordAuditParams{
+			WorkspaceID: userID,
+			ProjectID:   &pID,
+			ActorID:     userID,
+			ActorName:   actorName,
+			ActorEmail:  actorEmail,
+			Action:      "api_key.create",
+			TargetType:  "api_key",
+			TargetID:    created.ID.String(),
+			Metadata:    map[string]interface{}{"name": created.Name, "key_prefix": created.KeyPrefix, "environment": created.Environment},
+			IPAddress:   c.IP(),
+			UserAgent:   c.Get("User-Agent"),
+		})
+	}
+
 	return response.Success(c, fiber.StatusCreated, fiber.Map{
 		"id":          created.ID,
 		"project_id":  created.ProjectID,
@@ -415,6 +459,25 @@ func (h *Handler) RevokeAPIKey(c *fiber.Ctx) error {
 		}
 		h.logger.Error("failed to revoke API key", slog.String("error", err.Error()))
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Unable to revoke API key")
+	}
+
+	if h.audit != nil {
+		actorEmail, _ := c.Locals("userEmail").(string)
+		actorName, _ := c.Locals("userName").(string)
+		pID := projectID
+		_ = h.audit.Record(c.UserContext(), compliance.RecordAuditParams{
+			WorkspaceID: userID,
+			ProjectID:   &pID,
+			ActorID:     userID,
+			ActorName:   actorName,
+			ActorEmail:  actorEmail,
+			Action:      "api_key.revoke",
+			TargetType:  "api_key",
+			TargetID:    keyID.String(),
+			Metadata:    map[string]interface{}{"revoked": true},
+			IPAddress:   c.IP(),
+			UserAgent:   c.Get("User-Agent"),
+		})
 	}
 
 	return response.Success(c, fiber.StatusOK, fiber.Map{"revoked": true, "key_id": keyID.String()})

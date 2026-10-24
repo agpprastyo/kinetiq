@@ -476,6 +476,26 @@ export const api = {
     );
   },
 
+  // Phase 18: Workspace Audit Trail & Activity Logs
+  listWorkspaceAuditLogs: (
+    workspaceId?: string,
+    action?: string,
+    targetType?: string,
+    search?: string,
+    page: number = 1,
+    limit: number = 50,
+    signal?: AbortSignal
+  ) => {
+    const params = new URLSearchParams();
+    if (workspaceId) params.set("workspace_id", workspaceId);
+    if (action) params.set("action", action);
+    if (targetType) params.set("target_type", targetType);
+    if (search) params.set("search", search);
+    params.set("page", page.toString());
+    params.set("limit", limit.toString());
+    return request<ListAuditLogsResponse>(`/workspace/audit-logs?${params.toString()}`, { signal });
+  },
+
   // Phase 16: Device & Geo Breakdowns
   getDeviceBreakdown: (projectId: string, from: string, to: string, signal?: AbortSignal) =>
     request<DeviceBreakdownItem[]>(
@@ -989,6 +1009,29 @@ export interface UserTimelineItem {
   distinct_id: string;
   properties: Record<string, any>;
   occurred_at: string;
+}
+
+export interface WorkspaceAuditLogItem {
+  id: string;
+  workspace_id: string;
+  project_id?: string;
+  actor_id: string;
+  actor_name?: string;
+  actor_email?: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  metadata: Record<string, any>;
+  ip_address?: string;
+  user_agent?: string;
+  created_at: string;
+}
+
+export interface ListAuditLogsResponse {
+  items: WorkspaceAuditLogItem[];
+  total: number;
+  page: number;
+  limit: number;
 }
 
 export interface ProjectStorageSync {

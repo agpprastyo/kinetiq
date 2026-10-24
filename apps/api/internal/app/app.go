@@ -161,6 +161,11 @@ func SetupWithContainer(c *Container) *fiber.App {
 		protected.Post("/projects/:projectID/alerts/:ruleID/snooze", c.AlertingHandler.SnoozeRule)
 	}
 
+	// Workspace compliance & audit trail endpoints
+	if c.AuditHandler != nil {
+		protected.Get("/workspace/audit-logs", c.AuditHandler.ListWorkspaceAuditLogs)
+	}
+
 	// Protected billing & quota endpoints
 	if c.BillingHandler != nil {
 		protected.Post("/billing/checkout", c.BillingHandler.CreateCheckout)

@@ -13,6 +13,7 @@ import (
 	"streampulse/internal/analytics"
 	"streampulse/internal/auth"
 	"streampulse/internal/billing"
+	"streampulse/internal/compliance"
 	"streampulse/internal/config"
 	"streampulse/internal/dlq"
 	"streampulse/internal/export"
@@ -63,6 +64,8 @@ type Container struct {
 	MailerDispatcher    *mailer.Dispatcher
 	MailerCleaner       *mailer.Cleaner
 	MailerHandler       *mailer.Handler
+	AuditService        compliance.Service
+	AuditHandler        *compliance.Handler
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -131,6 +134,10 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	mailerCleaner := mailer.NewCleaner(pool, logger, 30*24*time.Hour, 12*time.Hour)
 	mailerHandler := mailer.NewHandler(mailerDispatcher, mailerCleaner, logger)
 
+	auditService := compliance.NewAuditService(pool, logger)
+	auditHandler := compliance.NewHandler(auditService, logger)
+	projectHandler.SetAuditService(auditService)
+
 	return &Container{
 		Config:              cfg,
 		Logger:              logger,
@@ -167,5 +174,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		MailerDispatcher:    mailerDispatcher,
 		MailerCleaner:       mailerCleaner,
 		MailerHandler:       mailerHandler,
+		AuditService:        auditService,
+		AuditHandler:        auditHandler,
 	}, nil
 }
