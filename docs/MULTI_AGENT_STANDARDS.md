@@ -194,3 +194,36 @@ Sebelum mindahin ke `Todo`, `project-manager` wajib pastiin ini terpenuhi:
 - Tidak perlu lewat `Docs & Release` (karena nggak ada docs/changelog yang perlu diupdate).
 - QA verify (lint/build/test) -> langsung pindah ke **`Done`** dan **close issue** oleh **QA-Test Agent**.
 - Tidak perlu audit security mendalam kecuali issue secara eksplisit menyentuh security (gitleaks, SSRF, dll).
+
+---
+
+## 📌 Branch Naming & PR Conventions
+
+- Standarisasi branch: `feat/<issue-num>-<slug>`, `fix/<issue-num>-<slug>`, `docs/<issue-num>-<slug>`, `ci/<issue-num>-<slug>`.
+- Satu PR = satu issue. Hindari PR yang menyentuh banyak issue sekaligus.
+- PR title mengikuti semantic commit: `feat(scope): ...`, `fix(scope): ...`, `docs(scope): ...`, `ci(scope): ...`.
+- PR body wajib mereferensikan issue via `Resolves #<issue_number>`.
+
+---
+
+## ⚠️ LESSONS LEARNED & MISTAKES TO AVOID (DO NOT REPEAT)
+
+### Kesalahan yang Sering Terjadi
+1. **Membuat PR baru dari branch yang udah merged** - Selalu cek `git branch --merged origin/master` atau pastiin commit yang mau di-PR belum ada di master. Jangan cherry-pick dari branch yang udah merged.
+2. **Membuat PR bertumpuk (stacked PR)** - Kalau branch berdasarkan branch lain yang belum merged/baru di-merge, PR jadi rancu. Buat branch baru langsung dari `origin/master` kalau mau PR bersih.
+3. **Tidak cek history sebelum bikin PR** - Selalu cek `git log --oneline origin/master..HEAD` sebelum `gh pr create`. Kalau kosong atau duplikat → STOP.
+4. **Asumsi salah soal status** - Jangan bilang "perlu PR" kalau perubahan udah ada di master. Cek dulu dengan `git log origin/master --oneline -5` dan `grep` di file target.
+5. **Mengabaikan ruleset/UI blocking** - Kalau branch protection ruleset block merge, jangan terus bikin PR baru. Jelasin ke user dan minta mereka merge manual atau adjust ruleset.
+6. **Bikin PR gagal dengan file yang merusak CI** - Hati-hati nambah file baru (`.github/workflows/*.yml`) yang bisa conflict dengan workflow existing. Cek dulu apakah workflow serupa udah ada.
+7. **Tidak baca workflow sebelum bertindak** - **WAJIB** baca `docs/MULTI_AGENT_STANDARDS.md` + `AGENTS.md` di awal sesi. Jangan langsung action tanpa cek aturan closure/PR/conventions.
+8. **Terlalu banyak aksi tanpa konfirmasi** - Untuk aksi berdampak besar (merge, close PR, edit branch protection), lebih baik jelasin dulu dan minta konfirmasi. Tapi untuk task yang jelas diinstruksikan, langsung kerjakan.
+
+### Aturan Anti-Tolol
+- **SEBELUM bikin PR**: `git fetch origin master && git log --oneline origin/master..HEAD` → kalau 0 commit ATAU semua commit udah ada di master → **JANGAN BUAT PR**
+- **SEBELUM merge/close**: Cek status PR (`gh pr view`) dulu, pastiin state bener
+- **SEBELUM edit workflow**: Baca existing workflows, pastiin nggak duplikasi/nabrak
+- **SELALU baca AGENTS.md + MULTI_AGENT_STANDARDS.md** di awal setiap sesi (sudah ada di session checklist, PATUHI)
+- **Jangan asumsi** — VERIFIKASI dengan `git log`, `grep`, `gh pr view` dulu
+- **Fokus ke yang diminta** — jangan bikin PR baru kalau user cuma minta klarifikasi
+
+**BELAJAR DARI KEGAGALAN INI. JANGAN ULANGI.**

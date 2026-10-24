@@ -32,3 +32,10 @@ Sesuai standar TDD (*Red-Green Loop*), verifikasi berikut telah dijalankan:
 
 ## 🚀 Deployment / Migration Notes (Ops)
 <!-- Catatan khusus jika ada env var baru di .env.example atau langkah migrasi -->
+
+## 📌 Branch & PR Conventions (Wajib)
+- Branch name: `feat/<issue-num>-<slug>` / `fix/<issue-num>-<slug>` / `docs/<issue-num>-<slug>` / `ci/<issue-num>-<slug>`.
+- Satu PR = satu issue. Hindari PR yang menyentuh banyak issue sekaligus.
+- PR title mengikuti semantic commit: `feat(scope): ...`, `fix(scope): ...`, `docs(scope): ...`, `ci(scope): ...`.
+- PR body WAJIB mereferensikan issue via `Resolves #<issue_number>`.
+- Lihat `docs/MULTI_AGENT_STANDARDS.md` (section Branch Naming & PR Conventions) untuk detail.

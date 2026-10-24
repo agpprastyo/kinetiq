@@ -121,3 +121,11 @@ Setiap issue yang dibuat atau dipindahkan ke `Todo` untuk `Core Dev` harus meruj
 - Menggunakan GitHub Issue & PR sebagai saluran komunikasi utama (Source of Truth).
 - Menghormati runtime rules: **Bun only** untuk JS/TS (`bun run`, `bun test`), dilarang `npm`/`pnpm`/`yarn`.
 - Selalu memarkir ide/inisiatif baru di `Backlog / Specs` terlebih dahulu sebelum dipindahkan ke `Todo`.
+
+## 🏁 Done & Closure Authority (Quick Reference)
+Lihat `docs/MULTI_AGENT_STANDARDS.md` section **Done & Closure Authority** untuk aturan lengkap.
+
+- **Fitur aplikasi** → QA -> Security (opsional) -> Docs -> Done & close oleh **Docs Agent**
+- **CI/infra/docs/process** (#105-112) → QA verify (lint/build/test) -> Done & close oleh **QA-Test Agent** (tanpa perlu lewat Docs & Release)
+- **Dokumentasi/proses langsung** → Close oleh **Project Manager** yang mengerjakan
+- **Core Dev TIDAK PERNAH** close issue. Hanya mereferensikan via `Resolves #N`.
