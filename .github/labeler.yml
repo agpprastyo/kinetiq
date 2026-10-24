@@ -1,0 +1,20 @@
+docs:
+  - '**/*.md'
+  - 'docs/**'
+  - '.github/pull_request_template.md'
+
+ci:
+  - '.github/**'
+  - 'Makefile'
+
+feat:
+  - 'apps/**'
+  - 'packages/**'
+  - 'internal/**'
+  - 'cmd/**'
+  - 'migrations/**'
+
+tests:
+  - '**/*_test.go'
+  - '**/*.test.ts'
+  - '**/*.test.js'
