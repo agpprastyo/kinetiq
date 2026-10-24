@@ -25,6 +25,9 @@ Setiap tiket pekerjaan di GitHub Project diklasifikasikan ke dalam 7 kolom statu
 
 1. **`Backlog / Specs` (GRAY)**:
    - Dikelola oleh `project-manager`. Berisi ide fitur, dokumen PRD, atau arsitektur awal yang masih dianalisis.
+1a. **`Spec Review` (GRAY-BLUE)** *(Spec Review Gate)*:
+   - Spesifikasi wajib direview oleh `Code-Review` / `docs` sebelum masuk Todo.
+   - Dokumen PRD/spec harus lulus review sebelum implementasi dimulai.
 2. **`Todo` (BLUE)**:
    - Tiket spesifikasi teknis sudah matang dan siap diambil oleh agent pengembang (`Core Dev`).
 3. **`In Progress (Coding)` (YELLOW)**:
