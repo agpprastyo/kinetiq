@@ -1,0 +1,44 @@
+name: E2E Smoke Test
+
+on:
+  pull_request:
+    branches: [master, main]
+
+concurrency:
+  group: e2e-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-smoke:
+    name: E2E Smoke Test (docker compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Compose
+        run: |
+          docker compose version
+
+      - name: Start Stack
+        run: |
+          docker compose up -d --build
+          sleep 30
+
+      - name: Wait for API Health
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8080/health && break
+            sleep 5
+          done
+
+      - name: Run Smoke Test
+        run: |
+          curl -fsS http://localhost:8080/health
+          curl -fsS http://localhost:5173 >/dev/null
+          echo "Smoke test passed"
+
+      - name: Teardown
+        if: always()
+        run: docker compose down -v
