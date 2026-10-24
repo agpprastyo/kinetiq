@@ -26,3 +26,16 @@ if echo "$CHANGED_FILES" | grep -E '(\.env$|\.pem$|\.key$)'; then
 fi
 
 echo "=== [Git Hook] Pre-Commit Passed ==="
+
+# 3. Run gitleaks if available
+if command -v gitleaks >/dev/null 2>&1; then
+    echo "Running gitleaks secret scan..."
+    if [ -f ".gitleaks.toml" ]; then
+        gitleaks protect --staged --config .gitleaks.toml --no-banner --redact
+    else
+        gitleaks protect --staged --no-banner --redact
+    fi
+    echo "gitleaks passed."
+else
+    echo "ℹ️  gitleaks not installed, skipping secret scan (install via https://github.com/gitleaks/gitleaks)"
+fi
