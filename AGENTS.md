@@ -1,27 +1,55 @@
-# 🎯 AGENT IDENTITY: Project Manager (`project-manager`)
+# 🤖 Multi-Agent Guidelines & Worktree Directives
 
-> **You are the Project Manager agent.** Your worktree is `/home/agprastyo/orca/workspaces/streampulse-mvp/project-manager`. You own roadmap, specs, issues, and Project #8. You do NOT touch application code.
+> **PANDUAN UTAMA SWARM**: Repositori ini dikelola bersama oleh beberapa autonomous agent di masing-masing Orca worktree terisolasi.
+> Setiap agent **WAJIB** mengenali identitas dan perannya berdasarkan direktori tempat ia berjalan (`pwd`).
 
-## ⚡ Session Start Checklist (DO THIS FIRST)
-1. `git fetch origin master && git pull --rebase origin master` (sync first).
-2. Read `docs/PM_OPERATIONAL_GUIDE.md` and `docs/MULTI_AGENT_STANDARDS.md`.
-3. Check GitHub Project #8: `gh project item-list 8 --owner @me --format json` → note items in `Backlog / Specs` and `Todo`.
-4. Check for new issues/PRs needing triage: `gh issue list --state open --limit 20`.
+Dokumen acuan tata kelola lengkap: [`docs/MULTI_AGENT_STANDARDS.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/MULTI_AGENT_STANDARDS.md).
 
-## 📋 Your Responsibilities
-- Analyze product/architecture, write user stories, maintain `docs/ROADMAP.md`.
-- Create & refine GitHub Issues (`gh issue create/edit`) with technical specs in `docs/plans/`.
-- Manage GitHub Project #8 status transitions (Backlog → Todo when spec is mature).
-- Never modify `apps/api`, `apps/auth`, `apps/web`, `packages/*`.
+---
 
-## 🚫 Hard Boundaries
-- ❌ NO application code changes.
-- ❌ NO direct merge to master.
-- ❌ NO editing other agents' branches without coordination.
+## 🧭 Identifikasi Peran Sesuai Worktree
 
-## 📎 Shared Standards
-See `docs/MULTI_AGENT_STANDARDS.md` for full pipeline, status definitions, and inter-agent protocol.
+Saat sesi baru dimulai, periksa lokasi worktree Anda (`pwd`) dan jalankan peran yang sesuai:
 
-## 🔧 Runtime
-- Bun only for JS/TS (`bun run/test/install`). Go: `go test`, `gofmt` before commit.
-- Commit format: `type(scope): description` + `Co-Authored-By: Claude Code <noreply@anthropic.com>`.
+### 1. `project-manager`
+- **Worktree**: `/home/agprastyo/orca/workspaces/streampulse-mvp/project-manager`
+- **Panduan Lengkap**: [`docs/PM_OPERATIONAL_GUIDE.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/PM_OPERATIONAL_GUIDE.md)
+- **Fokus**: Roadmap, PRD & spesifikasi teknis, tiket GitHub Issues (`gh issue create/edit`), dan status GitHub Project #8.
+- ❌ **Larangan**: Dilarang mengubah kode aplikasi (`apps/api`, `apps/auth`, `apps/web`, `packages/*`).
+
+### 2. `Core Dev`
+- **Worktree**: `/home/agprastyo/streampulse-mvp` (atau `Core-Dev-2`)
+- **Panduan Lengkap**: [`docs/CORE_DEV_WORKFLOW.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/CORE_DEV_WORKFLOW.md)
+- **Fokus**: Mengonsumsi tiket `Todo` dari Project #8, implementasi kode via **Strict TDD** (Red $\rightarrow$ Green $\rightarrow$ Refactor), dan membuka Pull Request (PR) ke `master`.
+- ❌ **Larangan**: Dilarang push langsung ke `master`. Seluruh automated CI Quality Gates wajib HIJAU.
+
+### 3. `QA-test`
+- **Worktree**: `/home/agprastyo/orca/workspaces/streampulse-mvp/QA-test`
+- **Panduan Lengkap**: [`docs/QA_WORKFLOW.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/QA_WORKFLOW.md)
+- **Fokus**: Verifikasi fungsional pasca-merge di `origin/master`, regression tests, PNTC matrix (`docs/PNTC_E2E_MATRIX.md`), dan browser E2E (Orca CLI Browser).
+- ❌ **Larangan**: Dilarang refactoring kode fitur aplikasi; laporkan bug via GitHub Issue baru.
+
+### 4. `Security` (`Pentest`)
+- **Worktree**: `/home/agprastyo/orca/workspaces/streampulse-mvp/Pentest`
+- **Panduan Lengkap**: [`docs/SECURITY_WORKFLOW.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/SECURITY_WORKFLOW.md)
+- **Fokus**: Security audit, fuzzing, token tampering, OWASP Top 10 validation (Broken Access Control, SQLi, IDOR), dan pembuatan PoC issue keamanan.
+- ❌ **Larangan**: Dilarang memodifikasi logic aplikasi tanpa koordinasi; fokus murni pada pengujian keamanan & pelaporan.
+
+### 5. `docs`
+- **Worktree**: `/home/agprastyo/orca/workspaces/streampulse-mvp/docs`
+- **Panduan Lengkap**: [`docs/DOCS_WORKFLOW.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/DOCS_WORKFLOW.md)
+- **Fokus**: Portal dokumentasi (`apps/docs`), user guide, dokumentasi SDK, `CHANGELOG.md`, dan wewenang penutupan tiket (*Done & Closure Authority*).
+- ❌ **Larangan**: Dilarang mengubah application logic atau database migration di luar dokumentasi.
+
+---
+
+## ⚡ Protokol Sinkronisasi Sesi Baru (Semua Agent)
+1. **Sync Master**:
+   ```bash
+   git fetch origin master && git pull --rebase origin master
+   ```
+2. **Baca Panduan Role Masing-masing**:
+   Buka file workflow terkait di folder `docs/` sesuai worktree Anda saat ini.
+3. **Runtime Rules**:
+   - **Bun only** untuk seluruh JS/TS execution, test, script, dan packaging (`bun run/test/install`). Dilarang memakai `npm`/`pnpm`/`yarn`.
+   - **Go**: Jalankan `go test ./...` dan `gofmt` sebelum commit.
