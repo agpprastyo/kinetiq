@@ -31,6 +31,12 @@ type Config struct {
 	QueueMaxRetries           int   `env:"QUEUE_MAX_RETRIES" envDefault:"5"`
 
 	LogLevel string `env:"LOG_LEVEL" envDefault:"debug"`
+
+	// Observability / OpenTelemetry
+	OtelExporterOtlpEndpoint string  `env:"OTEL_EXPORTER_OTLP_ENDPOINT" envDefault:""`
+	OtelServiceName          string  `env:"OTEL_SERVICE_NAME" envDefault:"kinetiq-api"`
+	OtelTracesSamplerArg     float64 `env:"OTEL_TRACES_SAMPLER_ARG" envDefault:"0.1"`
+	MetricsAuthToken         string  `env:"METRICS_AUTH_TOKEN" envDefault:""`
 }
 
 func Load() (*Config, error) {
@@ -62,5 +68,7 @@ func (c *Config) LogSafeConfig(logger *slog.Logger) {
 		slog.Int("db_max_idle_conns", c.DBMaxIdleConns),
 		slog.Int64("db_slow_query_threshold_ms", c.DBSlowQueryThresholdMs),
 		slog.Bool("db_read_replica_enabled", c.DatabaseReadReplicaURL != ""),
+		slog.Bool("otel_enabled", c.OtelExporterOtlpEndpoint != ""),
+		slog.Bool("metrics_auth_enabled", c.MetricsAuthToken != ""),
 	)
 }

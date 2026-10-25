@@ -10,13 +10,20 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+var defaultBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10}
+
+type httpHistogram struct {
+	buckets []int64
+	sum     float64
+	count   int64
+}
+
 type MetricsRegistry struct {
 	mu sync.RWMutex
 
 	// HTTP metrics
-	httpRequestsTotal      map[string]*int64 // key: method:route:status
-	httpRequestDurationSum map[string]*float64
-	httpRequestDurationCnt map[string]*int64
+	httpRequestsTotal map[string]*int64 // key: method:route:status
+	httpDuration      map[string]*httpHistogram
 
 	// Ingestion metrics
 	ingestEventsReceivedTotal   int64
@@ -38,8 +45,7 @@ var DefaultMetrics = NewMetricsRegistry()
 func NewMetricsRegistry() *MetricsRegistry {
 	return &MetricsRegistry{
 		httpRequestsTotal:           make(map[string]*int64),
-		httpRequestDurationSum:      make(map[string]*float64),
-		httpRequestDurationCnt:      make(map[string]*int64),
+		httpDuration:                make(map[string]*httpHistogram),
 		ingestRequestsRejectedTotal: make(map[string]*int64),
 	}
 }
@@ -57,18 +63,22 @@ func (m *MetricsRegistry) RecordHTTPRequest(method, route string, status int, du
 		ptr = &n
 		m.httpRequestsTotal[key] = ptr
 	}
-	durPtr, existsDur := m.httpRequestDurationSum[key]
-	cntPtr, _ := m.httpRequestDurationCnt[key]
+	hist, existsDur := m.httpDuration[key]
 	if !existsDur {
-		var sum float64
-		durPtr = &sum
-		m.httpRequestDurationSum[key] = durPtr
-		var cnt int64
-		cntPtr = &cnt
-		m.httpRequestDurationCnt[key] = cntPtr
+		h := &httpHistogram{buckets: make([]int64, len(defaultBuckets)+1)}
+		m.httpDuration[key] = h
+		hist = h
 	}
-	*durPtr += duration.Seconds()
-	*cntPtr++
+	secs := duration.Seconds()
+	hist.sum += secs
+	hist.count++
+	for i, le := range defaultBuckets {
+		if secs <= le {
+			hist.buckets[i]++
+		}
+	}
+	hist.buckets[len(defaultBuckets)]++
+
 	m.mu.Unlock()
 
 	atomic.AddInt64(ptr, 1)
@@ -119,7 +129,6 @@ func (m *MetricsRegistry) CacheMiss() {
 func (m *MetricsRegistry) FormatPrometheus() string {
 	var sb strings.Builder
 
-	// Type headers and descriptions
 	sb.WriteString("# HELP http_requests_total Total number of HTTP requests processed\n")
 	sb.WriteString("# TYPE http_requests_total counter\n")
 	m.mu.RLock()
@@ -130,14 +139,20 @@ func (m *MetricsRegistry) FormatPrometheus() string {
 		}
 	}
 
-	sb.WriteString("# HELP http_request_duration_seconds Total duration of HTTP requests in seconds\n")
-	sb.WriteString("# TYPE http_request_duration_seconds summary\n")
-	for k, sumPtr := range m.httpRequestDurationSum {
-		cntPtr := m.httpRequestDurationCnt[k]
+	sb.WriteString("# HELP http_request_duration_seconds Duration of HTTP requests in seconds\n")
+	sb.WriteString("# TYPE http_request_duration_seconds histogram\n")
+	for k, hist := range m.httpDuration {
 		parts := strings.Split(k, ":")
 		if len(parts) == 3 {
-			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_sum{method=\"%s\",route=\"%s\",status=\"%s\"} %.6f\n", parts[0], parts[1], parts[2], *sumPtr))
-			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_count{method=\"%s\",route=\"%s\",status=\"%s\"} %d\n", parts[0], parts[1], parts[2], atomic.LoadInt64(cntPtr)))
+			var cum int64
+			for i, le := range defaultBuckets {
+				cum += hist.buckets[i]
+				sb.WriteString(fmt.Sprintf("http_request_duration_seconds_bucket{method=\"%s\",route=\"%s\",status=\"%s\",le=\"%.3g\"} %d\n", parts[0], parts[1], parts[2], le, cum))
+			}
+			cum = hist.count
+			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_bucket{method=\"%s\",route=\"%s\",status=\"%s\",le=\"+Inf\"} %d\n", parts[0], parts[1], parts[2], cum))
+			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_sum{method=\"%s\",route=\"%s\",status=\"%s\"} %.6f\n", parts[0], parts[1], parts[2], hist.sum))
+			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_count{method=\"%s\",route=\"%s\",status=\"%s\"} %d\n", parts[0], parts[1], parts[2], hist.count))
 		}
 	}
 
@@ -179,9 +194,20 @@ func (m *MetricsRegistry) FormatPrometheus() string {
 	return sb.String()
 }
 
-// MetricsHandler returns a Fiber handler exposing Prometheus formatted metrics
-func MetricsHandler() fiber.Handler {
+// MetricsHandler returns a Fiber handler exposing Prometheus formatted metrics.
+// If authToken is non-empty, requests must include "Authorization: Bearer <token>".
+func MetricsHandler(authToken ...string) fiber.Handler {
+	token := ""
+	if len(authToken) > 0 {
+		token = authToken[0]
+	}
 	return func(c *fiber.Ctx) error {
+		if token != "" {
+			auth := c.Get("Authorization")
+			if auth != "Bearer "+token {
+				return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
+			}
+		}
 		c.Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		return c.SendString(DefaultMetrics.FormatPrometheus())
 	}

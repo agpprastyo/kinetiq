@@ -1,0 +1,46 @@
+{
+  "title": "Kinetiq Overview",
+  "schemaVersion": 38,
+  "version": 1,
+  "panels": [
+    {
+      "type": "graph",
+      "title": "HTTP Requests Total",
+      "targets": [{"expr": "sum(rate(http_requests_total[5m])) by (method,route,status)"}]
+    },
+    {
+      "type": "graph",
+      "title": "HTTP p95/p99 Latency",
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le,route))"},
+        {"expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (le,route))"}
+      ]
+    },
+    {
+      "type": "graph",
+      "title": "Ingest",
+      "targets": [
+        {"expr": "sum(rate(ingest_events_received_total[5m]))"},
+        {"expr": "sum(rate(ingest_events_accepted_total[5m]))"},
+        {"expr": "sum(rate(ingest_requests_rejected_total[5m])) by (reason)"}
+      ]
+    },
+    {
+      "type": "graph",
+      "title": "Worker",
+      "targets": [
+        {"expr": "sum(rate(worker_events_persisted_total[5m]))"},
+        {"expr": "sum(rate(worker_retries_total[5m]))"},
+        {"expr": "sum(rate(worker_dead_letter_total[5m]))"}
+      ]
+    },
+    {
+      "type": "graph",
+      "title": "Analytics Cache",
+      "targets": [
+        {"expr": "sum(rate(analytics_cache_hits_total[5m]))"},
+        {"expr": "sum(rate(analytics_cache_misses_total[5m]))"}
+      ]
+    }
+  ]
+}

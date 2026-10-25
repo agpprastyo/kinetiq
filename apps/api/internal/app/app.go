@@ -72,7 +72,11 @@ func SetupWithContainer(c *Container) *fiber.App {
 		})
 	})
 
-	app.Get("/metrics", observability.MetricsHandler())
+	token := ""
+	if c.Config != nil {
+		token = c.Config.MetricsAuthToken
+	}
+	app.Get("/metrics", observability.MetricsHandler(token))
 
 	api := app.Group("/api/v1")
 	api.Get("/health", func(ctx *fiber.Ctx) error {
