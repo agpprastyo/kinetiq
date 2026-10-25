@@ -1,6 +1,6 @@
 # Spesifikasi Fase 25 — Dual-Repo Governance, Sync & Community Contribution Workflow
 
-> **Owner (PM)**: `project-manager` · **Target**: `Core Dev` (script/CI) + `docs` (CONTRIBUTING) + `Code-Review` (gating)
+> **Owner (PM)**: `project-manager` · **Target**: `Core Dev` (script/CI) + `docs` (CONTRIBUTING) + `QA-Test` (gating)
 > **Status**: `Backlog / Specs` ➔ `Todo` · **Priority**: `P0-Blocker` (harus siap sebelum v1.0.0 dipublikasikan di Fase 23)
 > **Catatan**: Fase ini **menggantikan** Non-Goal Fase 23 *"tanpa two-way sync"* dengan mekanisme **reverse-import terkontrol** (bukan sync otomatis buta).
 
@@ -33,7 +33,7 @@ flowchart LR
   X -->|PR bot: sync/vX.Y.Z| U[Public main]
   C[Kontributor PR di Public] -->|review + CI publik| M[Merge di Public]
   M -->|import-from-public.sh (cherry-pick patch)| PI[PR di Private: import/pr-N]
-  PI -->|Code-Review + CI full| P
+  PI -->|QA-Test + CI full| P
 ```
 
 Aturan emas:

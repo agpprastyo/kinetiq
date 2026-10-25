@@ -11,11 +11,10 @@ Setiap agent **WAJIB** membaca dan mematuhi batasan tanggung jawab, alur kerja (
 | Worktree / Agent | Lokasi Direktori | Tanggung Jawab Utama | Larangan / Batasan |
 | :--- | :--- | :--- | :--- |
 | **1. `project-manager`** | `.../workspaces/streampulse-mvp/project-manager` | • Analisis produk, user story & arsitektur teknis.<br>• Pembaruan `docs/ROADMAP.md` & pembuatan GitHub Issues (`gh issue create`).<br>• Manajemen papan [GitHub Project #8](https://github.com/users/agpprastyo/projects/8). | ❌ **DILARANG** mengubah kode aplikasi (`apps/api`, `apps/auth`, `apps/web`). |
-| **2. `Core Dev (Coding)`** | `/home/agprastyo/streampulse-mvp` | • Mengonsumsi spesifikasi/analisis dari `project-manager`.<br>• Implementasi kode via **Strict TDD** (Red $\rightarrow$ Green $\rightarrow$ Refactor).<br>• Menjalankan pre-commit/pre-push quality gates dan membuka Pull Request (PR). | ❌ **DILARANG** langsung commit/push atau merge sendiri ke branch `master`. Wajib melewati approval dari `Code-Review`. |
-| **3. `Code-Review`** | `.../workspaces/streampulse-mvp/Code-Review` | • Review PR dari `Core Dev` (verifikasi kepatuhan spesifikasi, kelengkapan unit test, dan standar runtime `bun`).<br>• Request changes jika ada cacat/pelanggaran, atau Approve & Squash-Merge ke `master`. | ❌ **DILARANG** mengubah branch fitur milik Core Dev secara langsung tanpa koordinasi. Fokus pada review, feedback, dan merge gating. |
-| **4. `qa-test`** | `.../workspaces/streampulse-mvp/QA-test` | • Verifikasi hasil merge di branch `master`.<br>• E2E smoke tests, regression tests (`make test-coverage`, `bun test`), pengujian responsivitas UI & status HTTP. | ❌ **DILARANG** melakukan refactoring kode fitur; jika menemukan bug, buat Issue atau laporkan ke Core Dev. |
-| **5. `Security` (`pentest`)** | `.../workspaces/streampulse-mvp/Pentest` | • Security audit, fuzzing, token tampering, OWASP Top 10 validation (Broken Access Control, SQLi, IDOR).<br>• Pembuatan Issue keamanan di GitHub dengan PoC detail (seperti Issue #45). | ❌ **DILARANG** mengubah business logic tanpa koordinasi; fokus murni pada offensive testing & reporting. |
-| **6. `docs`** | `.../workspaces/streampulse-mvp/docs` | • Menulis dan memperbarui dokumentasi teknis (`README.md`, OpenAPI Swagger, SDK docs, API guides).<br>• Pembaruan CHANGELOG pasca-merge fitur. | ❌ **DILARANG** mengubah logic atau schema migrasi di luar folder dokumentasi. |
+| **2. `Core Dev (Coding)`** | `/home/agprastyo/streampulse-mvp` | • Mengonsumsi spesifikasi/analisis dari `project-manager`.<br>• Implementasi kode via **Strict TDD** (Red $\rightarrow$ Green $\rightarrow$ Refactor).<br>• Menjalankan pre-commit/pre-push quality gates dan membuka Pull Request (PR) ke `master`. | ❌ **DILARANG** direct push ke `master`. Wajib buka PR dan seluruh CI Quality Gates (Unit, Component, Lint, Coverage) wajib HIJAU. |
+| **3. `qa-test`** | `.../workspaces/streampulse-mvp/QA-test` | • Verifikasi hasil merge di branch `master`.<br>• E2E smoke tests, regression tests (`make test-coverage`, `bun test`), pengujian responsivitas UI & status HTTP. | ❌ **DILARANG** melakukan refactoring kode fitur; jika menemukan bug, buat Issue atau laporkan ke Core Dev. |
+| **4. `Security` (`pentest`)** | `.../workspaces/streampulse-mvp/Pentest` | • Security audit, fuzzing, token tampering, OWASP Top 10 validation (Broken Access Control, SQLi, IDOR).<br>• Pembuatan Issue keamanan di GitHub dengan PoC detail (seperti Issue #45). | ❌ **DILARANG** mengubah business logic tanpa koordinasi; fokus murni pada offensive testing & reporting. |
+| **5. `docs`** | `.../workspaces/streampulse-mvp/docs` | • Menulis dan memperbarui dokumentasi teknis (`README.md`, OpenAPI Swagger, SDK docs, API guides).<br>• Pembaruan CHANGELOG pasca-merge fitur. | ❌ **DILARANG** mengubah logic atau schema migrasi di luar folder dokumentasi. |
 
 ---
 
@@ -26,8 +25,8 @@ Setiap tiket pekerjaan di GitHub Project diklasifikasikan ke dalam 7 kolom statu
 1. **`Backlog / Specs` (GRAY)**:
    - Dikelola oleh `project-manager`. Berisi ide fitur, dokumen PRD, atau arsitektur awal yang masih dianalisis.
 1a. **`Spec Review` (GRAY-BLUE)** *(Spec Review Gate)*:
-   - Spesifikasi wajib direview oleh `Code-Review` / `docs` sebelum masuk Todo.
-   - Dokumen PRD/spec harus lulus review sebelum implementasi dimulai.
+   - Spesifikasi divalidasi oleh `project-manager` / `docs` sebelum masuk Todo.
+   - Dokumen PRD/spec harus lulus kriteria kelayakan sebelum implementasi dimulai.
 2. **`Todo` (BLUE)**:
    - Tiket spesifikasi teknis sudah matang dan siap diambil oleh agent pengembang (`Core Dev`).
 3. **`In Progress (Coding)` (YELLOW)**:
@@ -54,18 +53,18 @@ Setiap tiket pekerjaan di GitHub Project diklasifikasikan ke dalam 7 kolom statu
        ▼ Ambil issue -> Branching -> Strict TDD -> Buka Pull Request (PR)
        │ (Status: In Progress (Coding))
        ▼
-[3. Code-Review]
+[Automated CI & Merge Gating]
        │
-       ├── Request Changes (Core Dev memperbaiki kode/test)
-       └── Approve & Squash Merge ke master (Checks passed)
+       ├── GitHub Actions CI Gates (Unit, Component, Lint, Coverage) WAJIB PASS
+       └── Squash-Merge PR ke master (oleh Maintainer / Dev setelah checks hijau)
        ▼
-[4. QA-Test] & [5. Security]
+[3. QA-Test] & [4. Security]
        │
        ▼ git pull origin master -> Jalankan verifikasi fungsional & security audit
        │ (Status: QA & Verification / Security)
        │ (Jika lolos)
        ▼
-[6. Docs]
+[5. Docs]
        │
        ▼ Update dokumentasi resmi, Swagger, dan rilis changelog (Status: Docs & Release -> Done)
 ```
@@ -117,12 +116,12 @@ Karena bottleneck pada peran `Core Dev`, repositori kini menjalankan **dua sesi 
 2. **Branching Terpisah**: Setiap sesi wajib menggunakan branch terpisah (`feat/issue-<num>-<slug>`, `fix/issue-<num>-<slug>`) dan tidak menumpang branch yang sama.
 3. **File Ownership**: Hindari mengerjakan file yang sama secara bersamaan; jika terpaksa, koordinasi melalui GitHub Issue/PR dengan strategi rebase/merge agresif.
 4. **PR Terpisah**: Setiap sesi membuka PR sendiri untuk issue yang diambil, dengan judul & deskripsi sesuai template.
-5. **Merge Gating**: Tetap wajib melalui `Code-Review` (approve & squash-merge) ke `master`. **Dilarang merge sendiri**.
+5. **Merge Gating**: PR wajib lulus seluruh GitHub Actions CI checks (Unit, Component, Lint, Coverage). Setelah checks hijau, PR di-squash-merge ke `master`. **Dilarang merge jika CI merah**.
 
 ### Dampak pada Alur Kerja
 - Papan Project #8 tetap menjadi Source of Truth untuk pembagian tugas.
 - Status `In Progress (Coding)` menunjukkan issue sedang dikerjakan oleh salah satu sesi Core Dev.
-- Jika terjadi konflik merge antar-PR Core Dev, `Code-Review` berwenang meminta koordinasi antar-sesi.
+- Jika terjadi konflik merge antar-PR Core Dev, koordinasi dilakukan via rebase/sync terhadap `origin/master`.
 
 ---
 
@@ -135,7 +134,7 @@ Karena bottleneck pada peran `Core Dev`, repositori kini menjalankan **dua sesi 
 | **`Backlog / Specs`** | Masih dalam tahap analisa, riset, atau pematangan spesifikasi. Belum cukup matang buat diambil `Core Dev`. | `project-manager` |
 | **`Todo`** | **SPEC SUDAH MATANG & SIAP DIAMBIL.** Acceptance Criteria jelas, ruang lingkup jelas, target file teridentifikasi. Hanya boleh ada disini kalo issue ini *butuh* diimplementasi oleh `Core Dev`. | `project-manager` |
 | **`In Progress (Coding)`** | `Core Dev` udah ambil issue ini, bikin branch, mulai coding dengan TDD. | `Core Dev` |
-| **`QA & Verification`** | PR udah di-`squash-merge` ke `master`. `qa-test` verifikasi fungsional/regresi. | `qa-test` / `Code-Review` |
+| **`QA & Verification`** | PR udah di-`squash-merge` ke `master`. `qa-test` verifikasi fungsional/regresi. | `qa-test` / `project-manager` |
 | **`Security`** | Perlu / sedang di-audit oleh `Security/Pentest`. Biasanya hasil temuan dari verifikasi atau issue security spesifik. | `Security/Pentest` |
 | **`Docs & Release`** | Perlu update docs, OpenAPI, SDK docs, atau CHANGELOG. | `docs` |
 | **`Done`** | Semua gate lulus (coding + review + QA/Security + Docs kalo dibutuhkan). Issue bisa di-close. | Sesuai gate yang relevan |
@@ -153,7 +152,7 @@ Karena bottleneck pada peran `Core Dev`, repositori kini menjalankan **dua sesi 
 |---|---|
 | `Backlog / Specs` -> `Todo` | **Hanya `project-manager`** (harus pastiin spec udah cukup buat diambil) |
 | `Todo` -> `In Progress (Coding)` | **Hanya `Core Dev`** (saat beneran mulai kerja, bikin branch) |
-| `In Progress` -> `QA & Verification` / lewat PR + merge | **Hanya `Code-Review`** via approve & squash-merge ke `master` |
+| `In Progress` -> `QA & Verification` / lewat PR + merge | **Otomatis/Maintainer** saat PR di-squash-merge ke `master` (CI hijau) |
 | `QA/Security/Docs` -> `Done` / Close | Sesuai peran masing-masing kalo semua checklist terpenuhi |
 | Close Issue | `project-manager` / yang menyelesaikan langsung. **Jangan** asal close kalo masih harus lewat pipeline coding |
 
