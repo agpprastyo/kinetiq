@@ -1,20 +1,28 @@
 docs:
-  - '**/*.md'
-  - 'docs/**'
-  - '.github/pull_request_template.md'
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/*.md'
+          - 'docs/**'
+          - '.github/pull_request_template.md'
 
 ci:
-  - '.github/**'
-  - 'Makefile'
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+          - 'Makefile'
 
 feat:
-  - 'apps/**'
-  - 'packages/**'
-  - 'internal/**'
-  - 'cmd/**'
-  - 'migrations/**'
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'apps/**'
+          - 'packages/**'
+          - 'internal/**'
+          - 'cmd/**'
+          - 'migrations/**'
 
 tests:
-  - '**/*_test.go'
-  - '**/*.test.ts'
-  - '**/*.test.js'
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/*_test.go'
+          - '**/*.test.ts'
+          - '**/*.test.js'

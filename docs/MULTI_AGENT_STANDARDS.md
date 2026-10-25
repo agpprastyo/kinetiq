@@ -13,7 +13,7 @@ Setiap agent **WAJIB** membaca dan mematuhi batasan tanggung jawab, alur kerja (
 | **1. `project-manager`** | `.../workspaces/streampulse-mvp/project-manager` | • Analisis produk, user story & arsitektur teknis.<br>• Pembaruan `docs/ROADMAP.md` & pembuatan GitHub Issues (`gh issue create`).<br>• Manajemen papan [GitHub Project #8](https://github.com/users/agpprastyo/projects/8). | ❌ **DILARANG** mengubah kode aplikasi (`apps/api`, `apps/auth`, `apps/web`). |
 | **2. `Core Dev (Coding)`** | `/home/agprastyo/streampulse-mvp` | • Mengonsumsi spesifikasi/analisis dari `project-manager`.<br>• Implementasi kode via **Strict TDD** (Red $\rightarrow$ Green $\rightarrow$ Refactor).<br>• Menjalankan pre-commit/pre-push quality gates dan membuka Pull Request (PR) ke `master`. | ❌ **DILARANG** direct push ke `master`. Wajib buka PR dan seluruh CI Quality Gates (Unit, Component, Lint, Coverage) wajib HIJAU. |
 | **3. `qa-test`** | `.../workspaces/streampulse-mvp/QA-test` | • Verifikasi hasil merge di branch `master`.<br>• E2E smoke tests, regression tests (`make test-coverage`, `bun test`), pengujian responsivitas UI & status HTTP. | ❌ **DILARANG** melakukan refactoring kode fitur; jika menemukan bug, buat Issue atau laporkan ke Core Dev. |
-| **4. `Security` (`pentest`)** | `.../workspaces/streampulse-mvp/Pentest` | • Security audit, fuzzing, token tampering, OWASP Top 10 validation (Broken Access Control, SQLi, IDOR).<br>• Pembuatan Issue keamanan di GitHub dengan PoC detail (seperti Issue #45). | ❌ **DILARANG** mengubah business logic tanpa koordinasi; fokus murni pada offensive testing & reporting. |
+| **4. `Security` (`pentest`)** | `.../workspaces/streampulse-mvp/Pentest` | • **On-demand / Conditional**: Diaktifkan untuk issue berlabel `security`, auth (`apps/auth`), billing, atau eksposur data publik.<br>• Security audit, fuzzing, token tampering, OWASP Top 10 validation (Broken Access Control, SQLi, IDOR).<br>• Pembuatan Issue keamanan di GitHub dengan PoC detail (seperti Issue #45). | ❌ **DILARANG** mengubah business logic tanpa koordinasi; fokus murni pada offensive testing & reporting. |
 | **5. `docs`** | `.../workspaces/streampulse-mvp/docs` | • Menulis dan memperbarui dokumentasi teknis (`README.md`, OpenAPI Swagger, SDK docs, API guides).<br>• Pembaruan CHANGELOG pasca-merge fitur. | ❌ **DILARANG** mengubah logic atau schema migrasi di luar folder dokumentasi. |
 
 ---
@@ -58,11 +58,11 @@ Setiap tiket pekerjaan di GitHub Project diklasifikasikan ke dalam 7 kolom statu
        ├── GitHub Actions CI Gates (Unit, Component, Lint, Coverage) WAJIB PASS
        └── Squash-Merge PR ke master (oleh Maintainer / Dev setelah checks hijau)
        ▼
-[3. QA-Test] & [4. Security]
+[3. QA-Test]
        │
-       ▼ git pull origin master -> Jalankan verifikasi fungsional & security audit
-       │ (Status: QA & Verification / Security)
-       │ (Jika lolos)
+       ▼ git pull origin master -> Jalankan verifikasi fungsional & regression test
+       │ (Status: QA & Verification)
+       │ (Jika fitur menyentuh Auth/Security/Billing -> [4. Security/Pentest])
        ▼
 [5. Docs]
        │
@@ -135,7 +135,7 @@ Karena bottleneck pada peran `Core Dev`, repositori kini menjalankan **dua sesi 
 | **`Todo`** | **SPEC SUDAH MATANG & SIAP DIAMBIL.** Acceptance Criteria jelas, ruang lingkup jelas, target file teridentifikasi. Hanya boleh ada disini kalo issue ini *butuh* diimplementasi oleh `Core Dev`. | `project-manager` |
 | **`In Progress (Coding)`** | `Core Dev` udah ambil issue ini, bikin branch, mulai coding dengan TDD. | `Core Dev` |
 | **`QA & Verification`** | PR udah di-`squash-merge` ke `master`. `qa-test` verifikasi fungsional/regresi. | `qa-test` / `project-manager` |
-| **`Security`** | Perlu / sedang di-audit oleh `Security/Pentest`. Biasanya hasil temuan dari verifikasi atau issue security spesifik. | `Security/Pentest` |
+| **`Security`** | **Conditional**: Di-audit oleh `Security/Pentest` bila issue menyentuh auth, billing, crypto, data leakage, atau bertiket `security`. Fitur biasa bisa langsung ke `Docs & Release`. | `Security/Pentest` |
 | **`Docs & Release`** | Perlu update docs, OpenAPI, SDK docs, atau CHANGELOG. | `docs` |
 | **`Done`** | Semua gate lulus (coding + review + QA/Security + Docs kalo dibutuhkan). Issue bisa di-close. | Sesuai gate yang relevan |
 
