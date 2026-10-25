@@ -9,11 +9,14 @@ Dokumen ini adalah panduan standar operasional untuk **Core Dev Agent (`Core Dev
 - **Tanggung Jawab Utama**:
   1. Mengonsumsi tiket spesifikasi teknis dari status `Todo` di GitHub Project #8.
   2. Mengimplementasikan fitur atau bugfix menggunakan siklus **Strict TDD** (Test-Driven Development: Red $\rightarrow$ Green $\rightarrow$ Refactor).
-  3. Memastikan semua quality gates (Unit test, Component test, Linting, Type check) lolos lokal sebelum membuka Pull Request (PR).
-  4. Membuka PR ke branch `master` dengan deskripsi jelas mengacu ke Issue ID terkait.
+  3. Memastikan semua quality gates lokal (Unit test, Component test, Linting, Type check) lolos sebelum membuka Pull Request (PR).
+  4. Membuka PR ke branch `master`.
+  5. **CI-Gated Merge**: Memantau automated GitHub Actions CI checks (`gh pr checks <PR> --watch`). Begitu seluruh checks **HIJAU**, Core Dev **BERWENANG dan WAJIB** melakukan squash-merge (`gh pr merge <PR> --squash --delete-branch`) ke `master`.
+  6. Menggeser tiket terkait di GitHub Project #8 ke status **`QA & Verification`** (jangan ditutup/Done karena issue tetap OPEN untuk diverifikasi QA).
 - ❌ **LARANGAN MUTLAK**:
-  - **DILARANG DIRECT PUSH KE `master`**.
-  - **DILARANG MERGE SENDIRI PR KE `master`** tanpa review/approval.
+  - **DILARANG DIRECT PUSH KE `master`** (wajib melalui PR branch `feat/*` atau `fix/*`).
+  - **DILARANG MERGE JIKA CI ACTIONS MASIH MERAH / FAILING**.
+  - **DILARANG MENUTUP (CLOSE) ISSUE SETELAH MERGE** (penutupan issue hanya dilakukan oleh Docs Agent di tahap `Done`).
   - **DILARANG MENGUBAH ROADMAP ATAU SPECS SECARA SEPIHAK** (domain PM).
 
 ---
@@ -28,8 +31,6 @@ Dokumen ini adalah panduan standar operasional untuk **Core Dev Agent (`Core Dev
    ```
 2. Ambil issue dari kolom `Todo` di papan GitHub Project #8:
    ```bash
-   gh project item-list 8 --owner @me --limit 100 --format json
-   # atau gunakan helper:
    ./scripts/project-board.sh "Todo"
    ```
 3. Update status tiket menjadi `In Progress (Coding)` di GitHub Project #8.
@@ -78,4 +79,17 @@ Jalankan verifikasi lokal wajib:
    ```bash
    gh pr create --base master --title "feat(scope): ringkasan fitur" --body "Closes #<issue-id>..."
    ```
-4. Pindahkan status tiket di GitHub Project #8 ke `QA & Verification` (atau tunggu CI lolos untuk review).
+
+### Langkah 6: CI-Gated Merge & Pindah ke QA & Verification
+1. Pantau automated CI checks:
+   ```bash
+   gh pr checks <PR_NUMBER> --watch
+   ```
+2. Setelah seluruh checks CI hijau (PASS), eksekusi squash-merge:
+   ```bash
+   gh pr merge <PR_NUMBER> --squash --delete-branch
+   ```
+3. Pindahkan status tiket terkait di GitHub Project #8 ke **`QA & Verification`** (ingat: **JANGAN** close issue-nya):
+   ```bash
+   # Update status Project #8 ke "QA & Verification"
+   ```
