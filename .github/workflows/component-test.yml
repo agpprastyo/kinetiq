@@ -85,13 +85,18 @@ jobs:
           cd apps/auth && bun install
           go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
 
-      - name: Run Database Migrations
+      - name: Run Database Migrations & Rollback Verification
         if: steps.filter.outputs.has_code_changes == 'true'
         env:
           DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
         run: |
           PGPASSWORD=streampulse psql -h localhost -U streampulse -d streampulse -f $GITHUB_WORKSPACE/migrations/auth/0000_red_rumiko_fujikawa.sql
           export PATH=$PATH:$(go env GOPATH)/bin
+          echo "=== 1. Testing Migrate UP to latest ==="
+          migrate -path "$GITHUB_WORKSPACE/migrations/app" -database "$DATABASE_URL" up
+          echo "=== 2. Testing Migrate DOWN (rollback validation) ==="
+          migrate -path "$GITHUB_WORKSPACE/migrations/app" -database "$DATABASE_URL" down 1 <<< "y"
+          echo "=== 3. Re-applying Migrate UP for test suite ==="
           migrate -path "$GITHUB_WORKSPACE/migrations/app" -database "$DATABASE_URL" up
 
       - name: Run Component Tests
