@@ -1,0 +1,23 @@
+# export-manifest.txt — single source of truth for allow/deny lists
+# Used by: export-self-hosted.sh, leak-scan.sh, sync-to-public.sh
+
+# === DENY (never export to public) ===
+# Cloud/billing/superadmin modules
+apps/api/internal/billing
+apps/api/internal/superadmin
+apps/api/internal/platform
+apps/web/src/routes/ops
+
+# Cloud migrations (billing, platform audit, staff roles)
+migrations/app/000009_phase4_billing_and_quota
+migrations/app/000012_create_platform_audit_logs
+migrations/app/000013_add_platform_staff_roles
+
+# Secret env vars
+MIDTRANS_
+STRIPE_
+XENDIT_
+INTERNAL_OPS_
+
+# === ALLOW (community edition paths) ===
+# Everything else is exported

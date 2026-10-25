@@ -1,25 +1,23 @@
 # Security Policy
 
-## Supported Versions
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.x     | :white_check_mark: |
-
 ## Reporting a Vulnerability
+Please report security vulnerabilities privately via [GitHub Private Vulnerability Reporting](https://github.com/agpprastyo/streampulse-mvp/security/advisories/new).
 
-If you discover a security vulnerability in Kinetiq, please report it responsibly.
+Do **not** report security vulnerabilities through public GitHub issues, discussions, or pull requests.
 
-**Please do NOT open a public GitHub issue for security vulnerabilities.**
+## Response Timeline
+- Acknowledgment: Within 48 hours
+- Initial assessment: Within 7 days
+- Fix timeline: Depends on severity (critical issues prioritized)
 
-Instead, please email your findings to the maintainers. We will acknowledge receipt within 48 hours and work with you to understand and resolve the issue.
+## Scope
+This policy applies to Kinetiq and all related repositories.
 
-## Disclosure Policy
+## Security Best Practices
+- Never commit secrets, API keys, or credentials
+- Use environment variables for configuration
+- Keep dependencies up to date
+- Follow secure coding practices
 
-We follow responsible disclosure. Once a fix is available, we will:
-
-1. Release a patched version.
-2. Publish a security advisory on GitHub.
-3. Credit the reporter (if desired).
-
-Thank you for helping keep Kinetiq and its users safe!
+## Embargo Policy
+Security fixes may be developed privately before public disclosure to protect users.

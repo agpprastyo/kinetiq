@@ -1,69 +1,37 @@
 # Contributing to Kinetiq
 
-Thank you for your interest in contributing to Kinetiq! This document provides guidelines and instructions for contributing.
+Thank you for your interest in contributing to Kinetiq Community Edition!
+
+## Getting Started
+1. Fork the [kinetiq](https://github.com/agpprastyo/kinetiq) repository
+2. Clone your fork and create a feature branch
+3. Follow the [Code of Conduct](CODE_OF_CONDUCT.md)
+4. Submit a pull request
 
 ## Development Setup
+```bash
+bun install
+cd apps/api && go mod download
+```
 
-### Prerequisites
+## Testing
+```bash
+bun test          # Web/Auth tests
+cd apps/api && go test ./...  # API tests
+```
 
-- [Go](https://go.dev/dl/) 1.24+
-- [Bun](https://bun.sh) 1.2+
-- [PostgreSQL](https://www.postgresql.org/) 16+
-- [Redis](https://redis.io/) 7+
-- [Docker](https://www.docker.com/) (optional, for containerized development)
+## Pull Request Guidelines
+- Sign off your commits with `git commit -s` (DCO)
+- Follow existing code style
+- Add tests for new functionality
+- Update documentation as needed
+- Keep PRs focused and small
 
-### Getting Started
+## Issue Guidelines
+- Use issue templates
+- Search existing issues first
+- Provide reproduction steps for bugs
+- Include environment details
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/agpprastyo/kinetiq.git
-   cd kinetiq
-   ```
-
-2. Install dependencies:
-   ```bash
-   bun install
-   cd apps/api && go mod download
-   ```
-
-3. Set up environment:
-   ```bash
-   cp .env.example .env
-   # Edit .env with your local configuration
-   ```
-
-4. Run database migrations:
-   ```bash
-   # Apply migrations
-   make migrate
-   ```
-
-5. Start the development servers:
-   ```bash
-   # Terminal 1: API
-   cd apps/api && go run ./cmd/api
-
-   # Terminal 2: Worker
-   cd apps/api && go run ./cmd/worker
-
-   # Terminal 3: Web
-   cd apps/web && bun run dev
-   ```
-
-## Code Standards
-
-- **Go**: Follow standard Go conventions. Run `gofmt` before committing.
-- **TypeScript/Svelte**: Use `bun run check` for type checking.
-- **Tests**: Write tests for new features. Run `bun test` and `go test ./...`.
-
-## Pull Request Process
-
-1. Fork the repository and create a feature branch.
-2. Make your changes with clear, descriptive commits.
-3. Ensure all tests pass locally.
-4. Submit a pull request with a clear description of your changes.
-5. Address any review feedback.
-
-## Reporting Issues
-
-Use the GitHub issue templates to report bugs or request features.
+## License
+By contributing, you agree that your contributions will be licensed under the Apache License 2.0.
