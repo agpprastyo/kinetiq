@@ -53,3 +53,14 @@ Saat sesi baru dimulai, periksa lokasi worktree Anda (`pwd`) dan jalankan peran 
 3. **Runtime Rules**:
    - **Bun only** untuk seluruh JS/TS execution, test, script, dan packaging (`bun run/test/install`). Dilarang memakai `npm`/`pnpm`/`yarn`.
    - **Go**: Jalankan `go test ./...` dan `gofmt` sebelum commit.
+
+---
+
+## 🛑 GitHub Project & Query Guardrails (Anti-Truncation Rule)
+1. **Always Use `./scripts/project-board.sh` or `--limit 100`**:
+   - Dilarang menjalankan `gh project item-list` tanpa `--limit 100`. Default CLI hanya mengambil 30 item dan akan memotong item terbaru.
+   - Gunakan `./scripts/project-board.sh "<Status>"` untuk inspeksi cepat per status (contoh: `./scripts/project-board.sh "QA & Verification"`).
+2. **Never Argue or Assume Data Is Missing**:
+   - Jika pengguna menyebutkan suatu item, URL, atau screenshot yang tidak muncul di query awal, **DILARANG** berteori atau membantah pengguna.
+   - Wajib cek apakah output terpotong (`totalCount` > jumlah item yang ditampilkan).
+   - Lakukan verifikasi spesifik menggunakan `gh issue view <nomor>` atau filter title/ID sebelum mengambil kesimpulan.

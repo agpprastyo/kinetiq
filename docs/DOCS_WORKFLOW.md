@@ -27,7 +27,9 @@ Dokumen ini adalah panduan standar operasional untuk **Docs Agent (`docs`)** di 
    ```
 2. Periksa tiket yang berada di kolom `Docs & Release` di papan GitHub Project #8:
    ```bash
-   gh project item-list 8 --owner @me --format json
+   gh project item-list 8 --owner @me --limit 100 --format json
+   # atau gunakan helper:
+   ./scripts/project-board.sh "Docs & Release"
    ```
 
 ### Langkah 2: Buat Branch Dokumentasi

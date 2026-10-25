@@ -28,7 +28,9 @@ Setiap kali sesi kerja PM dimulai atau user meminta pengecekan project:
 2. **Review Status GitHub Project #8**:
    - Periksa item di Project #8 menggunakan CLI:
      ```bash
-     gh project item-list 8 --owner @me --format json
+     gh project item-list 8 --owner @me --limit 100 --format json
+     # atau gunakan script helper:
+     ./scripts/project-board.sh
      ```
    - Catat status item: mana yang berada di `Backlog / Specs`, `Todo`, `In Progress`, `QA & Verification`, `Security`, `Docs & Release`, atau `Done`.
 3. **Analisis Kebutuhan**:
@@ -51,8 +53,8 @@ Papan proyek menggunakan 7 kolom status terstruktur:
 
 ### Perintah CLI untuk Manajemen Project #8:
 ```bash
-# List semua item di Project 8
-gh project item-list 8 --owner @me --format json
+# List semua item di Project 8 (wajib gunakan --limit 100 atau ./scripts/project-board.sh)
+gh project item-list 8 --owner @me --limit 100 --format json
 
 # Tambahkan Issue ke Project 8
 gh project item-add 8 --owner @me --url <ISSUE_URL>

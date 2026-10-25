@@ -28,7 +28,9 @@ Dokumen ini adalah panduan standar operasional untuk **Core Dev Agent (`Core Dev
    ```
 2. Ambil issue dari kolom `Todo` di papan GitHub Project #8:
    ```bash
-   gh project item-list 8 --owner @me --format json
+   gh project item-list 8 --owner @me --limit 100 --format json
+   # atau gunakan helper:
+   ./scripts/project-board.sh "Todo"
    ```
 3. Update status tiket menjadi `In Progress (Coding)` di GitHub Project #8.
 
