@@ -394,6 +394,74 @@ Matriks ini mencakup **14 Domain Arsitektur** dengan total **200 Skenario Penguj
 | `MAIL-N02` | **N** | Manual force retry tanpa session staff | `POST /api/v1/ops/mailer/retry-failed` (Regular User Session) | HTTP `403 Forbidden`, `Tilik platform staff access required` |
 | `MAIL-N03` | **N** | Dispatcher menangani malformed recipient email | Outbox row dengan invalid email format | Gagal kirim tertangani gracefully tanpa membuat dispatcher thread panik |
 
+---
+
+## 19. Workspace Audit Trail & Activity Logs (`/api/v1/workspaces/:workspaceId/audit-logs`) - Phase 18
+
+| TC ID | Tipe | Skenario Pengujian | Request / Payload | Expected Assertion |
+| :--- | :---: | :--- | :--- | :--- |
+| `AUD-P01` | **P** | List audit logs workspace milik owner | `GET /api/v1/workspaces/:wsId/audit-logs` (Owner session) | HTTP `200 OK`, daftar event terurut `created_at DESC`, pagination valid |
+| `AUD-P02` | **P** | Filter audit logs berdasarkan `action` | `GET .../audit-logs?action=project.created` | HTTP `200 OK`, hanya event dengan action terkait |
+| `AUD-P03` | **P** | Filter audit logs berdasarkan `actor` | `GET .../audit-logs?actor=<userId>` | HTTP `200 OK`, hanya event dari aktor tersebut |
+| `AUD-P04` | **P** | Audit log auto-recorded saat project dibuat | `POST /api/v1/projects` lalu `GET .../audit-logs` | Event `project.created` muncul dengan metadata target |
+| `AUD-P05` | **P** | Audit log mencatat perubahan membership | Tambah/hapus member workspace | Event `workspace.member_added` / `member_removed` tercatat |
+| `AUD-N01` | **N** | List audit logs tanpa autentikasi | `GET /api/v1/workspaces/:wsId/audit-logs` (No session) | HTTP `401 Unauthorized`, `UNAUTHORIZED` |
+| `AUD-N02` | **N** | Akses audit logs workspace milik user lain | `GET /api/v1/workspaces/:foreignWsId/audit-logs` (User B) | HTTP `404 Not Found` / `403 Forbidden` (Isolation) |
+| `AUD-N03` | **N** | Filter dengan action tidak valid | `GET .../audit-logs?action=foo.bar` | HTTP `400 Bad Request`, `VALIDATION_ERROR` |
+| `AUD-N04` | **N** | Pagination param out of range | `GET .../audit-logs?page=0&limit=10000` | HTTP `400 Bad Request`, `VALIDATION_ERROR` |
+| `AUD-N05` | **N** | Non-member viewer (read-only role) tidak bisa lihat audit log sensitif | `GET .../audit-logs` (Viewer role) | HTTP `403 Forbidden`, `FORBIDDEN` |
+
+---
+
+## 20. Automated Cloud Storage Sync (S3/R2/GCS) (`/api/v1/projects/:projectId/storage/sync`) - Phase 17
+
+| TC ID | Tipe | Skenario Pengujian | Request / Payload | Expected Assertion |
+| :--- | :---: | :--- | :--- | :--- |
+| `SYNC-P01` | **P** | Konfigurasi storage sync valid (S3/R2/GCS) | `PUT /api/v1/projects/:id/storage/sync` dengan kredensial valid & bucket/path benar | HTTP `200 OK`, konfigurasi tersimpan, `enabled: true`/`configured: true` |
+| `SYNC-P02` | **P** | Trigger manual sync export sukses | `POST /api/v1/projects/:id/storage/sync/trigger` | HTTP `202 Accepted` / `200 OK`, `job_id` tercatat, status `queued/running` |
+| `SYNC-P03` | **P** | Sync berhasil upload artifact ke object storage | Trigger sync dengan dataset valid | File ter-upload, checksum/object key tercatat, status `completed`, `last_synced_at` ter-update |
+| `SYNC-P04` | **P** | List history sync job | `GET /api/v1/projects/:id/storage/sync/jobs` | HTTP `200 OK`, daftar job terurut `created_at DESC`, ada `status`, `duration_ms` |
+| `SYNC-P05` | **P** | Rotasi/disable sync tanpa hapus history | `PUT /api/v1/projects/:id/storage/sync` `{"enabled": false}` | HTTP `200 OK`, sync dinonaktifkan, history tetap ada |
+| `SYNC-N01` | **N** | Konfigurasi tanpa autentikasi | `PUT /api/v1/projects/:id/storage/sync` (no session) | HTTP `401 Unauthorized`, `UNAUTHORIZED` |
+| `SYNC-N02` | **N** | Konfigurasi untuk project milik user lain | `PUT /api/v1/projects/:foreignId/storage/sync` (User B) | HTTP `404 Not Found` (Data isolation) |
+| `SYNC-N03` | **N** | Kredensial storage invalid | `PUT .../storage/sync` dengan `access_key/secret` salah | HTTP `400 Bad Request` / `422 Unprocessable Entity`, `STORAGE_AUTH_FAILED` |
+| `SYNC-N04` | **N** | Bucket tidak ditemukan / tidak diizinkan | Konfigurasi bucket non-existent / cross-account tanpa izin | HTTP `400 Bad Request`, `BUCKET_NOT_ACCESSIBLE` |
+| `SYNC-N05` | **N** | Trigger sync saat belum dikonfigurasi/disabled | `POST .../storage/sync/trigger` saat `enabled=false` | HTTP `409 Conflict`, `SYNC_NOT_ENABLED` |
+
+---
+
+## 20. Automated Cloud Storage Sync (S3/R2/GCS) (`/api/v1/projects/:projectId/storage/sync`) - Phase 17
+
+| TC ID | Tipe | Skenario Pengujian | Request / Payload | Expected Assertion |
+| :--- | :---: | :--- | :--- | :--- |
+| `SYNC-P01` | **P** | Konfigurasi storage sync valid (S3/R2/GCS) | `PUT /api/v1/projects/:id/storage/sync` dengan kredensial valid & bucket/path benar | HTTP `200 OK`, konfigurasi tersimpan, `enabled: true`/`configured: true` |
+| `SYNC-P02` | **P** | Trigger manual sync export sukses | `POST /api/v1/projects/:id/storage/sync/trigger` | HTTP `202 Accepted` / `200 OK`, `job_id` tercatat, status `queued/running` |
+| `SYNC-P03` | **P** | Sync berhasil upload artifact ke object storage | Trigger sync dengan dataset valid | File ter-upload, checksum/object key tercatat, status `completed`, `last_synced_at` ter-update |
+| `SYNC-P04` | **P** | List history sync job | `GET /api/v1/projects/:id/storage/sync/jobs` | HTTP `200 OK`, daftar job terurut `created_at DESC`, ada `status`, `duration_ms` |
+| `SYNC-P05` | **P** | Rotasi/disable sync tanpa hapus history | `PUT /api/v1/projects/:id/storage/sync` `{"enabled": false}` | HTTP `200 OK`, sync dinonaktifkan, history tetap ada |
+| `SYNC-N01` | **N** | Konfigurasi tanpa autentikasi | `PUT /api/v1/projects/:id/storage/sync` (no session) | HTTP `401 Unauthorized`, `UNAUTHORIZED` |
+| `SYNC-N02` | **N** | Konfigurasi untuk project milik user lain | `PUT /api/v1/projects/:foreignId/storage/sync` (User B) | HTTP `404 Not Found` (Data isolation) |
+| `SYNC-N03` | **N** | Kredensial storage invalid | `PUT .../storage/sync` dengan `access_key/secret` salah | HTTP `400 Bad Request` / `422 Unprocessable Entity`, `STORAGE_AUTH_FAILED` |
+| `SYNC-N04` | **N** | Bucket tidak ditemukan / tidak diizinkan | Konfigurasi bucket non-existent / cross-account tanpa izin | HTTP `400 Bad Request`, `BUCKET_NOT_ACCESSIBLE` |
+| `SYNC-N05` | **N** | Trigger sync saat belum dikonfigurasi/disabled | `POST .../storage/sync/trigger` saat `enabled=false` | HTTP `409 Conflict`, `SYNC_NOT_ENABLED` |
+
+---
+
+## 19. Workspace Audit Trail & Activity Logs (`/api/v1/workspaces/:workspaceId/audit-logs`) - Phase 18
+
+| TC ID | Tipe | Skenario Pengujian | Request / Payload | Expected Assertion |
+| :--- | :---: | :--- | :--- | :--- |
+| `AUD-P01` | **P** | List audit logs workspace milik owner | `GET /api/v1/workspaces/:wsId/audit-logs` (Owner session) | HTTP `200 OK`, daftar event terurut `created_at DESC`, pagination valid |
+| `AUD-P02` | **P** | Filter audit logs berdasarkan `action` | `GET .../audit-logs?action=project.created` | HTTP `200 OK`, hanya event dengan action terkait |
+| `AUD-P03` | **P** | Filter audit logs berdasarkan `actor` | `GET .../audit-logs?actor=<userId>` | HTTP `200 OK`, hanya event dari aktor tersebut |
+| `AUD-P04` | **P** | Audit log auto-recorded saat project dibuat | `POST /api/v1/projects` lalu `GET .../audit-logs` | Event `project.created` muncul dengan metadata target |
+| `AUD-P05` | **P** | Audit log mencatat perubahan membership | Tambah/hapus member workspace | Event `workspace.member_added` / `member_removed` tercatat |
+| `AUD-N01` | **N** | List audit logs tanpa autentikasi | `GET /api/v1/workspaces/:wsId/audit-logs` (No session) | HTTP `401 Unauthorized`, `UNAUTHORIZED` |
+| `AUD-N02` | **N** | Akses audit logs workspace milik user lain | `GET /api/v1/workspaces/:foreignWsId/audit-logs` (User B) | HTTP `404 Not Found` / `403 Forbidden` (Isolation) |
+| `AUD-N03` | **N** | Filter dengan action tidak valid | `GET .../audit-logs?action=foo.bar` | HTTP `400 Bad Request`, `VALIDATION_ERROR` |
+| `AUD-N04` | **N** | Pagination param out of range | `GET .../audit-logs?page=0&limit=10000` | HTTP `400 Bad Request`, `VALIDATION_ERROR` |
+| `AUD-N05` | **N** | Non-member viewer (read-only role) tidak bisa lihat audit log sensitif | `GET .../audit-logs` (Viewer role) | HTTP `403 Forbidden`, `FORBIDDEN` |
+
 
 
 

@@ -16,7 +16,7 @@ for p in apps/api/internal/billing apps/api/internal/superadmin apps/web/src/rou
 done
 
 echo "[test-self-hosted] Running basic checks..."
-if [ ! -f "$STAGING_DIR/deploy/docker-compose.self-hosted.yml" ]; then
+if [ ! -f "$STAGING_DIR/docker-compose.self-hosted.yml" ]; then
   echo "ERROR: compose missing"
   exit 1
 fi

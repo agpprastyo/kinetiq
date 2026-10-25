@@ -1,93 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-<<<<<<< HEAD
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STAGING_DIR="${KINETIQ_STAGING_DIR:-/tmp/kinetiq-self-hosted}"
-RELEASE_VERSION="${RELEASE_VERSION:-$(date +%Y%m%d%H%M%S)}"
-
-echo "[export-self-hosted] Repo root: $REPO_ROOT"
-echo "[export-self-hosted] Staging dir: $STAGING_DIR"
-
-rm -rf "$STAGING_DIR"
-mkdir -p "$STAGING_DIR"
-
-rsync -a --exclude='.git' "$REPO_ROOT/" "$STAGING_DIR/"
-
-echo "[export-self-hosted] Sanitizing..."
-
-# Remove cloud/billing/superadmin
-rm -rf "$STAGING_DIR/apps/api/internal/billing"
-rm -rf "$STAGING_DIR/apps/api/internal/superadmin"
-rm -rf "$STAGING_DIR/apps/web/src/routes/ops"
-rm -rf "$STAGING_DIR/apps/api/internal/platform" 2>/dev/null || true
-
-# Remove cloud migrations
-rm -f "$STAGING_DIR/migrations/app/000009_phase4_billing_and_quota".*
-rm -f "$STAGING_DIR/migrations/app/000012_create_platform_audit_logs".*
-rm -f "$STAGING_DIR/migrations/app/000013_add_platform_staff_roles".*
-
-# Sanitize .env.example
-if [ -f "$STAGING_DIR/.env.example" ]; then
-  grep -v -E '^(MIDTRANS_|STRIPE_|XENDIT_|INTERNAL_OPS_)' "$STAGING_DIR/.env.example" > "$STAGING_DIR/.env.example.tmp" || true
-  mv "$STAGING_DIR/.env.example.tmp" "$STAGING_DIR/.env.example"
-fi
-
-mkdir -p "$STAGING_DIR/deploy"
-cat > "$STAGING_DIR/deploy/docker-compose.self-hosted.yml" << 'COMPOSE'
-version: '3.8'
-services:
-  postgres:
-    image: postgres:16
-    environment:
-      POSTGRES_DB: tilik
-      POSTGRES_USER: tilik
-      POSTGRES_PASSWORD: tilik
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-  redis:
-    image: redis:7
-    ports:
-      - "6379:6379"
-  auth:
-    build: { context: ../apps/auth, dockerfile: Dockerfile }
-    environment:
-      DATABASE_URL: postgresql://tilik:tilik@postgres:5432/tilik
-      BETTER_AUTH_SECRET: changeme
-      BETTER_AUTH_URL: http://localhost:3001
-    ports: ["3001:3001"]
-    depends_on: [postgres]
-  api:
-    build: { context: ../apps/api, dockerfile: Dockerfile }
-    environment:
-      DATABASE_URL: postgresql://tilik:tilik@postgres:5432/tilik
-      REDIS_URL: redis://redis:6379
-      AUTH_SERVICE_URL: http://auth:3001
-    ports: ["8080:8080"]
-    depends_on: [postgres, redis, auth]
-  worker:
-    build: { context: ../apps/api, dockerfile: Dockerfile.worker }
-    environment:
-      DATABASE_URL: postgresql://tilik:tilik@postgres:5432/tilik
-      REDIS_URL: redis://redis:6379
-    depends_on: [postgres, redis, api]
-  web:
-    build: { context: ../apps/web, dockerfile: Dockerfile }
-    environment:
-      PUBLIC_API_URL: http://localhost:8080
-      PUBLIC_AUTH_URL: http://localhost:3001
-    ports: ["5173:5173"]
-    depends_on: [api, auth]
-volumes:
-  pg_data:
-COMPOSE
-
-cat > "$STAGING_DIR/README_SELFHOSTED.md" << 'EOF'
-# Kinetiq Community Edition (Self-Hosted)
-Sanitized build from monorepo. Cloud/billing/superadmin modules removed.
-=======
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${1:-$SRC_DIR/dist/kinetiq-self-hosted}"
 
@@ -265,4 +178,3 @@ chmod +x "$OUT_DIR/scripts/test-self-hosted-distribution.sh"
 
 echo "==> Done: $OUT_DIR"
 ls -la "$OUT_DIR" | head -10
->>>>>>> origin/master
