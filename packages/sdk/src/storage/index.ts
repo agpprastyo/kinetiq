@@ -21,7 +21,7 @@ export class MemoryStorage implements StorageEngine {
 
 export class LocalStorageAdapter implements StorageEngine {
   private key: string;
-  constructor(key = 'tilik_telemetry_events') { this.key = key; }
+  constructor(key = 'kinetiq_telemetry_events') { this.key = key; }
   private read(): IngestEvent[] {
     try { return JSON.parse(localStorage.getItem(this.key) || '[]'); }
     catch { return []; }
@@ -54,7 +54,7 @@ export class LocalStorageAdapter implements StorageEngine {
 export class IndexedDBStorage implements StorageEngine {
   private key: string;
   private db: IDBDatabase | null = null;
-  constructor(key = 'tilik_telemetry_events') { this.key = key; }
+  constructor(key = 'kinetiq_telemetry_events') { this.key = key; }
   private open(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
       if (typeof indexedDB === 'undefined') { reject(new Error('indexedDB unavailable')); return; }

@@ -1,6 +1,6 @@
 export type StorageType = 'indexeddb' | 'localstorage' | 'memory';
 
-export interface TilikConfig {
+export interface KinetiqConfig {
   apiKey: string;
   endpoint?: string;
   flushIntervalMs?: number;
@@ -15,8 +15,8 @@ export interface TilikConfig {
   flushOnPageHide?: boolean;
 }
 
-/** @deprecated Use TilikConfig instead */
-export type ClientConfig = TilikConfig;
+export type TilikConfig = KinetiqConfig;
+export type ClientConfig = KinetiqConfig;
 
 export interface IngestEvent {
   event_id?: string;

@@ -1,4 +1,4 @@
-import { TilikConfig, IngestEvent } from './types';
+import { KinetiqConfig, IngestEvent } from './types';
 import { StorageEngine, MemoryStorage, LocalStorageAdapter, IndexedDBStorage } from './storage';
 
 function createEventId(): string {
@@ -18,7 +18,7 @@ function backoffWithJitter(baseMs: number, attempt: number): number {
   return exp + jitter;
 }
 
-export class TilikClient {
+export class KinetiqClient {
   private apiKey: string;
   private endpoint: string;
   private queue: IngestEvent[] = [];
@@ -37,13 +37,13 @@ export class TilikClient {
   private pagehideHandler: (() => void) | null = null;
   private useMemoryQueue = false;
 
-  constructor(config: TilikConfig) {
+  constructor(config: KinetiqConfig) {
     this.apiKey = config.apiKey;
     this.endpoint = (config.endpoint || 'http://localhost:8080').replace(/\/$/, '');
     this.maxBatchSize = config.maxBatchSize || 50;
     this.maxQueueSize = config.maxQueueSize && config.maxQueueSize > 0 ? config.maxQueueSize : 1000;
     this.currentUserId = config.defaultUserId;
-    this.storageKey = config.storageKey || 'tilik_telemetry_events';
+    this.storageKey = config.storageKey || 'kinetiq_telemetry_events';
     this.autoSyncOnOnline = config.autoSyncOnOnline !== false;
     this.flushOnPageHide = config.flushOnPageHide !== false;
 
@@ -286,6 +286,6 @@ export class TilikClient {
   }
 }
 
-export { TilikClient as Tilik };
-/** @deprecated Use Tilik or TilikClient instead */
-export { TilikClient as StreamPulseClient };
+export { KinetiqClient as TilikClient };
+export { KinetiqClient as StreamPulseClient };
+export { KinetiqClient as Tilik };

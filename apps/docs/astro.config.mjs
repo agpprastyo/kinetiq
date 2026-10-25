@@ -10,8 +10,8 @@ export default defineConfig({
   integrations: [
     mermaid(),
     starlight({
-      title: 'Tilik Documentation',
-      description: 'The Developer-First Real-Time Product Analytics Engine',
+      title: 'Kinetiq Documentation',
+      description: 'Open-Source Real-Time Event Telemetry & Product Analytics Engine',
       defaultLocale: 'root',
       locales: {
         root: {
