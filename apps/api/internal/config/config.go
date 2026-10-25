@@ -11,8 +11,13 @@ type Config struct {
 	AppEnv string `env:"APP_ENV" envDefault:"development"`
 	Port   string `env:"PORT" envDefault:"8080"`
 
-	DatabaseURL string `env:"DATABASE_URL" envDefault:"postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable"`
-	RedisURL    string `env:"REDIS_URL" envDefault:"redis://localhost:6379/0"`
+	DatabaseURL            string `env:"DATABASE_URL" envDefault:"postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable"`
+	DatabaseReadReplicaURL string `env:"DATABASE_READ_REPLICA_URL" envDefault:""`
+	DBMaxOpenConns         int    `env:"DB_MAX_OPEN_CONNS" envDefault:"25"`
+	DBMaxIdleConns         int    `env:"DB_MAX_IDLE_CONNS" envDefault:"10"`
+	DBSlowQueryThresholdMs int64  `env:"DB_SLOW_QUERY_THRESHOLD_MS" envDefault:"200"`
+
+	RedisURL string `env:"REDIS_URL" envDefault:"redis://localhost:6379/0"`
 
 	AuthBaseURL        string `env:"AUTH_BASE_URL" envDefault:"http://localhost:3001"`
 	AuthInternalSecret string `env:"AUTH_INTERNAL_SECRET" envDefault:"test-internal-secret"`
@@ -53,5 +58,9 @@ func (c *Config) LogSafeConfig(logger *slog.Logger) {
 		slog.String("auth_base_url", c.AuthBaseURL),
 		slog.Int64("max_body_bytes", c.IngestionMaxBodyBytes),
 		slog.Int("max_batch_size", c.IngestionMaxBatchSize),
+		slog.Int("db_max_open_conns", c.DBMaxOpenConns),
+		slog.Int("db_max_idle_conns", c.DBMaxIdleConns),
+		slog.Int64("db_slow_query_threshold_ms", c.DBSlowQueryThresholdMs),
+		slog.Bool("db_read_replica_enabled", c.DatabaseReadReplicaURL != ""),
 	)
 }

@@ -15,6 +15,7 @@ import (
 	"streampulse/internal/billing"
 	"streampulse/internal/compliance"
 	"streampulse/internal/config"
+	"streampulse/internal/database"
 	"streampulse/internal/dlq"
 	"streampulse/internal/export"
 	"streampulse/internal/ingestion"
@@ -32,6 +33,7 @@ type Container struct {
 	Config              *config.Config
 	Logger              *slog.Logger
 	DBPool              *pgxpool.Pool
+	DBRouter            database.DBRouting
 	RedisClient         *redis.Client
 	AuthClient          auth.Client
 	APIKeyValidator     auth.APIKeyValidator
@@ -82,6 +84,18 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		return nil, err
 	}
 
+	// Optional read replica pool
+	var readerPool *pgxpool.Pool
+	if cfg.DatabaseReadReplicaURL != "" {
+		readerPool, err = pgxpool.New(ctx, cfg.DatabaseReadReplicaURL)
+		if err != nil {
+			logger.Warn("failed to create read replica pool, falling back to primary", slog.String("error", err.Error()))
+			readerPool = nil
+		}
+	}
+
+	dbRouter := database.NewRouter(pool, readerPool, logger)
+
 	redisOpts, err := redis.ParseURL(cfg.RedisURL)
 	if err != nil {
 		return nil, err
@@ -93,48 +107,48 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	queries := db.New(pool)
 	keyValidator := auth.NewProjectKeyValidator(queries, rdb, logger)
 
-	projectRepo := project.NewSQLCRepository(pool, logger)
+	projectRepo := project.NewSQLCRepository(dbRouter.Writer(), logger)
 	projectService := project.NewProjectService(projectRepo, logger)
 	projectHandler := project.NewHandler(projectService, v, logger)
 
-	alertingRepo := alerting.NewSQLRepository(pool)
+	alertingRepo := alerting.NewSQLRepository(dbRouter.Writer())
 	alertingDispatcher := alerting.NewDispatcher()
 	alertingService := alerting.NewService(alertingRepo, alertingDispatcher, rdb, logger)
 	alertingHandler := alerting.NewHandler(alertingService, projectService, logger)
 
-	insightRepo := insight.NewRepository(pool)
+	insightRepo := insight.NewRepository(dbRouter.Reader())
 	insightService := insight.NewService(insightRepo, logger)
 	insightHandler := insight.NewHandler(insightService, projectService, v, logger)
 
-	intelligenceService := intelligence.NewService(pool, rdb, alertingService, logger)
+	intelligenceService := intelligence.NewService(dbRouter.Reader(), rdb, alertingService, logger)
 	intelligenceHandler := intelligence.NewHandler(intelligenceService, projectService, logger)
 
-	quotaEnforcer := billing.NewRedisQuotaEnforcer(pool, rdb, logger)
-	paymentService := billing.NewPaymentService(pool, logger)
+	quotaEnforcer := billing.NewRedisQuotaEnforcer(dbRouter.Writer(), rdb, logger)
+	paymentService := billing.NewPaymentService(dbRouter.Writer(), logger)
 	billingHandler := billing.NewHandler(paymentService, quotaEnforcer, projectService, logger)
 
 	ingestionService := ingestion.NewIngestionService(rdb, logger)
 	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, quotaEnforcer, logger, cfg.IngestionMaxBatchSize)
 
-	baseAnalyticsService := analytics.NewAnalyticsService(pool, queries, logger)
+	baseAnalyticsService := analytics.NewAnalyticsService(dbRouter.Reader(), queries, logger)
 	cachedAnalyticsService := analytics.NewCachedAnalyticsService(baseAnalyticsService, rdb, logger)
 	analyticsHandler := analytics.NewHandler(cachedAnalyticsService, projectService, logger)
 	liveHandler := live.NewHandler(rdb, logger)
-	exportHandler := export.NewHandler(pool, projectService, logger)
+	exportHandler := export.NewHandler(dbRouter.Reader(), projectService, logger)
 
-	dlqService := dlq.NewService(pool, rdb, logger)
+	dlqService := dlq.NewService(dbRouter.Writer(), rdb, logger)
 	dlqHandler := dlq.NewHandler(dlqService, logger)
 
-	superadminRepo := superadmin.NewRepository(pool, rdb)
+	superadminRepo := superadmin.NewRepository(dbRouter.Writer(), rdb)
 	superadminSvc := superadmin.NewService(superadminRepo)
 	superadminHandler := superadmin.NewHandler(superadminSvc, logger)
 
 	mailerSender := mailer.NewConsoleSender(logger)
-	mailerDispatcher := mailer.NewDispatcher(pool, mailerSender, logger, 5*time.Second)
-	mailerCleaner := mailer.NewCleaner(pool, logger, 30*24*time.Hour, 12*time.Hour)
+	mailerDispatcher := mailer.NewDispatcher(dbRouter.Writer(), mailerSender, logger, 5*time.Second)
+	mailerCleaner := mailer.NewCleaner(dbRouter.Writer(), logger, 30*24*time.Hour, 12*time.Hour)
 	mailerHandler := mailer.NewHandler(mailerDispatcher, mailerCleaner, logger)
 
-	auditService := compliance.NewAuditService(pool, logger)
+	auditService := compliance.NewAuditService(dbRouter.Writer(), logger)
 	auditHandler := compliance.NewHandler(auditService, logger)
 	projectHandler.SetAuditService(auditService)
 
@@ -142,6 +156,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		Config:              cfg,
 		Logger:              logger,
 		DBPool:              pool,
+		DBRouter:            dbRouter,
 		RedisClient:         rdb,
 		AuthClient:          authClient,
 		APIKeyValidator:     keyValidator,
