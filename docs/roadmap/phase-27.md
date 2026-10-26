@@ -12,3 +12,8 @@ Mempermudah adopsi Community Edition di lingkungan self-hosted (on-premise, air-
 
 ---
 
+
+### 🛠️ Sub-Fitur Operasional & Gap Remediation (Issues Terdaftar)
+- [ ] **6. First-Run Setup Wizard (`/setup`)**: Issue #144 — Inisialisasi akun Superadmin perdana dan default workspace tanpa manual edit DB.
+- [ ] **7. Safe In-Place Upgrade Runner**: Issue #145 — Tooling upgrade otomatis (`kinetiq upgrade`) dengan auto-backup snapshot sebelum migrasi skema.
+- [ ] **8. Preflight Diagnostics (`kinetiq doctor`)**: Issue #146 — Pengecekan otomatis RAM, disk space, Docker engine, port collision, DB latency, dan TLS cert validity.
