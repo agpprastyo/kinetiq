@@ -11,7 +11,7 @@ concurrency:
 jobs:
   e2e-smoke:
     name: E2E Smoke Test (docker compose)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     timeout-minutes: 20
     steps:
       - name: Checkout Code

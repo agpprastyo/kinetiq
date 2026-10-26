@@ -14,7 +14,7 @@ concurrency:
 jobs:
   coverage:
     name: Enforce Test Coverage
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
 
     services:
       postgres:
@@ -24,7 +24,7 @@ jobs:
           POSTGRES_PASSWORD: streampulse
           POSTGRES_DB: streampulse
         ports:
-          - 5432:5432
+          - 5433:5432
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -34,7 +34,7 @@ jobs:
       redis:
         image: redis:7-alpine
         ports:
-          - 6379:6379
+          - 6380:6379
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 10s
@@ -82,10 +82,10 @@ jobs:
       - name: Install Dependencies & Migrate
         if: steps.filter.outputs.has_code_changes == 'true'
         env:
-          DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
+          DATABASE_URL: postgres://streampulse:streampulse@localhost:5433/streampulse?sslmode=disable
         run: |
           cd apps/auth && bun install
-          PGPASSWORD=streampulse psql -h localhost -U streampulse -d streampulse -f $GITHUB_WORKSPACE/migrations/auth/0000_red_rumiko_fujikawa.sql
+          PGPASSWORD=streampulse psql -h localhost -p 5433 -U streampulse -d streampulse -f $GITHUB_WORKSPACE/migrations/auth/0000_red_rumiko_fujikawa.sql
           go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
           export PATH=$PATH:$(go env GOPATH)/bin
           migrate -path "$GITHUB_WORKSPACE/migrations/app" -database "$DATABASE_URL" up
@@ -93,7 +93,7 @@ jobs:
       - name: Run Coverage Gate
         if: steps.filter.outputs.has_code_changes == 'true'
         env:
-          DATABASE_URL: postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable
-          REDIS_URL: redis://localhost:6379/0
+          DATABASE_URL: postgres://streampulse:streampulse@localhost:5433/streampulse?sslmode=disable
+          REDIS_URL: redis://localhost:6380/0
           AUTH_INTERNAL_SECRET: test-internal-secret
         run: make test-coverage
