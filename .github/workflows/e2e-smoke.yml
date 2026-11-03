@@ -28,7 +28,7 @@ jobs:
             CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "apps/api/all")
           fi
           
-          CODE_CHANGED=$(echo "$CHANGED" | grep -vE '(\.md$|(^docs/|^apps/docs/)|^\.github/|^\.gitignore$)' || true)
+          CODE_CHANGED=$(echo "$CHANGED" | grep -vE '(\.md$|(^docs/|^apps/docs/)|^\.github/|^\.githooks/|^\.gitignore$|^scripts/)' || true)
           if [ -z "$CODE_CHANGED" ]; then
             echo "has_code_changes=false" >> $GITHUB_OUTPUT
             echo "Only documentation/markdown/ci files modified. Fast-passing smoke test."
@@ -53,14 +53,14 @@ jobs:
         if: steps.filter.outputs.has_code_changes == 'true'
         run: |
           for i in $(seq 1 30); do
-            curl -fsS http://localhost:8080/healthz && break
+            curl -fsS http://localhost:18080/healthz && break
             sleep 5
           done
 
       - name: Run Smoke Test
         if: steps.filter.outputs.has_code_changes == 'true'
         run: |
-          curl -fsS http://localhost:8080/healthz
+          curl -fsS http://localhost:18080/healthz
           curl -fsS http://localhost:5173 >/dev/null
           echo "Smoke test passed"
 

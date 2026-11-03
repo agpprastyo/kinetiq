@@ -18,6 +18,8 @@ jobs:
   gitleaks:
     runs-on: [self-hosted, linux]
     steps:
+      - name: Cleanup Stale Gitleaks Temp
+        run: rm -f /tmp/gitleaks.tmp
       - name: Checkout
         uses: actions/checkout@v4
         with:
@@ -27,3 +29,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
+      - name: Teardown Cleanup
+        if: always()
+        run: rm -f /tmp/gitleaks.tmp

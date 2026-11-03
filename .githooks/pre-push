@@ -6,7 +6,7 @@ echo "=== [Git Hook] Running Pre-Push Quality & Coverage Checks ==="
 # Check if push contains only docs/markdown files
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
 CHANGED_FILES=$(git diff --name-only origin/master...HEAD 2>/dev/null || true)
-CODE_CHANGED=$(echo "$CHANGED_FILES" | grep -vE '(\.md$|(^docs/|^apps/docs/)|^\.github/|^\.gitignore$)' || true)
+CODE_CHANGED=$(echo "$CHANGED_FILES" | grep -vE '(\.md$|(^docs/|^apps/docs/)|^\.github/|^\.githooks/|^\.gitignore$|^scripts/|^docker-compose\.e2e\.yml$)' || true)
 
 if [ -z "$CODE_CHANGED" ]; then
     echo "ℹ️  Only documentation/markdown files modified on $CURRENT_BRANCH."

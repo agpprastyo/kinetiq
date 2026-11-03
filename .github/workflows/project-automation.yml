@@ -1,0 +1,57 @@
+name: Project Board Automation
+
+on:
+  pull_request:
+    types: [opened, closed]
+    branches: [master, main]
+
+jobs:
+  update-project-status:
+    name: Sync Issue Status with PR
+    runs-on: [self-hosted, linux]
+    permissions:
+      issues: write
+      pull-requests: read
+      repository-projects: write
+    steps:
+      - name: Update Project Status on PR Event
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          echo "PR Action: $PR_ACTION, Merged: $PR_MERGED"
+          # Look for closes/fixes/resolves #<number> pattern
+          ISSUES=$(echo "$PR_BODY" | grep -ioE '(close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved) #[0-9]+' | grep -oE '[0-9]+' | sort -u || true)
+          
+          if [ -z "$ISSUES" ]; then
+            echo "No linked issues found in PR description."
+            exit 0
+          fi
+          
+          echo "Detected linked issues: $ISSUES"
+          
+          # Target field & option IDs for Project 8 (PVT_kwHOBZmvYs4BoYAR)
+          STATUS_FIELD="PVTSSF_lAHOBZmvYs4BoYARzhm4aZc"
+          QA_VERIFICATION_OPT="d46216c2"
+          IN_PROGRESS_OPT="f8ca15d5"
+          
+          for ISSUE_NUM in $ISSUES; do
+            echo "Processing Issue #$ISSUE_NUM..."
+            ITEM_DATA=$(gh project item-list 8 --owner @me --limit 100 --format json --jq ".items[] | select(.content.number == $ISSUE_NUM)") || true
+            ITEM_ID=$(echo "$ITEM_DATA" | jq -r '.id // empty')
+            
+            if [ -z "$ITEM_ID" ]; then
+              echo "Issue #$ISSUE_NUM not found in Project 8. Skipping."
+              continue
+            fi
+            
+            if [ "$PR_ACTION" = "closed" ] && [ "$PR_MERGED" = "true" ]; then
+              echo "PR merged! Moving Issue #$ISSUE_NUM ($ITEM_ID) to 'QA & Verification'..."
+              gh project item-edit --id "$ITEM_ID" --project-id PVT_kwHOBZmvYs4BoYAR --field-id "$STATUS_FIELD" --single-select-option-id "$QA_VERIFICATION_OPT" || true
+            elif [ "$PR_ACTION" = "opened" ]; then
+              echo "PR opened! Moving Issue #$ISSUE_NUM ($ITEM_ID) to 'In Progress (Coding)'..."
+              gh project item-edit --id "$ITEM_ID" --project-id PVT_kwHOBZmvYs4BoYAR --field-id "$STATUS_FIELD" --single-select-option-id "$IN_PROGRESS_OPT" || true
+            fi
+          done

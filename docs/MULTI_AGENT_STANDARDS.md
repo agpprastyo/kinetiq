@@ -152,9 +152,27 @@ Karena bottleneck pada peran `Core Dev`, repositori kini menjalankan **dua sesi 
 |---|---|
 | `Backlog / Specs` -> `Todo` | **Hanya `project-manager`** (harus pastiin spec udah cukup buat diambil) |
 | `Todo` -> `In Progress (Coding)` | **Hanya `Core Dev`** (saat beneran mulai kerja, bikin branch) |
-| `In Progress` -> `QA & Verification` / lewat PR + merge | **Otomatis/Maintainer** saat PR di-squash-merge ke `master` (CI hijau) |
+| `In Progress` -> `QA & Verification` / lewat PR + merge | **Otomatis via Project Automation / Maintainer / PM** saat PR di-squash-merge ke `master` (CI hijau) |
 | `QA/Security/Docs` -> `Done` / Close | Sesuai peran masing-masing kalo semua checklist terpenuhi |
 | Close Issue | `project-manager` / yang menyelesaikan langsung. **Jangan** asal close kalo masih harus lewat pipeline coding |
+
+---
+
+## ⚡ Protokol Sinkronisasi Sesi Baru (All Agents)
+
+Setiap agent saat memulai sesi kerja atau berganti tiket **WAJIB** menjalankan skrip sinkronisasi resmi:
+```bash
+./scripts/swarm-sync.sh
+```
+Skrip ini secara otomatis:
+1. Menjaga perubahan lokal (`git stash` aman jika ada modifikasi file).
+2. Mengambil commit terbaru dari `origin/master` (`git fetch origin master`).
+3. Melakukan rebase aman ke `origin/master` (`git pull --rebase origin master`).
+4. Mengembalikan stash kerja bila ada.
+
+### Catatan CI Environment (Self-Hosted Runner)
+- Runner CI saat ini beroperasi di Linux self-hosted dengan PostgreSQL dialokasikan ke port `5433` (service name `postgres`).
+- Workflow CI memiliki safe cleanup otomatis pasca-run untuk mencegah penumpukan volume dangling docker.
 
 ### Checklist "Ready for Todo"
 

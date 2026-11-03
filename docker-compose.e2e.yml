@@ -7,8 +7,6 @@ services:
       POSTGRES_USER: streampulse
       POSTGRES_PASSWORD: streampulse
       POSTGRES_DB: streampulse
-    ports:
-      - "5432:5432"
     volumes:
       - ./docker/postgres-init/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
       - ./migrations/auth:/docker-entrypoint-initdb.d/auth:ro
@@ -23,8 +21,6 @@ services:
     image: redis:7-alpine
     container_name: streampulse-e2e-redis
     restart: "no"
-    ports:
-      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -79,7 +75,7 @@ services:
       PUBLIC_APP_URL: "http://localhost:5173"
       WEB_ORIGIN: "http://localhost:5173"
     ports:
-      - "8080:8080"
+      - "18080:8080"
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:8080/readyz || exit 1"]
       interval: 3s
