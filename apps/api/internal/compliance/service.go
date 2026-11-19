@@ -2,6 +2,8 @@ package compliance
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -183,5 +185,91 @@ func (s *AuditService) List(ctx context.Context, params ListAuditLogsParams) (*L
 		Total: total,
 		Page:  page,
 		Limit: params.Limit,
+	}, nil
+}
+
+func (s *AuditService) GDPRDelete(ctx context.Context, params GDPRDeleteParams) (*GDPRDeleteResult, error) {
+	if params.ProjectID == uuid.Nil {
+		return nil, fmt.Errorf("project_id is required")
+	}
+	if strings.TrimSpace(params.DistinctID) == "" {
+		return nil, fmt.Errorf("distinct_id is required")
+	}
+
+	mode := strings.ToLower(strings.TrimSpace(params.Mode))
+	if mode == "" {
+		mode = "delete"
+	}
+
+	var affected int64
+	var pseudonymID string
+
+	switch mode {
+	case "pseudonymize":
+		h := sha256.Sum256([]byte(params.DistinctID + params.ProjectID.String()))
+		pseudonymID = "anon_" + hex.EncodeToString(h[:8])
+		query := `
+			UPDATE events
+			SET distinct_id = $1,
+			    properties = properties - 'email' - 'name' - 'phone' - 'ip'
+			WHERE project_id = $2 AND distinct_id = $3;
+		`
+		tag, err := s.pool.Exec(ctx, query, pseudonymID, params.ProjectID, params.DistinctID)
+		if err != nil {
+			if s.logger != nil {
+				s.logger.ErrorContext(ctx, "failed to pseudonymize user events", slog.String("error", err.Error()))
+			}
+			return nil, fmt.Errorf("failed to pseudonymize events: %w", err)
+		}
+		affected = tag.RowsAffected()
+
+	case "delete":
+		query := `DELETE FROM events WHERE project_id = $1 AND distinct_id = $2;`
+		tag, err := s.pool.Exec(ctx, query, params.ProjectID, params.DistinctID)
+		if err != nil {
+			if s.logger != nil {
+				s.logger.ErrorContext(ctx, "failed to delete user events", slog.String("error", err.Error()))
+			}
+			return nil, fmt.Errorf("failed to delete events: %w", err)
+		}
+		affected = tag.RowsAffected()
+
+	default:
+		return nil, fmt.Errorf("unsupported mode: %s (must be 'delete' or 'pseudonymize')", mode)
+	}
+
+	// Always record audit trail
+	workspaceID := params.WorkspaceID
+	if workspaceID == "" {
+		workspaceID = params.ActorID
+	}
+	meta := map[string]interface{}{
+		"mode":          mode,
+		"affected_rows": affected,
+	}
+	if pseudonymID != "" {
+		meta["pseudonym_id"] = pseudonymID
+	}
+
+	_ = s.Record(ctx, RecordAuditParams{
+		WorkspaceID: workspaceID,
+		ProjectID:   &params.ProjectID,
+		ActorID:     params.ActorID,
+		ActorName:   params.ActorName,
+		ActorEmail:  params.ActorEmail,
+		Action:      "compliance.gdpr_delete",
+		TargetType:  "user_data",
+		TargetID:    params.DistinctID,
+		Metadata:    meta,
+		IPAddress:   params.IPAddress,
+		UserAgent:   params.UserAgent,
+	})
+
+	return &GDPRDeleteResult{
+		ProjectID:    params.ProjectID,
+		DistinctID:   params.DistinctID,
+		Mode:         mode,
+		AffectedRows: affected,
+		PseudonymID:  pseudonymID,
 	}, nil
 }

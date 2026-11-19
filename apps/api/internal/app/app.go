@@ -168,6 +168,15 @@ func SetupWithContainer(c *Container) *fiber.App {
 	// Workspace compliance & audit trail endpoints
 	if c.AuditHandler != nil {
 		protected.Get("/workspace/audit-logs", c.AuditHandler.ListWorkspaceAuditLogs)
+		protected.Delete("/projects/:projectID/compliance/users/:distinctID", c.AuditHandler.DeleteUserData)
+	}
+
+	// Project retention policy & lifecycle endpoints
+	if c.RetentionHandler != nil {
+		protected.Get("/projects/:projectID/retention", c.RetentionHandler.GetPolicy)
+		protected.Put("/projects/:projectID/retention", c.RetentionHandler.UpdatePolicy)
+		protected.Get("/projects/:projectID/retention/preview", c.RetentionHandler.Preview)
+		protected.Post("/projects/:projectID/retention/run", c.RetentionHandler.RunPurge)
 	}
 
 	// Protected billing & quota endpoints

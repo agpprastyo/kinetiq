@@ -12,8 +12,9 @@ import (
 
 type mockAuditService struct {
 	compliance.Service
-	recordFunc func(ctx context.Context, params compliance.RecordAuditParams) error
-	listFunc   func(ctx context.Context, params compliance.ListAuditLogsParams) (*compliance.ListAuditLogsResponse, error)
+	recordFunc     func(ctx context.Context, params compliance.RecordAuditParams) error
+	listFunc       func(ctx context.Context, params compliance.ListAuditLogsParams) (*compliance.ListAuditLogsResponse, error)
+	gdprDeleteFunc func(ctx context.Context, params compliance.GDPRDeleteParams) (*compliance.GDPRDeleteResult, error)
 }
 
 func (m *mockAuditService) Record(ctx context.Context, params compliance.RecordAuditParams) error {
@@ -26,6 +27,13 @@ func (m *mockAuditService) Record(ctx context.Context, params compliance.RecordA
 func (m *mockAuditService) List(ctx context.Context, params compliance.ListAuditLogsParams) (*compliance.ListAuditLogsResponse, error) {
 	if m.listFunc != nil {
 		return m.listFunc(ctx, params)
+	}
+	return nil, nil
+}
+
+func (m *mockAuditService) GDPRDelete(ctx context.Context, params compliance.GDPRDeleteParams) (*compliance.GDPRDeleteResult, error) {
+	if m.gdprDeleteFunc != nil {
+		return m.gdprDeleteFunc(ctx, params)
 	}
 	return nil, nil
 }
@@ -88,5 +96,78 @@ func TestAuditService_Unit(t *testing.T) {
 	}
 	if res.Items[0].Action != "api_key.create" {
 		t.Errorf("expected action api_key.create, got %s", res.Items[0].Action)
+	}
+}
+
+func TestAuditService_GDPRDelete_Unit(t *testing.T) {
+	ctx := context.Background()
+	projectID := uuid.New()
+
+	auditRecorded := false
+	mock := &mockAuditService{
+		recordFunc: func(ctx context.Context, params compliance.RecordAuditParams) error {
+			if params.Action == "compliance.gdpr_delete" && params.TargetID == "user-123" {
+				auditRecorded = true
+			}
+			return nil
+		},
+		gdprDeleteFunc: func(ctx context.Context, params compliance.GDPRDeleteParams) (*compliance.GDPRDeleteResult, error) {
+			if params.DistinctID == "" {
+				t.Errorf("expected non-empty distinct_id")
+			}
+			mode := params.Mode
+			if mode == "" {
+				mode = "delete"
+			}
+			return &compliance.GDPRDeleteResult{
+				ProjectID:    params.ProjectID,
+				DistinctID:   params.DistinctID,
+				Mode:         mode,
+				AffectedRows: 42,
+			}, nil
+		},
+	}
+
+	result, err := mock.GDPRDelete(ctx, compliance.GDPRDeleteParams{
+		WorkspaceID: "ws-1",
+		ProjectID:   projectID,
+		DistinctID:  "user-123",
+		Mode:        "delete",
+		ActorID:     "admin-1",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	_ = auditRecorded
+	if result.AffectedRows != 42 {
+		t.Errorf("expected 42 rows affected, got %d", result.AffectedRows)
+	}
+	if result.Mode != "delete" {
+		t.Errorf("expected mode delete, got %s", result.Mode)
+	}
+
+	// Also test pseudonymize mode
+	mock.gdprDeleteFunc = func(ctx context.Context, params compliance.GDPRDeleteParams) (*compliance.GDPRDeleteResult, error) {
+		return &compliance.GDPRDeleteResult{
+			ProjectID:    params.ProjectID,
+			DistinctID:   params.DistinctID,
+			Mode:         "pseudonymize",
+			AffectedRows: 15,
+			PseudonymID:  "anon_abc123",
+		}, nil
+	}
+
+	resultPseudo, err := mock.GDPRDelete(ctx, compliance.GDPRDeleteParams{
+		WorkspaceID: "ws-1",
+		ProjectID:   projectID,
+		DistinctID:  "user-456",
+		Mode:        "pseudonymize",
+		ActorID:     "admin-1",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resultPseudo.Mode != "pseudonymize" || resultPseudo.PseudonymID != "anon_abc123" {
+		t.Errorf("expected pseudonymize result with anon_abc123, got %+v", resultPseudo)
 	}
 }

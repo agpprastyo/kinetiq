@@ -25,6 +25,7 @@ import (
 	"streampulse/internal/mailer"
 	"streampulse/internal/observability"
 	"streampulse/internal/project"
+	"streampulse/internal/retention"
 	"streampulse/internal/superadmin"
 	"streampulse/internal/validator"
 )
@@ -68,6 +69,8 @@ type Container struct {
 	MailerHandler       *mailer.Handler
 	AuditService        compliance.Service
 	AuditHandler        *compliance.Handler
+	RetentionService    retention.Service
+	RetentionHandler    *retention.Handler
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -152,6 +155,9 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	auditHandler := compliance.NewHandler(auditService, logger)
 	projectHandler.SetAuditService(auditService)
 
+	retentionService := retention.NewRetentionService(dbRouter.Writer(), logger)
+	retentionHandler := retention.NewHandler(retentionService, logger)
+
 	return &Container{
 		Config:              cfg,
 		Logger:              logger,
@@ -191,5 +197,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		MailerHandler:       mailerHandler,
 		AuditService:        auditService,
 		AuditHandler:        auditHandler,
+		RetentionService:    retentionService,
+		RetentionHandler:    retentionHandler,
 	}, nil
 }
