@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -54,8 +55,9 @@ func TestRetentionHandler_Endpoints(t *testing.T) {
 		},
 	}
 
-	handler := retention.NewHandler(mock, nil)
+	handler := retention.NewHandler(mock, func(context.Context, string, uuid.UUID) (string, error) { return "owner", nil }, nil)
 	app := fiber.New()
+	app.Use(func(c *fiber.Ctx) error { c.Locals("userID", "owner-id"); return c.Next() })
 	app.Get("/api/v1/projects/:projectID/retention", handler.GetPolicy)
 	app.Put("/api/v1/projects/:projectID/retention", handler.UpdatePolicy)
 	app.Get("/api/v1/projects/:projectID/retention/preview", handler.Preview)
@@ -105,5 +107,55 @@ func TestRetentionHandler_Endpoints(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("expected 200, got %d", resp.StatusCode)
+	}
+}
+
+func TestRetentionHandler_CrossTenantDenied(t *testing.T) {
+	called := false
+	mock := &mockRetentionService{
+		getPolicyFunc:    func(context.Context, uuid.UUID) (*retention.Policy, error) { called = true; return nil, nil },
+		updatePolicyFunc: func(context.Context, uuid.UUID, int) (*retention.Policy, error) { called = true; return nil, nil },
+		previewFunc:      func(context.Context, uuid.UUID) (*retention.PreviewResult, error) { called = true; return nil, nil },
+		purgeFunc:        func(context.Context, uuid.UUID) (*retention.PurgeResult, error) { called = true; return nil, nil },
+	}
+	// Caller has no access to any project.
+	noAccess := func(context.Context, string, uuid.UUID) (string, error) { return "", errors.New("not found") }
+	viewer := func(context.Context, string, uuid.UUID) (string, error) { return "viewer", nil }
+
+	for _, tc := range []struct {
+		name   string
+		access retention.ProjectAccessFunc
+		method string
+		suffix string
+		want   int
+	}{
+		{"foreign GET", noAccess, http.MethodGet, "", http.StatusNotFound},
+		{"foreign PUT", noAccess, http.MethodPut, "", http.StatusNotFound},
+		{"foreign preview", noAccess, http.MethodGet, "/preview", http.StatusNotFound},
+		{"foreign run", noAccess, http.MethodPost, "/run", http.StatusNotFound},
+		{"viewer PUT", viewer, http.MethodPut, "", http.StatusForbidden},
+		{"viewer run", viewer, http.MethodPost, "/run", http.StatusForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := retention.NewHandler(mock, tc.access, nil)
+			app := fiber.New()
+			app.Use(func(c *fiber.Ctx) error { c.Locals("userID", "attacker"); return c.Next() })
+			app.Get("/p/:projectID/retention", h.GetPolicy)
+			app.Put("/p/:projectID/retention", h.UpdatePolicy)
+			app.Get("/p/:projectID/retention/preview", h.Preview)
+			app.Post("/p/:projectID/retention/run", h.RunPurge)
+			req := httptest.NewRequest(tc.method, "/p/"+uuid.NewString()+"/retention"+tc.suffix, bytes.NewReader([]byte(`{"retention_days":1}`)))
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != tc.want {
+				t.Errorf("expected %d, got %d", tc.want, resp.StatusCode)
+			}
+		})
+	}
+	if called {
+		t.Error("service must not be invoked for unauthorized callers")
 	}
 }

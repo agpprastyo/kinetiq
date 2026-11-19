@@ -1,6 +1,7 @@
 package retention
 
 import (
+	"context"
 	"log/slog"
 	"strings"
 
@@ -10,16 +11,46 @@ import (
 	"streampulse/internal/response"
 )
 
+// ProjectAccessFunc resolves the caller's role on a project ("owner", "admin", ...).
+// It must return a non-nil error or an empty role when the caller has no access.
+type ProjectAccessFunc func(ctx context.Context, userID string, projectID uuid.UUID) (role string, err error)
+
 type Handler struct {
 	service Service
+	access  ProjectAccessFunc
 	logger  *slog.Logger
 }
 
-func NewHandler(service Service, logger *slog.Logger) *Handler {
+func NewHandler(service Service, access ProjectAccessFunc, logger *slog.Logger) *Handler {
 	return &Handler{
 		service: service,
+		access:  access,
 		logger:  logger,
 	}
+}
+
+// authorize parses :projectID and verifies the caller may access it (write=true requires owner/admin).
+// On failure it writes the response and returns ok=false.
+func (h *Handler) authorize(c *fiber.Ctx, write bool) (uuid.UUID, bool, error) {
+	userID, _ := c.Locals("userID").(string)
+	if userID == "" {
+		return uuid.Nil, false, response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
+	}
+	projectID, err := uuid.Parse(strings.TrimSpace(c.Params("projectID")))
+	if err != nil {
+		return uuid.Nil, false, response.Error(c, fiber.StatusBadRequest, "INVALID_PROJECT_ID", "Invalid project ID")
+	}
+	role := ""
+	if h.access != nil {
+		role, err = h.access(c.UserContext(), userID, projectID)
+	}
+	if err != nil || role == "" {
+		return uuid.Nil, false, response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+	if write && role != "owner" && role != "admin" {
+		return uuid.Nil, false, response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can modify retention")
+	}
+	return projectID, true, nil
 }
 
 type UpdatePolicyRequest struct {
@@ -34,10 +65,9 @@ type UpdatePolicyRequest struct {
 // @Router /api/v1/projects/{projectID}/retention [get]
 func (h *Handler) GetPolicy(c *fiber.Ctx) error {
 	ctx := c.UserContext()
-	projectIDStr := strings.TrimSpace(c.Params("projectID"))
-	projectID, err := uuid.Parse(projectIDStr)
-	if err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "INVALID_PROJECT_ID", "Invalid project ID")
+	projectID, ok, aerr := h.authorize(c, false)
+	if !ok {
+		return aerr
 	}
 
 	policy, err := h.service.GetPolicy(ctx, projectID)
@@ -60,10 +90,9 @@ func (h *Handler) GetPolicy(c *fiber.Ctx) error {
 // @Router /api/v1/projects/{projectID}/retention [put]
 func (h *Handler) UpdatePolicy(c *fiber.Ctx) error {
 	ctx := c.UserContext()
-	projectIDStr := strings.TrimSpace(c.Params("projectID"))
-	projectID, err := uuid.Parse(projectIDStr)
-	if err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "INVALID_PROJECT_ID", "Invalid project ID")
+	projectID, ok, aerr := h.authorize(c, true)
+	if !ok {
+		return aerr
 	}
 
 	var req UpdatePolicyRequest
@@ -90,10 +119,9 @@ func (h *Handler) UpdatePolicy(c *fiber.Ctx) error {
 // @Router /api/v1/projects/{projectID}/retention/preview [get]
 func (h *Handler) Preview(c *fiber.Ctx) error {
 	ctx := c.UserContext()
-	projectIDStr := strings.TrimSpace(c.Params("projectID"))
-	projectID, err := uuid.Parse(projectIDStr)
-	if err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "INVALID_PROJECT_ID", "Invalid project ID")
+	projectID, ok, aerr := h.authorize(c, false)
+	if !ok {
+		return aerr
 	}
 
 	result, err := h.service.Preview(ctx, projectID)
@@ -115,10 +143,9 @@ func (h *Handler) Preview(c *fiber.Ctx) error {
 // @Router /api/v1/projects/{projectID}/retention/run [post]
 func (h *Handler) RunPurge(c *fiber.Ctx) error {
 	ctx := c.UserContext()
-	projectIDStr := strings.TrimSpace(c.Params("projectID"))
-	projectID, err := uuid.Parse(projectIDStr)
-	if err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "INVALID_PROJECT_ID", "Invalid project ID")
+	projectID, ok, aerr := h.authorize(c, true)
+	if !ok {
+		return aerr
 	}
 
 	result, err := h.service.Purge(ctx, projectID)

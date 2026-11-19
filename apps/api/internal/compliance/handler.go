@@ -1,6 +1,7 @@
 package compliance
 
 import (
+	"context"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -11,14 +12,20 @@ import (
 	"streampulse/internal/response"
 )
 
+// ProjectAccessFunc resolves the caller's role on a project ("owner", "admin", ...).
+// It must return a non-nil error or an empty role when the caller has no access.
+type ProjectAccessFunc func(ctx context.Context, userID string, projectID uuid.UUID) (role string, err error)
+
 type Handler struct {
 	service Service
+	access  ProjectAccessFunc
 	logger  *slog.Logger
 }
 
-func NewHandler(service Service, logger *slog.Logger) *Handler {
+func NewHandler(service Service, access ProjectAccessFunc, logger *slog.Logger) *Handler {
 	return &Handler{
 		service: service,
+		access:  access,
 		logger:  logger,
 	}
 }
@@ -133,6 +140,18 @@ func (h *Handler) DeleteUserData(c *fiber.Ctx) error {
 	userRole, _ := c.Locals("userRole").(string)
 	isStaff, _ := c.Locals("isPlatformStaff").(bool)
 	if !isStaff && userRole != "owner" && userRole != "admin" && userRole != "superadmin" {
+		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can execute GDPR deletion")
+	}
+
+	// Tenant isolation: caller must own / hold owner|admin membership on this project.
+	role := ""
+	if h.access != nil {
+		role, err = h.access(ctx, userID, projectID)
+	}
+	if err != nil || role == "" {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+	if role != "owner" && role != "admin" {
 		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can execute GDPR deletion")
 	}
 

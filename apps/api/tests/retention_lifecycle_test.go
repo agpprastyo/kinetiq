@@ -35,12 +35,12 @@ func TestDataLifecycle_Retention_GDPR_Importer(t *testing.T) {
 	queries := db.New(container.DBPool)
 
 	// Setup a test user and project
-	userID := "lifecycle-user-" + uuid.New().String()[:8]
+	userID := "user-1-id" // matches user1_session_cookie mock identity
 	_, err = container.DBPool.Exec(ctx, `
 		INSERT INTO "user" (id, name, email, "emailVerified", role, "twoFactorEnabled", banned, "isPlatformStaff", "createdAt", "updatedAt")
 		VALUES ($1, 'Lifecycle Owner', $2, true, 'owner', false, false, false, NOW(), NOW())
 		ON CONFLICT (id) DO NOTHING;
-	`, userID, userID+"@example.com")
+	`, userID, "lifecycle-"+uuid.New().String()[:8]+"@example.com")
 	if err != nil {
 		t.Fatalf("failed to seed user: %v", err)
 	}
@@ -127,14 +127,14 @@ func TestDataLifecycle_Retention_GDPR_Importer(t *testing.T) {
 		missingID := uuid.New()
 		missingGetReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/retention", missingID), nil)
 		missingGetReq.Header.Set("Cookie", "user1_session_cookie")
-		if resp, err := server.Test(missingGetReq); err != nil || resp.StatusCode != http.StatusInternalServerError {
-			t.Errorf("expected 500 for non-existent project on GET, got status=%v err=%v", resp, err)
+		if resp, err := server.Test(missingGetReq); err != nil || resp.StatusCode != http.StatusNotFound {
+			t.Errorf("expected 404 for non-existent project on GET, got status=%v err=%v", resp, err)
 		}
 		missingPutReq := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/v1/projects/%s/retention", missingID), bytes.NewReader(putBody))
 		missingPutReq.Header.Set("Content-Type", "application/json")
 		missingPutReq.Header.Set("Cookie", "user1_session_cookie")
-		if resp, err := server.Test(missingPutReq); err != nil || resp.StatusCode != http.StatusInternalServerError {
-			t.Errorf("expected 500 for non-existent project on PUT, got status=%v err=%v", resp, err)
+		if resp, err := server.Test(missingPutReq); err != nil || resp.StatusCode != http.StatusNotFound {
+			t.Errorf("expected 404 for non-existent project on PUT, got status=%v err=%v", resp, err)
 		}
 	})
 
@@ -222,13 +222,13 @@ func TestDataLifecycle_Retention_GDPR_Importer(t *testing.T) {
 		missingID := uuid.New()
 		missPrevReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/retention/preview", missingID), nil)
 		missPrevReq.Header.Set("Cookie", "user1_session_cookie")
-		if resp, err := server.Test(missPrevReq); err != nil || resp.StatusCode != http.StatusInternalServerError {
-			t.Errorf("expected 500 for missing project on preview, got status=%v err=%v", resp, err)
+		if resp, err := server.Test(missPrevReq); err != nil || resp.StatusCode != http.StatusNotFound {
+			t.Errorf("expected 404 for missing project on preview, got status=%v err=%v", resp, err)
 		}
 		missRunReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/projects/%s/retention/run", missingID), nil)
 		missRunReq.Header.Set("Cookie", "user1_session_cookie")
-		if resp, err := server.Test(missRunReq); err != nil || resp.StatusCode != http.StatusInternalServerError {
-			t.Errorf("expected 500 for missing project on run, got status=%v err=%v", resp, err)
+		if resp, err := server.Test(missRunReq); err != nil || resp.StatusCode != http.StatusNotFound {
+			t.Errorf("expected 404 for missing project on run, got status=%v err=%v", resp, err)
 		}
 
 		// Set unlimited retention (negative normalizes to 0) and verify Preview & Purge return 0
@@ -424,6 +424,100 @@ not-json
 		}
 		if parsed, err := importer.NormalizeProjectID(projectID.String()); err != nil || parsed != projectID {
 			t.Errorf("expected valid UUID from NormalizeProjectID, got %v err=%v", parsed, err)
+		}
+	})
+}
+
+// Regression for #159: cross-tenant IDOR on retention + GDPR deletion endpoints.
+func TestRetentionCompliance_CrossTenantIDOR(t *testing.T) {
+	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+
+	ctx := context.Background()
+	container, err := app.NewContainer(ctx)
+	if err != nil {
+		t.Fatalf("failed to create container: %v", err)
+	}
+	server := app.SetupWithContainer(container)
+	queries := db.New(container.DBPool)
+
+	// Tenant B (user-2-id) owns the victim project; Tenant A (user-1-id, role "owner") is the attacker.
+	victimID := uuid.New()
+	if _, err := queries.CreateProject(ctx, db.CreateProjectParams{
+		ID:          pgtype.UUID{Bytes: victimID, Valid: true},
+		OwnerUserID: "user-2-id",
+		Name:        "IDOR Victim " + victimID.String()[:8],
+		Status:      "active",
+	}); err != nil {
+		t.Fatalf("failed to create victim project: %v", err)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := container.DBPool.Exec(ctx, `
+			INSERT INTO events (id, project_id, event_id, event_name, occurred_at, distinct_id, properties)
+			VALUES ($1, $2, $3, 'old_event', NOW() - INTERVAL '400 days', 'victim_user', '{}'::jsonb)
+		`, uuid.New(), victimID, fmt.Sprintf("idor-%s-%d", victimID.String()[:8], i)); err != nil {
+			t.Fatalf("failed to seed event: %v", err)
+		}
+	}
+	// Victim policy: 30 days
+	if _, err := container.DBPool.Exec(ctx, `UPDATE projects SET retention_days = 30 WHERE id = $1`, victimID); err != nil {
+		t.Fatalf("failed to set retention: %v", err)
+	}
+
+	do := func(method, path, cookie string, body []byte) int {
+		req := httptest.NewRequest(method, path, bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Cookie", cookie)
+		resp, err := server.Test(req)
+		if err != nil {
+			t.Fatalf("%s %s failed: %v", method, path, err)
+		}
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+	denied := func(code int) bool { return code == http.StatusForbidden || code == http.StatusNotFound }
+
+	base := fmt.Sprintf("/api/v1/projects/%s", victimID)
+	putBody, _ := json.Marshal(map[string]int{"retention_days": 1})
+
+	cases := []struct {
+		name, method, path string
+		body               []byte
+	}{
+		{"GET retention", http.MethodGet, base + "/retention", nil},
+		{"PUT retention", http.MethodPut, base + "/retention", putBody},
+		{"GET preview", http.MethodGet, base + "/retention/preview", nil},
+		{"POST run", http.MethodPost, base + "/retention/run", nil},
+		{"DELETE GDPR delete", http.MethodDelete, base + "/compliance/users/victim_user?mode=delete", nil},
+		{"DELETE GDPR pseudonymize", http.MethodDelete, base + "/compliance/users/victim_user?mode=pseudonymize", nil},
+	}
+	for _, tc := range cases {
+		t.Run("tenant A cannot "+tc.name, func(t *testing.T) {
+			if code := do(tc.method, tc.path, "user1_session_cookie", tc.body); !denied(code) {
+				t.Errorf("expected 403/404 for cross-tenant %s, got %d", tc.name, code)
+			}
+		})
+	}
+
+	t.Run("victim data untouched", func(t *testing.T) {
+		var events, days int
+		if err := container.DBPool.QueryRow(ctx, `SELECT COUNT(*) FROM events WHERE project_id = $1 AND distinct_id = 'victim_user'`, victimID).Scan(&events); err != nil {
+			t.Fatal(err)
+		}
+		if events != 3 {
+			t.Errorf("expected 3 victim events intact, got %d", events)
+		}
+		if err := container.DBPool.QueryRow(ctx, `SELECT retention_days FROM projects WHERE id = $1`, victimID).Scan(&days); err != nil {
+			t.Fatal(err)
+		}
+		if days != 30 {
+			t.Errorf("expected victim retention_days 30 unchanged, got %d", days)
+		}
+	})
+
+	t.Run("owner still allowed", func(t *testing.T) {
+		if code := do(http.MethodGet, base+"/retention", "user2_session_cookie", nil); code != http.StatusOK {
+			t.Errorf("expected 200 for owner GET retention, got %d", code)
 		}
 	})
 }

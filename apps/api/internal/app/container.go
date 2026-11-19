@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
@@ -151,11 +152,18 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	mailerHandler := mailer.NewHandler(mailerDispatcher, mailerCleaner, logger)
 
 	auditService := compliance.NewAuditService(dbRouter.Writer(), logger)
-	auditHandler := compliance.NewHandler(auditService, logger)
+	projectAccess := func(ctx context.Context, userID string, projectID uuid.UUID) (string, error) {
+		p, err := projectService.Get(ctx, userID, projectID)
+		if err != nil || p == nil {
+			return "", project.ErrProjectNotFound
+		}
+		return p.Role, nil
+	}
+	auditHandler := compliance.NewHandler(auditService, projectAccess, logger)
 	projectHandler.SetAuditService(auditService)
 
 	retentionService := retention.NewRetentionService(dbRouter.Writer(), logger)
-	retentionHandler := retention.NewHandler(retentionService, logger)
+	retentionHandler := retention.NewHandler(retentionService, projectAccess, logger)
 
 	return &Container{
 		Config:              cfg,
