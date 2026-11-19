@@ -6,18 +6,70 @@
 apps/api/internal/billing
 apps/api/internal/superadmin
 apps/api/internal/platform
+apps/api/tests/billing_test.go
+apps/api/tests/superadmin_test.go
 apps/web/src/routes/ops
 
-# Cloud migrations (billing, platform audit, staff roles)
+# Cloud migrations (billing only; 000012/000013 are required by self-hosted auth & RBAC 000014)
 migrations/app/000009_phase4_billing_and_quota
-migrations/app/000012_create_platform_audit_logs
-migrations/app/000013_add_platform_staff_roles
 
 # Secret env vars
 MIDTRANS_
 STRIPE_
 XENDIT_
 INTERNAL_OPS_
+
+# Internal Swarm & Multi-agent Governance Documents
+AGENTS.md
+HANDOFF_CONTEXT.md
+docs/00-product-scope.md
+docs/01-architecture.md
+docs/02-repository-and-development.md
+docs/03-authentication-and-authorization.md
+docs/04-data-model-and-migrations.md
+docs/05-event-ingestion-and-queue.md
+docs/06-analytics-api.md
+docs/07-dashboard.md
+docs/08-testing-and-quality.md
+docs/09-observability-and-load-test.md
+docs/10-implementation-plan.md
+docs/11-agent-instructions.md
+docs/ARCHITECTURE_DECISIONS.md
+docs/BENCHMARK_REPORT.md
+docs/CORE_DEV_WORKFLOW.md
+docs/DASHBOARD_REDESIGN_SPEC.md
+docs/DOCS_WORKFLOW.md
+docs/MULTI_AGENT_STANDARDS.md
+docs/PM_OPERATIONAL_GUIDE.md
+docs/PNTC_E2E_MATRIX.md
+docs/QA_WORKFLOW.md
+docs/ROADMAP.md
+docs/SECURITY_WORKFLOW.md
+docs/plans
+docs/roadmap
+docs/superpowers
+docs/templates
+
+# Internal Scripts, Configs & Workflows
+docs/README.md
+sonar-project.properties
+docker-compose.selfhost.yml
+docker-compose.self-hosted.yml
+.github/ISSUE_TEMPLATE/qa_finding.md
+.github/workflows/project-automation.yml
+.github/workflows/sync-to-public.yml
+deploy/public-overlay
+scripts/export-manifest.txt
+scripts/export-self-hosted.sh
+scripts/project-board.sh
+scripts/swarm-sync.sh
+scripts/sync-to-public.sh
+scripts/import-from-public.sh
+scripts/leak-scan.sh
+scripts/test-leak-scan.sh
+scripts/test-sync-to-public.sh
+scripts/test-self-hosted-distribution.sh
+scripts/run-e2e-pntc.sh
 
 # === ALLOW (community edition paths) ===
 # Everything else is exported
