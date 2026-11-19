@@ -3,6 +3,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { authClient } from "$lib/auth-client";
+  import { getSetupStatus } from "$lib/setup";
   import { api, superadminApi, type Project } from "$lib/api";
   import { userStore, getUserAvatar } from "$lib/user.svelte";
   import type { LayoutProps } from "./$types";
@@ -85,7 +86,7 @@
       try {
         const session = await authClient.getSession();
         if (!session?.data?.user) {
-          goto("/login");
+          goto((await getSetupStatus()) === false ? "/setup" : "/login");
         } else {
           userStore.set(session.data.user);
           await refreshProjects();

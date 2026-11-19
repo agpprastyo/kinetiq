@@ -3,6 +3,8 @@
   import { authClient } from "$lib/auth-client";
   import AuthShell from "$lib/components/ui/AuthShell.svelte";
   import { ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-svelte";
+  import { onMount } from "svelte";
+  import { getSetupStatus } from "$lib/setup";
 
   let email = $state("");
   let password = $state("");
@@ -11,6 +13,10 @@
   let requiresTwoFactor = $state(false);
   let error = $state("");
   let loading = $state(false);
+
+  onMount(async () => {
+    if ((await getSetupStatus()) === false) goto("/setup");
+  });
 
   async function handleSubmit(e: SubmitEvent) {
     e.preventDefault();

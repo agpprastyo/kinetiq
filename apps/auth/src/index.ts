@@ -3,6 +3,8 @@ import { cors } from "hono/cors";
 import { swaggerUI } from "@hono/swagger-ui";
 import { auth, pool, devEmailOutbox, pushDevEmail } from "./auth";
 import { RoleRepository } from "./roles/repository";
+import { createSetupRoutes } from "./setup";
+import { createPgSetupStore } from "./setup-store";
 
 const roleRepo = new RoleRepository(pool);
 
@@ -1020,6 +1022,9 @@ app.get("/readyz", async (c) => {
     return c.json({ status: "unavailable", error: err.message }, 503);
   }
 });
+
+// First-run setup wizard (self-hosted bootstrap)
+app.route("/api/v1/setup", createSetupRoutes(createPgSetupStore(pool)));
 
 // Better Auth handler mounted at /api/auth/*
 app.on(["POST", "GET"], "/api/auth/**", (c) => {
