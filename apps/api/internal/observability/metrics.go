@@ -190,13 +190,10 @@ func (m *MetricsRegistry) FormatPrometheus() string {
 	for k, hist := range m.httpDuration {
 		parts := strings.Split(k, ":")
 		if len(parts) == 3 {
-			var cum int64
 			for i, le := range defaultBuckets {
-				cum += hist.buckets[i]
-				sb.WriteString(fmt.Sprintf("http_request_duration_seconds_bucket{method=\"%s\",route=\"%s\",status=\"%s\",le=\"%.3g\"} %d\n", parts[0], parts[1], parts[2], le, cum))
+				sb.WriteString(fmt.Sprintf("http_request_duration_seconds_bucket{method=\"%s\",route=\"%s\",status=\"%s\",le=\"%.3g\"} %d\n", parts[0], parts[1], parts[2], le, hist.buckets[i]))
 			}
-			cum = hist.count
-			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_bucket{method=\"%s\",route=\"%s\",status=\"%s\",le=\"+Inf\"} %d\n", parts[0], parts[1], parts[2], cum))
+			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_bucket{method=\"%s\",route=\"%s\",status=\"%s\",le=\"+Inf\"} %d\n", parts[0], parts[1], parts[2], hist.count))
 			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_sum{method=\"%s\",route=\"%s\",status=\"%s\"} %.6f\n", parts[0], parts[1], parts[2], hist.sum))
 			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_count{method=\"%s\",route=\"%s\",status=\"%s\"} %d\n", parts[0], parts[1], parts[2], hist.count))
 		}

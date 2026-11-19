@@ -250,11 +250,8 @@ func backup() {
 	if err != nil {
 		panic(err)
 	}
-	defer f.Close()
 	gw := gzip.NewWriter(f)
-	defer gw.Close()
 	tw := tar.NewWriter(gw)
-	defer tw.Close()
 
 	files := []string{".env"}
 	for _, p := range files {
@@ -262,6 +259,20 @@ func backup() {
 			addFile(tw, p)
 		}
 	}
+
+	if err := tw.Close(); err != nil {
+		_ = gw.Close()
+		_ = f.Close()
+		panic(err)
+	}
+	if err := gw.Close(); err != nil {
+		_ = f.Close()
+		panic(err)
+	}
+	if err := f.Close(); err != nil {
+		panic(err)
+	}
+
 	fmt.Printf("Backup created: %s\n", out)
 	h := sha256.New()
 	if data, err := os.ReadFile(out); err == nil {
