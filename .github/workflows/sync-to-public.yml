@@ -1,0 +1,62 @@
+name: Sync to Public Repository (Kinetiq)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release/sync version tag (e.g. v1.1.0)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Dry-run only (validate locally without pushing or opening PR)'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  sync-to-public:
+    name: Sanitize, Verify & Sync to agpprastyo/kinetiq
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Private Monorepo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache: true
+          cache-dependency-path: apps/api/go.sum
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+
+      - name: Run Sync Pipeline
+        env:
+          GH_TOKEN: ${{ secrets.PUBLIC_SYNC_TOKEN }}
+          PUBLIC_SYNC_TOKEN: ${{ secrets.PUBLIC_SYNC_TOKEN }}
+          PUBLIC_REPO: agpprastyo/kinetiq
+          PUBLIC_BRANCH: master
+          SYNC_VERSION: ${{ inputs.version }}
+          SYNC_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          ARGS=(--version "$SYNC_VERSION")
+          if [[ "$SYNC_DRY_RUN" == "false" ]]; then
+            if [[ -z "${PUBLIC_SYNC_TOKEN:-}" ]]; then
+              echo "ERROR: PUBLIC_SYNC_TOKEN secret is required when dry_run=false" >&2
+              exit 1
+            fi
+            export PUBLIC_REMOTE="https://x-access-token:${PUBLIC_SYNC_TOKEN}@github.com/agpprastyo/kinetiq.git"
+            ARGS+=(--push)
+          else
+            ARGS+=(--dry-run)
+          fi
+          ./scripts/sync-to-public.sh "${ARGS[@]}"
