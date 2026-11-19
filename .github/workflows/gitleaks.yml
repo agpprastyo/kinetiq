@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   gitleaks:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     steps:
       - name: Cleanup Stale Gitleaks Temp
         run: rm -f /tmp/gitleaks.tmp

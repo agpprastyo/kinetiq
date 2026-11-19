@@ -15,10 +15,28 @@ if [ -z "$CODE_CHANGED" ]; then
     exit 0
 fi
 
-# 1. Run all tests across monorepo for application code changes
-make test
+# Fast offline gates (no DB/network needed)
+echo "-> gofmt"
+UNFORMATTED=$(cd apps/api && gofmt -l .)
+if [ -n "$UNFORMATTED" ]; then
+    echo "Unformatted Go files:"; echo "$UNFORMATTED"; exit 1
+fi
+echo "-> go vet"
+(cd apps/api && go vet ./...)
+echo "-> go test (offline unit tests)"
+(cd apps/api && go test -count=1 ./internal/... ./cmd/...)
+echo "-> auth tsc --noEmit"
+(cd apps/auth && bunx tsc --noEmit)
+echo "-> web svelte-check"
+(cd apps/web && bun run check)
 
-# 2. Enforce test coverage threshold
-make test-coverage
+# Live-DB integration tests + coverage: opt-in (CI runs them in isolation).
+# Run with: RUN_INTEGRATION=1 git push
+if [ "${RUN_INTEGRATION:-0}" = "1" ]; then
+    make test
+    make test-coverage
+else
+    echo "ℹ️  Skipping integration tests & coverage (set RUN_INTEGRATION=1 to run; needs local Postgres/Redis)."
+fi
 
 echo "=== [Git Hook] Pre-Push Checks Passed. Ready to push! ==="
