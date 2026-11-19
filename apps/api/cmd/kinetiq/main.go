@@ -47,6 +47,8 @@ func main() {
 		runRetention(os.Args[2], os.Args[3:])
 	case "vacuum":
 		runVacuum(os.Args[2:])
+	case "doctor":
+		runDoctor(os.Args[2:])
 	case "upgrade":
 		runUpgrade(os.Args[2:])
 	default:
@@ -64,6 +66,7 @@ func printUsage() {
 	fmt.Println("  kinetiq import <posthog|mixpanel> <file> [--project-id <uuid>] [--dry-run]")
 	fmt.Println("  kinetiq retention <preview|run> [--project-id <uuid>]")
 	fmt.Println("  kinetiq vacuum [--analyze]")
+	fmt.Println("  kinetiq doctor [--json]")
 	fmt.Println("  kinetiq upgrade [--dry-run] [--skip-health]")
 }
 
