@@ -18,6 +18,10 @@ type Config struct {
 	DBSlowQueryThresholdMs int64  `env:"DB_SLOW_QUERY_THRESHOLD_MS" envDefault:"200"`
 
 	RedisURL string `env:"REDIS_URL" envDefault:"redis://localhost:6379/0"`
+	// Redis Sentinel (HA). When RedisSentinelAddrs is set, the client connects via
+	// Sentinel and auto-follows failover; db/username/password come from REDIS_URL.
+	RedisSentinelAddrs  []string `env:"REDIS_SENTINEL_ADDRS" envSeparator:","`
+	RedisSentinelMaster string   `env:"REDIS_SENTINEL_MASTER" envDefault:""`
 
 	AuthBaseURL        string `env:"AUTH_BASE_URL" envDefault:"http://localhost:3001"`
 	AuthInternalSecret string `env:"AUTH_INTERNAL_SECRET" envDefault:"test-internal-secret"`
@@ -67,6 +71,7 @@ func (c *Config) LogSafeConfig(logger *slog.Logger) {
 		slog.Int("db_max_open_conns", c.DBMaxOpenConns),
 		slog.Int("db_max_idle_conns", c.DBMaxIdleConns),
 		slog.Int64("db_slow_query_threshold_ms", c.DBSlowQueryThresholdMs),
+		slog.Bool("redis_sentinel_enabled", len(c.RedisSentinelAddrs) > 0),
 		slog.Bool("db_read_replica_enabled", c.DatabaseReadReplicaURL != ""),
 		slog.Bool("otel_enabled", c.OtelExporterOtlpEndpoint != ""),
 		slog.Bool("metrics_auth_enabled", c.MetricsAuthToken != ""),

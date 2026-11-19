@@ -99,11 +99,10 @@ func NewContainer(ctx context.Context) (*Container, error) {
 
 	dbRouter := database.NewRouter(pool, readerPool, logger)
 
-	redisOpts, err := redis.ParseURL(cfg.RedisURL)
+	rdb, err := cfg.NewRedisClient()
 	if err != nil {
 		return nil, err
 	}
-	rdb := redis.NewClient(redisOpts)
 
 	v := validator.New()
 	authClient := auth.NewHTTPClient(cfg.AuthBaseURL, cfg.AuthInternalSecret)
