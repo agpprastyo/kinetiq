@@ -3,7 +3,28 @@ title: Release Notes & Changelog
 description: Official version history, security fixes, and architectural evolution of Tilik.
 ---
 
-This document tracks all versioned releases of Tilik adhering to **[Semantic Versioning](https://semver.org/)**.
+This document tracks all versioned releases of Kinetiq adhering to **[Semantic Versioning](https://semver.org/)**.
+
+---
+
+## [v0.4.0] — 2026-10-25
+### ⚡ Scale, Reliability & SDK Offline Resilience (Phases 19 - 20)
+
+#### Added
+- **Database Read Replica Routing & Pool Split (Phase 19, Issue #72 / PR #121)**: Split `Writer()` and `Reader()` connection pools via `database.Router` with `DATABASE_READ_REPLICA_URL`, automatic failover to Primary when the replica is unreachable, pool sizing knobs (`DB_MAX_OPEN_CONNS`, `DB_MAX_IDLE_CONNS`), and structured slow-query logging (`DB_SLOW_QUERY_THRESHOLD_MS`).
+- **SDK Telemetry Resilience & Offline Persistence (Phase 20, Issue #74 / PR #128)**: Added persistent `StorageEngine` adapters (`IndexedDBStorage`, `LocalStorageAdapter`, `MemoryStorage`) to `@kinetiq/sdk`, bounded queue capping (`maxQueueSize`), automatic online recovery (`autoSyncOnOnline`), keepalive flushes on `visibilitychange` / `pagehide` (`flushOnPageHide`), and exponential backoff with jitter.
+
+---
+
+## [v0.3.0] — 2026-10-24
+### 🏢 Enterprise Analytics, Data Portability & Compliance (Phases 14 - 18)
+
+#### Added
+- **Transactional Mailer Engine & Outbox Dispatcher (Phase 14, Issue #56 / PR #75)**: Outbox-backed mailer dispatcher (`auth_email_outbox`) with exponential backoff retries, retention cleaner, `EmailSender` abstraction (`ConsoleSender`, `MockSender`), and Ops metrics endpoint `GET /api/v1/ops/mailer/metrics`.
+- **User Directory Explorer & Activity Timeline (Phase 15, Issue #58 / PR #79)**: Project User Directory UI (`/app/projects/[projectId]/users`), `distinct_id` database indexing, and REST endpoints `GET /api/v1/projects/:projectID/analytics/users` and `/users/:distinctId/timeline`.
+- **Client Fingerprinting & Geo-IP / Device Breakdown (Phase 16, Issue #60 / PR #85)**: Privacy-first ingestion enricher (`device_type`, `os`, `browser`, `country`, bot classification without storing raw IPs), `DeviceAndGeoBreakdown` widget, and `/analytics/breakdown/devices` & `/analytics/breakdown/geo` endpoints.
+- **Automated Cloud Storage Sync S3/R2/GCS (Phase 17, Issue #62 / PR #89)**: Scheduled gzip-compressed exports to S3/R2/GCS/MinIO buckets, credential secret masking (`********`), `HeadBucket` connection testing, and `GET/PUT /storage-sync` & `POST /storage-sync/test` endpoints.
+- **Workspace Audit Trail & Compliance Logs (Phase 18, Issue #65 / PR #104)**: Append-only `workspace_audit_logs` table, RBAC-enforced `GET /api/v1/workspace/audit-logs` (`owner`/`admin`/`superadmin`), and `WorkspaceAuditSection` UI in `/app/settings`.
 
 ---
 

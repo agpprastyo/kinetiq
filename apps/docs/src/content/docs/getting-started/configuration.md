@@ -10,7 +10,11 @@ Berikut adalah daftar variabel lingkungan (*environment variables*) yang digunak
 | Variabel | Tipe | Default | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `PORT` | `number` | `8080` | Port listen server Go Fiber |
-| `DATABASE_URL` | `string` | `postgres://...` | Connection string PostgreSQL |
+| `DATABASE_URL` | `string` | `postgres://...` | Connection string PostgreSQL Primary (Writer) |
+| `DATABASE_READ_REPLICA_URL` | `string` | `""` | Connection string PostgreSQL Read Replica (opsional; fallback ke Primary jika kosong/down) |
+| `DB_MAX_OPEN_CONNS` | `number` | `25` | Batas maksimum koneksi terbuka per pool database |
+| `DB_MAX_IDLE_CONNS` | `number` | `10` | Jumlah koneksi idle minimum per pool database |
+| `DB_SLOW_QUERY_THRESHOLD_MS` | `number` | `200` | Ambang batas durasi query (ms) untuk peringatan slow query |
 | `REDIS_URL` | `string` | `redis://localhost:6379` | URL koneksi broker Redis |
 | `INTERNAL_AUTH_SECRET` | `string` | `secret` | Kunci simetris untuk introspeksi auth |
 

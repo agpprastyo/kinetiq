@@ -3,7 +3,28 @@ title: Riwayat Rilis & Perubahan (Changelog)
 description: Catatan lengkap pembaruan fitur, perbaikan keamanan, dan evolusi arsitektur Tilik.
 ---
 
-Dokumen ini mencatat seluruh perubahan rilis resmi proyek Tilik berdasarkan standar **[Semantic Versioning](https://semver.org/)**.
+Dokumen ini mencatat seluruh perubahan rilis resmi proyek Kinetiq berdasarkan standar **[Semantic Versioning](https://semver.org/)**.
+
+---
+
+## [v0.4.0] — 2026-10-25
+### ⚡ Scale, Reliability & SDK Offline Resilience (Fase 19 - 20)
+
+#### Added
+- **Database Read Replica Routing & Pool Split (Fase 19, Issue #72 / PR #121)**: Memisahkan pool koneksi `Writer()` dan `Reader()` melalui `database.Router` dengan dukungan `DATABASE_READ_REPLICA_URL`, failover otomatis ke Primary saat replika tidak terjangkau, konfigurasi ukuran pool (`DB_MAX_OPEN_CONNS`, `DB_MAX_IDLE_CONNS`), serta logging slow query (`DB_SLOW_QUERY_THRESHOLD_MS`).
+- **SDK Telemetry Resilience & Offline Persistence (Fase 20, Issue #74 / PR #128)**: Menambahkan adapter penyimpanan persisten (`IndexedDBStorage`, `LocalStorageAdapter`, `MemoryStorage`) pada `@kinetiq/sdk`, batas ring-buffer `maxQueueSize`, sinkronisasi otomatis saat kembali online (`autoSyncOnOnline`), keepalive flush pada `visibilitychange` / `pagehide` (`flushOnPageHide`), dan exponential backoff + jitter.
+
+---
+
+## [v0.3.0] — 2026-10-24
+### 🏢 Enterprise Analytics, Data Portability & Compliance (Fase 14 - 18)
+
+#### Added
+- **Transactional Mailer Engine & Outbox Dispatcher (Fase 14, Issue #56 / PR #75)**: Worker pengirim email berbasis Transactional Outbox (`auth_email_outbox`) dengan retry exponential backoff, outbox retention cleaner, abstraksi `EmailSender` (`ConsoleSender`, `MockSender`), dan endpoint metrik Ops `GET /api/v1/ops/mailer/metrics`.
+- **User Directory Explorer & Activity Timeline (Fase 15, Issue #58 / PR #79)**: Halaman direktori pengguna (`/app/projects/[projectId]/users`), indeks database `distinct_id`, serta endpoint `GET /api/v1/projects/:projectID/analytics/users` dan `/users/:distinctId/timeline`.
+- **Client Fingerprinting & Geo-IP / Device Breakdown (Fase 16, Issue #60 / PR #85)**: Enricher ingestion tanpa penyimpanan IP mentah (`device_type`, `os`, `browser`, `country`, deteksi bot), widget `DeviceAndGeoBreakdown`, serta endpoint `/analytics/breakdown/devices` dan `/analytics/breakdown/geo`.
+- **Automated Cloud Storage Sync S3/R2/GCS (Fase 17, Issue #62 / PR #89)**: Ekspor terjadwal terkompresi Gzip ke bucket S3/R2/GCS/MinIO, masking secret (`********`), uji koneksi `HeadBucket`, serta endpoint `GET/PUT /storage-sync` dan `POST /storage-sync/test`.
+- **Workspace Audit Trail & Compliance Logs (Fase 18, Issue #65 / PR #104)**: Tabel append-only `workspace_audit_logs`, endpoint `GET /api/v1/workspace/audit-logs` dengan penegakan RBAC ketat (`owner`/`admin`/`superadmin`), dan tampilan `WorkspaceAuditSection` di `/app/settings`.
 
 ---
 
