@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [v0.5.0] — 2026-11-19
+
+### Added
+- **Plugin & Webhook Extensibility Framework (Fase 26 — #98, PR #142)**:
+  - Outbound webhook delivery engine (`apps/api/internal/webhook/delivery.go`) with configurable timeouts, 5x exponential backoff retries, and atomic `CircuitBreaker` (`StateClosed` / `StateOpen` / `StateHalfOpen`).
+  - HMAC SHA-256 request signing & constant-time replay-protected verification (`X-Kinetiq-Signature`, `X-Kinetiq-Timestamp`).
+  - Strict DNS-validated SSRF guard (`IsSafeTargetURL`) blocking loopback, RFC1918 private networks, IPv6 ULA, and cloud metadata (`169.254.169.254`).
+  - Database migration `000021_create_project_webhooks` provisioning `project_webhooks` and `webhook_deliveries`.
+- **Self-Hosted Enterprise Authentication: SSO SAML/OIDC, LDAP & SCIM 2.0 (Fase 29 — #101, PR #149)**:
+  - Environment-driven enterprise SSO configuration & SSO-only policy enforcement (`SSO_ENABLED`, `SSO_PROVIDER`, `SSO_ONLY`) in `apps/auth/src/sso-plugins.ts`.
+  - SCIM 2.0 Hono provisioning router (`GET/POST /Users`, `PATCH /Users/:id`, `GET /Groups`) in `apps/auth/src/scim.ts`.
+
+---
+
 ## [v0.4.0] — 2026-10-25
 
 ### Added

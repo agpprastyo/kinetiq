@@ -27,3 +27,6 @@ Berikut adalah daftar variabel lingkungan (*environment variables*) yang digunak
 | `PORT` | `number` | `3001` | Port listen server Hono |
 | `BETTER_AUTH_SECRET` | `string` | `...` | Secret key enkripsi session |
 | `BETTER_AUTH_URL` | `string` | `http://localhost:3001` | Base URL auth service |
+| `SSO_ENABLED` | `boolean` | `false` | Mengaktifkan autentikasi enterprise SSO (Fase 29) |
+| `SSO_PROVIDER` | `string` | `null` | Protokol SSO aktif (`saml`, `oidc`, atau `ldap`) |
+| `SSO_ONLY` | `boolean` | `false` | Menegakkan mode SSO-only dan menonaktifkan login kata sandi lokal |

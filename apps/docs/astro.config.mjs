@@ -83,6 +83,7 @@ export default defineConfig({
             { label: 'Live Inspector & Smart Snooze', translations: { en: 'Live Inspector & Smart Snooze' }, slug: 'features/dx-alerting-smart-snooze' },
             { label: 'Transactional Mailer & Outbox', translations: { en: 'Transactional Mailer & Outbox' }, slug: 'features/mailer-outbox' },
             { label: 'Automated Cloud Storage Sync', translations: { en: 'Automated Cloud Storage Sync' }, slug: 'features/cloud-storage-sync' },
+            { label: 'Plugin & Webhook Extensibility', translations: { en: 'Plugin & Webhook Extensibility' }, slug: 'features/webhooks-extensibility' },
             { label: 'Billing, Paket & Kuota', translations: { en: 'Billing & Quotas' }, slug: 'features/billing-and-quotas' },
           ],
         },
@@ -93,6 +94,7 @@ export default defineConfig({
           },
           items: [
             { label: 'Autentikasi & Session (Better-Auth)', translations: { en: 'Authentication & Session Architecture' }, slug: 'security/authentication' },
+            { label: 'Enterprise SSO (SAML/OIDC/LDAP) & SCIM', translations: { en: 'Enterprise SSO (SAML/OIDC/LDAP) & SCIM' }, slug: 'security/enterprise-sso-scim' },
             { label: 'Multi-Tenant RBAC & Peran', translations: { en: 'Multi-Tenant RBAC & Permissions' }, slug: 'security/rbac' },
             { label: 'Manajemen & Rotasi API Key', translations: { en: 'API Key Management & Rotation' }, slug: 'security/api-keys' },
             { label: 'Workspace Audit Trail & Compliance', translations: { en: 'Workspace Audit Trail & Compliance' }, slug: 'security/audit-trail' },

@@ -7,6 +7,15 @@ This document tracks all versioned releases of Kinetiq adhering to **[Semantic V
 
 ---
 
+## [v0.5.0] — 2026-11-19
+### 🔌 Extensibility Webhooks & Enterprise Auth (Phases 26 & 29)
+
+#### Added
+- **Plugin & Webhook Extensibility Framework (Phase 26, Issue #98 / PR #142)**: Added outbound webhook dispatcher (`apps/api/internal/webhook`) with exponential backoff retries, atomic `CircuitBreaker`, HMAC SHA-256 signing/verification (`X-Kinetiq-Signature` & `X-Kinetiq-Timestamp`), strict DNS-validated SSRF guard (`IsSafeTargetURL`), and `project_webhooks` / `webhook_deliveries` migrations.
+- **Enterprise Auth SSO SAML/OIDC, LDAP & SCIM 2.0 (Phase 29, Issue #101 / PR #149)**: Added enterprise SSO configuration & enforcement hooks (`SSO_ENABLED`, `SSO_PROVIDER`, `SSO_ONLY`) in `apps/auth/src/sso-plugins.ts` and SCIM 2.0 provisioning endpoints (`GET/POST /Users`, `PATCH /Users/:id`, `GET /Groups`) in `apps/auth/src/scim.ts`.
+
+---
+
 ## [v0.4.0] — 2026-10-25
 ### ⚡ Scale, Reliability & SDK Offline Resilience (Phases 19 - 20)
 

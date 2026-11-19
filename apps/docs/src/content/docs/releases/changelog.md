@@ -7,6 +7,15 @@ Dokumen ini mencatat seluruh perubahan rilis resmi proyek Kinetiq berdasarkan st
 
 ---
 
+## [v0.5.0] — 2026-11-19
+### 🔌 Extensibility Webhooks & Enterprise Auth (Fase 26 & 29)
+
+#### Added
+- **Plugin & Webhook Extensibility Framework (Fase 26, Issue #98 / PR #142)**: Menambahkan mesin pengiriman webhook keluar (`apps/api/internal/webhook`) dengan retry exponential backoff, atomic `CircuitBreaker`, tanda tangan HMAC SHA-256 (`X-Kinetiq-Signature` & `X-Kinetiq-Timestamp`), proteksi SSRF ketat (`IsSafeTargetURL`), serta tabel migrasi `project_webhooks` dan `webhook_deliveries`.
+- **Enterprise Auth SSO SAML/OIDC, LDAP & SCIM 2.0 (Fase 29, Issue #101 / PR #149)**: Menambahkan fondasi konfigurasi SSO enterprise (`SSO_ENABLED`, `SSO_PROVIDER`, `SSO_ONLY`) di `apps/auth/src/sso-plugins.ts` serta endpoint provisioning SCIM 2.0 (`GET/POST /Users`, `PATCH /Users/:id`, `GET /Groups`) di `apps/auth/src/scim.ts`.
+
+---
+
 ## [v0.4.0] — 2026-10-25
 ### ⚡ Scale, Reliability & SDK Offline Resilience (Fase 19 - 20)
 
