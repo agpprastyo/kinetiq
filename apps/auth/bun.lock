@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@streampulse/auth",
+      "name": "@kinetiq/auth",
       "dependencies": {
         "@better-auth/drizzle-adapter": "^1.7.7",
         "@hono/swagger-ui": "^0.6.1",

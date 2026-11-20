@@ -95,7 +95,7 @@
 </script>
 
 <svelte:head>
-  <title>Sign In — Tilik</title>
+  <title>Sign In — Kinetiq</title>
 </svelte:head>
 
 <AuthShell
@@ -277,7 +277,7 @@
 
   {#snippet footer()}
     <div class="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-      <span>New to Tilik?</span>
+      <span>New to Kinetiq?</span>
       <a href="/signup" class="font-semibold text-[var(--brand-primary)] hover:underline">
         Create a workspace →
       </a>

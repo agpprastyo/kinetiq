@@ -11,7 +11,7 @@ Fitur **Custom Insights & Advanced Aggregations** memungkinkan Anda melangkah le
 
 ## 1. Fungsi Agregasi Numerik yang Didukung
 
-Selain metrik standar `COUNT`, Tilik mendukung 4 fungsi agregasi tingkat lanjut:
+Selain metrik standar `COUNT`, Kinetiq mendukung 4 fungsi agregasi tingkat lanjut:
 
 <CardGrid>
   <Card title="SUM (Penjumlahan)" icon="seti:calculator">

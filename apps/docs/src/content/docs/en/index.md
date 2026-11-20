@@ -1,11 +1,11 @@
 ---
-title: Tilik Analytics Documentation
+title: Kinetiq Analytics Documentation
 description: Developer-first, scalable, real-time product analytics engine.
 template: splash
 hero:
   tagline: Sub-millisecond real-time product analytics platform powered by Redis Streams, Go, Better-Auth, and SvelteKit 5.
   image:
-    file: ../../../assets/tilik-logo.svg
+    file: ../../../assets/kinetiq-logo.svg
   actions:
     - text: Quickstart Guide (101)
       link: /en/101/quickstart/
@@ -16,13 +16,13 @@ hero:
       icon: rocket
       variant: secondary
     - text: GitHub Repository
-      link: https://github.com/agpprastyo/streampulse-mvp
+      link: https://github.com/agpprastyo/kinetiq
       icon: external
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-## Why Tilik Analytics?
+## Why Kinetiq Analytics?
 
 <CardGrid stagger>
 	<Card title="⚡ Sub-Millisecond Ingestion" icon="zap">

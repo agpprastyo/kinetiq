@@ -31,7 +31,7 @@
       const user = session?.data?.user as any;
       if (!user?.isPlatformStaff) {
         await authClient.signOut();
-        errorMsg = "Access Denied: Account is not authorized as Tilik Platform Staff.";
+        errorMsg = "Access Denied: Account is not authorized as Kinetiq Platform Staff.";
         loading = false;
         return;
       }
@@ -53,7 +53,7 @@
       <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 mb-2 shadow-[0_0_30px_rgba(16,185,129,0.15)]">
         <Terminal class="w-6 h-6" />
       </div>
-      <h1 class="text-2xl font-black tracking-tight text-white font-mono">TILIK // OPS CONTROL</h1>
+      <h1 class="text-2xl font-black tracking-tight text-white font-mono">KINETIQ // OPS CONTROL</h1>
       <p class="text-xs text-zinc-400 font-mono">Air-gapped Platform Operator Authorization</p>
     </div>
 
@@ -72,7 +72,7 @@
           type="email"
           required
           bind:value={email}
-          placeholder="admin@tilik.dev"
+          placeholder="admin@kinetiq.dev"
           class="w-full px-4 py-2.5 rounded-xl text-xs font-mono bg-zinc-900 border border-zinc-800 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500 transition-colors"
         />
       </div>

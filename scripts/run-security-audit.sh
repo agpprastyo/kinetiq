@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # scripts/run-security-audit.sh
-# Automated Security Verification Suite for Tilik (streampulse-mvp)
+# Automated Security Verification Suite for Kinetiq (kinetiq-cloud)
 
 set -e
 
 echo "================================================================="
-echo "  [Tilik Security] Running Security Audit & Verification Suite   "
+echo "  [Kinetiq Security] Running Security Audit & Verification Suite   "
 echo "================================================================="
 
 # 1. Verify apps/auth dependencies
@@ -36,5 +36,5 @@ fi
 
 echo ""
 echo "================================================================="
-echo "  [Tilik Security] Audit Complete. Check results above.          "
+echo "  [Kinetiq Security] Audit Complete. Check results above.          "
 echo "================================================================="

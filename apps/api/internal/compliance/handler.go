@@ -9,7 +9,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"streampulse/internal/response"
+	"kinetiq/internal/response"
 )
 
 // ProjectAccessFunc resolves the caller's role on a project ("owner", "admin", ...).

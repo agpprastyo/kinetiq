@@ -3,7 +3,7 @@
 
 
 - [x] **1. Multi-Channel Alerting Engine (`apps/api/internal/alerting`)**:
-  - Multi-channel notification dispatcher untuk Slack (`mrkdwn` blocks), Discord (`rich embeds`), Telegram Bot (`Markdown parse_mode`), dan Custom Webhook (`X-Tilik-Signature` & `X-StreamPulse-Signature` HMAC SHA-256).
+  - Multi-channel notification dispatcher untuk Slack (`mrkdwn` blocks), Discord (`rich embeds`), Telegram Bot (`Markdown parse_mode`), dan Custom Webhook (`X-Kinetiq-Signature` & `X-Kinetiq-Signature` HMAC SHA-256).
   - Background sliding-window threshold evaluation & cooldown suppression di worker consumer.
   - CRUD API & Test Dispatch endpoint (`/api/v1/projects/:projectID/alerts`).
   - Web UI Settings Alert Rules table & interactive modal di `/app/projects/[projectId]/settings`.

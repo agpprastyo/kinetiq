@@ -3,7 +3,7 @@ package validator_test
 import (
 	"testing"
 
-	"streampulse/internal/validator"
+	"kinetiq/internal/validator"
 )
 
 type sampleRequest struct {
@@ -17,7 +17,7 @@ func TestCustomValidator_Unit(t *testing.T) {
 	t.Run("valid struct passes validation", func(t *testing.T) {
 		req := sampleRequest{
 			Name:  "Stream",
-			Email: "test@streampulse.io",
+			Email: "test@kinetiq.io",
 		}
 		errs := v.Validate(req)
 		if len(errs) != 0 {

@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"streampulse/internal/alerting"
+	"kinetiq/internal/alerting"
 )
 
 type Service interface {
@@ -137,7 +137,7 @@ func (s *intelligenceService) DispatchWeeklyDigests(ctx context.Context) (int, e
 		subject := fmt.Sprintf("📊 Weekly Performance Digest: %s", target.name)
 		htmlBody := fmt.Sprintf(`
 			<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;">
-				<h2 style="color: #059669; margin-bottom: 8px;">Tilik Weekly Analytics Digest</h2>
+				<h2 style="color: #059669; margin-bottom: 8px;">Kinetiq Weekly Analytics Digest</h2>
 				<p style="color: #64748b; font-size: 14px;">Ringkasan performa event 7 hari terakhir untuk proyek <strong>%s</strong>.</p>
 				<hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
 				<div style="display: flex; gap: 16px; margin-bottom: 24px;">
@@ -150,7 +150,7 @@ func (s *intelligenceService) DispatchWeeklyDigests(ctx context.Context) (int, e
 						<div style="font-size: 24px; font-weight: bold; color: #0f172a;">%d</div>
 					</div>
 				</div>
-				<p style="font-size: 13px; color: #64748b;">Buka dashboard Anda untuk inspeksi mendalam: <a href="http://localhost:5173/app/projects/%s" style="color: #059669;">Buka Dashboard Tilik</a></p>
+				<p style="font-size: 13px; color: #64748b;">Buka dashboard Anda untuk inspeksi mendalam: <a href="http://localhost:5173/app/projects/%s" style="color: #059669;">Buka Dashboard Kinetiq</a></p>
 			</div>
 		`, target.name, report.TotalEvents, report.UniqueUsers, target.id.String())
 

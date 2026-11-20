@@ -1,6 +1,6 @@
-# 📚 Dokumentasi Teknis & Produk Tilik (ex-StreamPulse)
+# 📚 Dokumentasi Teknis & Produk Kinetiq (ex-Kinetiq)
 
-Selamat datang di repositori dokumentasi **Tilik**. Folder ini dirancang agar developer, arsitek, dan manajer produk dapat memahami seluruh arsitektur sistem, alur data, status pengerjaan, dan panduan pengujian secara terstruktur dan cepat.
+Selamat datang di repositori dokumentasi **Kinetiq**. Folder ini dirancang agar developer, arsitek, dan manajer produk dapat memahami seluruh arsitektur sistem, alur data, status pengerjaan, dan panduan pengujian secara terstruktur dan cepat.
 
 ---
 
@@ -30,7 +30,7 @@ Selamat datang di repositori dokumentasi **Tilik**. Folder ini dirancang agar de
 
 ```mermaid
 flowchart TD
-    Client["Client Apps / SDK (@tilik/sdk)"] -->|"POST /api/v1/ingest (Bearer API Key)"| API["API Service (Go Fiber :8080)"]
+    Client["Client Apps / SDK (@kinetiq/sdk)"] -->|"POST /api/v1/ingest (Bearer API Key)"| API["API Service (Go Fiber :8080)"]
     Web["Web Dashboard (SvelteKit 5 :5173)"] -->|"Session Cookie"| API
     Web -->|"Better-Auth Client"| Auth["Auth Service (Bun/Hono :3001)"]
     API -->|"POST /internal/session/introspect"| Auth

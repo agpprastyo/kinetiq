@@ -7,7 +7,7 @@ Fitur **Cohort Retention**  memungkinkan Anda mengukur *stickiness* produk denga
 
 ## Tampilan Heatmap Kohort
 
-Tilik merender matriks retensi interaktif:
+Kinetiq merender matriks retensi interaktif:
 - **Baris (Cohort Group)**: Tanggal atau minggu awal pengguna bergabung.
 - **Kolom (Interval Periode)**: Persentase pengguna yang kembali aktif pada W+0, W+1, W+2, W+3, W+4.
 - **Gradasi Warna**: Warna hijau/biru pekat menunjukkan retensi tinggi, sementara warna memudar menunjukkan churn.

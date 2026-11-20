@@ -20,7 +20,7 @@ Sebelum Fase 13, developer harus mengecek log server untuk melihat isi event men
 sequenceDiagram
     autonumber
     participant Client as Web / Mobile Client
-    participant Dashboard as Tilik Live Tail
+    participant Dashboard as Kinetiq Live Tail
     participant Dev as Developer / QA
 
     Client->>Dashboard: Telemetry Event Stream (SSE)

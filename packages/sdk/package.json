@@ -1,7 +1,7 @@
 {
   "name": "@kinetiq/sdk",
   "version": "1.0.0",
-  "description": "Official lightweight TypeScript/JavaScript SDK for Tilik real-time product analytics",
+  "description": "Official lightweight TypeScript/JavaScript SDK for Kinetiq real-time product analytics",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",

@@ -20,7 +20,7 @@ Inspect raw incoming telemetry directly from your browser:
 sequenceDiagram
     autonumber
     participant Client as Web / Mobile Client
-    participant Dashboard as Tilik Live Tail
+    participant Dashboard as Kinetiq Live Tail
     participant Dev as Developer / QA
 
     Client->>Dashboard: Telemetry Event Stream (SSE)

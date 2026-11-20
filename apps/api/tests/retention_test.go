@@ -13,9 +13,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	db "streampulse/db/sqlc"
-	"streampulse/internal/analytics"
-	"streampulse/internal/app"
+	db "kinetiq/db/sqlc"
+	"kinetiq/internal/analytics"
+	"kinetiq/internal/app"
 )
 
 func TestRetentionCohortSeam(t *testing.T) {

@@ -26,7 +26,7 @@ const valid = () => ({
   email: "Admin@Example.com",
   password: pw(),
   workspaceName: "Acme",
-  appUrl: "https://tilik.example.com/",
+  appUrl: "https://kinetiq.example.com/",
   timezone: "Asia/Jakarta",
 });
 
@@ -61,7 +61,7 @@ describe("setup initialization lock", () => {
     expect(res.headers.get("set-cookie")).toContain("session=abc");
     expect(calls).toHaveLength(1);
     expect((calls[0] as any).email).toBe("admin@example.com");
-    expect((calls[0] as any).appUrl).toBe("https://tilik.example.com");
+    expect((calls[0] as any).appUrl).toBe("https://kinetiq.example.com");
 
     const again = await post(app, valid());
     expect(again.status).toBe(403);

@@ -1,6 +1,6 @@
 # Panduan Alur Kerja Pengembang Inti (Core Dev Workflow)
 
-Dokumen ini adalah panduan standar operasional untuk **Core Dev Agent (`Core Dev`)** di repositori **Tilik (`streampulse-mvp`)**.
+Dokumen ini adalah panduan standar operasional untuk **Core Dev Agent (`Core Dev`)** di repositori **Kinetiq (`kinetiq-cloud`)**.
 
 ---
 

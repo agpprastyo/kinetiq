@@ -13,8 +13,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	db "streampulse/db/sqlc"
-	"streampulse/internal/app"
+	db "kinetiq/db/sqlc"
+	"kinetiq/internal/app"
 )
 
 func TestAnalyticsSeam(t *testing.T) {

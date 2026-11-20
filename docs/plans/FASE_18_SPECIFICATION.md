@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Objective
 
-Saat ini, Tilik hanya memiliki tabel audit log internal untuk staf superadmin platform (`platform_audit_logs` di portal `/ops`). Namun, bagi organisasi tenant di level workspace (khususnya paket Pro & Enterprise), belum tersedia pencatatan audit trail yang dapat diakses oleh **Workspace Owner** dan **Workspace Admin** (`/app/settings`).
+Saat ini, Kinetiq hanya memiliki tabel audit log internal untuk staf superadmin platform (`platform_audit_logs` di portal `/ops`). Namun, bagi organisasi tenant di level workspace (khususnya paket Pro & Enterprise), belum tersedia pencatatan audit trail yang dapat diakses oleh **Workspace Owner** dan **Workspace Admin** (`/app/settings`).
 
 Hal ini penting untuk kepatuhan (compliance), keamanan, dan akuntabilitas tim:
 1. **Pencegahan Unauthorized Actions**: Mengetahui siapa yang mengundang anggota baru, mencabut API key, mengubah webhook URL alert, atau mengedit retention policy.

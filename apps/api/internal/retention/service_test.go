@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"streampulse/internal/retention"
+	"kinetiq/internal/retention"
 )
 
 type mockRetentionService struct {

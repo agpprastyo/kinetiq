@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	db "streampulse/db/sqlc"
-	"streampulse/internal/app"
-	"streampulse/internal/insight"
+	db "kinetiq/db/sqlc"
+	"kinetiq/internal/app"
+	"kinetiq/internal/insight"
 )
 
 func TestProjectInsightsSeam(t *testing.T) {

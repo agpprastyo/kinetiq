@@ -16,7 +16,7 @@
 </script>
 
 <svelte:head>
-  <title>{status} Error — Tilik</title>
+  <title>{status} Error — Kinetiq</title>
 </svelte:head>
 
 <div class="min-h-screen flex items-center justify-center p-6 bg-[var(--bg-app)] text-[var(--text-primary)]">

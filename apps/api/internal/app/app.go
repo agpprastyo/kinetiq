@@ -8,12 +8,12 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/swagger"
 
-	_ "streampulse/docs/swagger"
-	"streampulse/internal/auth"
-	"streampulse/internal/observability"
+	_ "kinetiq/docs/swagger"
+	"kinetiq/internal/auth"
+	"kinetiq/internal/observability"
 )
 
-// @title StreamPulse Analytics API
+// @title Kinetiq Analytics API
 // @version 1.0
 // @description High-performance Real-Time Product Analytics API
 // @host localhost:8080

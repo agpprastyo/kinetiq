@@ -3,7 +3,7 @@
 ## 1. Suggested monorepo
 
 ``` text
-streampulse/
+kinetiq/
 ├── apps/
 │   ├── auth/                 # Bun + Hono + Better Auth
 │   │   ├── src/
@@ -72,7 +72,7 @@ Create `.env.example` with placeholder values only.
 APP_ENV=development
 PUBLIC_APP_URL=http://localhost:5173
 
-DATABASE_URL=postgres://streampulse:streampulse@postgres:5432/streampulse?sslmode=disable
+DATABASE_URL=postgres://kinetiq:kinetiq@postgres:5432/kinetiq?sslmode=disable
 REDIS_URL=redis://redis:6379/0
 
 AUTH_BASE_URL=http://localhost:3001

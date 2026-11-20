@@ -55,7 +55,7 @@ host: localhost:8080
 info:
   contact: {}
   description: High-performance Real-Time Product Analytics API
-  title: StreamPulse Analytics API
+  title: Kinetiq Analytics API
   version: "1.0"
 paths:
   /api/v1/ingest:

@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"streampulse/internal/analytics"
+	"kinetiq/internal/analytics"
 )
 
 type mockAnalyticsService struct {

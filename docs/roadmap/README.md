@@ -8,7 +8,7 @@
 - [Fase 3 — Fase 3: End-to-End Alerting Engine & Real-Time Onboarding *(100% SELESAI)*](phase-03.md)
 - [Fase 4 — Fase 4: Cloud Monetization — Payment Gateway (Midtrans/Stripe) & Quota Enforcement *(100% SELESAI)*](phase-04.md)
 - [Fase 5 — Fase 5: Superadmin Backoffice, DLQ Management & Skala Produksi *(100% SELESAI)*](phase-05.md)
-- [Fase 6 — Fase 6: Tilik Mission Control & Dedicated Platform Ops (`/ops`) *(100% SELESAI)*](phase-06.md)
+- [Fase 6 — Fase 6: Kinetiq Mission Control & Dedicated Platform Ops (`/ops`) *(100% SELESAI)*](phase-06.md)
 - [Fase 7 — Fase 7: Platform Support Excellence — Live Impersonation & Emergency 2FA Recovery *(100% SELESAI)*](phase-07.md)
 - [Fase 8 — Fase 8: Advanced Product Analytics — User Retention Heatmap & Cohort Matrix *(100% SELESAI)*](phase-08.md)
 - [Fase 9 — Fase 9: Custom Dashboard Insights & Saved Charts (Widget Builder) *(100% SELESAI)*](phase-09.md)

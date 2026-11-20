@@ -8,11 +8,11 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"streampulse/internal/auth"
-	"streampulse/internal/billing"
-	"streampulse/internal/observability"
-	"streampulse/internal/response"
-	"streampulse/internal/validator"
+	"kinetiq/internal/auth"
+	"kinetiq/internal/billing"
+	"kinetiq/internal/observability"
+	"kinetiq/internal/response"
+	"kinetiq/internal/validator"
 )
 
 type Handler struct {

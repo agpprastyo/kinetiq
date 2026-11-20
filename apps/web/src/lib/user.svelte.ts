@@ -1,5 +1,5 @@
 /**
- * Shared reactive user state & default Tilik avatar generator.
+ * Shared reactive user state & default Kinetiq avatar generator.
  * Ensures profile edits in /app/profile immediately reflect in the top bar without a page reload.
  */
 

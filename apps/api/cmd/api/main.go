@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"time"
 
-	"streampulse/internal/app"
+	"kinetiq/internal/app"
 )
 
 func main() {
@@ -27,7 +27,7 @@ func main() {
 	signal.Notify(shutdown, os.Interrupt, syscall.SIGTERM)
 
 	go func() {
-		log.Printf("StreamPulse API listening on port %s", port)
+		log.Printf("Kinetiq API listening on port %s", port)
 		if err := fiberApp.Listen(":" + port); err != nil {
 			log.Printf("Server shut down error: %v", err)
 		}
@@ -41,6 +41,9 @@ func main() {
 
 	if err := fiberApp.ShutdownWithContext(ctx); err != nil {
 		log.Printf("Error during server shutdown: %v", err)
+	}
+	if err := container.TracerShutdown(ctx); err != nil {
+		log.Printf("Error during tracer shutdown: %v", err)
 	}
 
 	log.Println("Server gracefully stopped.")

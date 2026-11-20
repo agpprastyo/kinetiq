@@ -7,20 +7,20 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 Saat aplikasi klien (web atau mobile) berada dalam kondisi sinyal lemah atau jaringan tidak stabil, mekanisme *retry* otomatis berisiko mengirimkan event yang sama lebih dari satu kali (*duplicate events*).
 
-Tilik telah dirancang dengan jaminan **idempotensi data di tingkat platform**, sehingga Anda tidak perlu khawatir metrik analitik atau funnel Anda terdistorsi.
+Kinetiq telah dirancang dengan jaminan **idempotensi data di tingkat platform**, sehingga Anda tidak perlu khawatir metrik analitik atau funnel Anda terdistorsi.
 
 ---
 
 ## 1. Bagaimana Idempotensi Bekerja untuk Anda?
 
-Setiap kali Anda memanggil fungsi `.track()`, SDK Tilik secara otomatis menyematkan sebuah identifier unik berstandar UUID ke dalam properti payload (`event_id` / `id`).
+Setiap kali Anda memanggil fungsi `.track()`, SDK Kinetiq secara otomatis menyematkan sebuah identifier unik berstandar UUID ke dalam properti payload (`event_id` / `id`).
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant App as Aplikasi Klien (SDK)
     participant API as Ingestion Gateway
-    participant Engine as Tilik Analytics Engine
+    participant Engine as Kinetiq Analytics Engine
 
     App->>API: POST /api/v1/ingest (Event ID: "evt_9981")
     Note over App,API: Jaringan Timeout sebelum terima respon 202
@@ -60,9 +60,9 @@ Jika Anda menggunakan HTTP cURL atau custom fetch tanpa SDK resmi, Anda cukup me
   </TabItem>
   <TabItem label="TypeScript / Browser SDK">
 ```typescript
-import { StreamPulseClient } from '@tilik/sdk';
+import { KinetiqClient } from '@kinetiq/sdk';
 
-const analytics = new StreamPulseClient({
+const analytics = new KinetiqClient({
   endpoint: 'http://localhost:8080',
   apiKey: 'sp_live_YOUR_KEY',
   maxRetries: 3, // Otomatis retry hingga 3x jika koneksi putus

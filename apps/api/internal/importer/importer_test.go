@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"streampulse/internal/importer"
+	"kinetiq/internal/importer"
 )
 
 func TestParsePostHog(t *testing.T) {

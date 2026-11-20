@@ -57,7 +57,7 @@ Saat sesi baru dimulai, periksa lokasi worktree Anda (`pwd`) dan jalankan peran 
    - **Bun only** untuk seluruh JS/TS execution, test, script, dan packaging (`bun run/test/install`). Dilarang memakai `npm`/`pnpm`/`yarn`.
    - **Go**: Jalankan `go test ./...` dan `gofmt` sebelum commit.
 4. **CI Self-Hosted Environment Awareness**:
-   - Runner CI berjalan di host Linux self-hosted dengan port remapping PostgreSQL di port `5433` (database `streampulse_test`). Jangan mengubah port default CI kembali ke 5432.
+   - Runner CI berjalan di host Linux self-hosted dengan port remapping PostgreSQL di port `5433` (database `kinetiq_test`). Jangan mengubah port default CI kembali ke 5432.
 
 ---
 

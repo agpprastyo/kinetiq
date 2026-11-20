@@ -13,9 +13,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"streampulse/internal/app"
-	"streampulse/internal/config"
-	"streampulse/internal/superadmin"
+	"kinetiq/internal/app"
+	"kinetiq/internal/config"
+	"kinetiq/internal/superadmin"
 )
 
 func TestSuperadminMissionControl(t *testing.T) {

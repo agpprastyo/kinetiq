@@ -62,6 +62,7 @@ if grep -rni "self-hosted" "$STAGING/.github/workflows" 2>/dev/null; then
 fi
 grep -q "go-version-file: apps/api/go.mod" "$STAGING/.github/workflows/unit-test.yml" || fail "unit-test.yml missing go-version-file"
 grep -q "cache-dependency-path: apps/api/go.sum" "$STAGING/.github/workflows/unit-test.yml" || fail "unit-test.yml missing cache-dependency-path"
+grep -qE "cache: true" "$STAGING/.github/workflows/unit-test.yml" || fail "unit-test.yml cache not true in public"
 grep -q "./internal/... ./tests/..." "$STAGING/scripts/check-coverage.sh" || fail "check-coverage.sh missing ./internal/... ./tests/..."
 grep -q "# gitleaks:allow" "$STAGING/docker-compose.e2e.yml" || fail "docker-compose.e2e.yml missing # gitleaks:allow"
 if grep -qi 'id="pricing"' "$STAGING/apps/web/src/routes/+page.svelte"; then

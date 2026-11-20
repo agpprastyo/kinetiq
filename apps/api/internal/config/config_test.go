@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"streampulse/internal/config"
+	"kinetiq/internal/config"
 )
 
 func TestConfig_Load(t *testing.T) {

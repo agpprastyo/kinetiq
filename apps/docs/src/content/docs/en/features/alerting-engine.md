@@ -11,7 +11,7 @@ The **Alerting Engine**  provides automated real-time rule evaluation and instan
 
 ## 1. Alert Rule Types
 
-Tilik continuously evaluates active project telemetry:
+Kinetiq continuously evaluates active project telemetry:
 1. **Event Spike / Drop Rules**: Alerts if an event count surges above or drops below expected thresholds (e.g., `error_occurred > 50 in 5 minutes`).
 2. **Unique User Trajectory**: Tracks sudden influxes of active distinct identities.
 3. **Real-Time Onboarding Detector**: Emits instantaneous success signals when a project registers its very first incoming telemetry event (`first_event_received`).

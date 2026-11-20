@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"streampulse/internal/project"
+	"kinetiq/internal/project"
 )
 
 type mockRepo struct {

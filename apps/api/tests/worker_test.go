@@ -10,10 +10,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/redis/go-redis/v9"
 
-	db "streampulse/db/sqlc"
-	"streampulse/internal/app"
-	"streampulse/internal/ingestion"
-	"streampulse/internal/worker"
+	db "kinetiq/db/sqlc"
+	"kinetiq/internal/app"
+	"kinetiq/internal/ingestion"
+	"kinetiq/internal/worker"
 )
 
 func TestWorkerSeam(t *testing.T) {
@@ -40,7 +40,7 @@ func TestWorkerSeam(t *testing.T) {
 		t.Fatalf("failed to create test project: %v", err)
 	}
 
-	groupName := "streampulse-workers-test-" + uuid.New().String()
+	groupName := "kinetiq-workers-test-" + uuid.New().String()
 	consumerConfig := worker.Config{
 		StreamKey:    "events:stream",
 		GroupName:    groupName,

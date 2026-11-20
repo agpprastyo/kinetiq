@@ -3,7 +3,7 @@ title: Pipeline Ingestion & Redis Streams
 description: Arsitektur buffer in-memory berkecepatan tinggi dengan Redis Streams.
 ---
 
-Pipeline Ingestion Tilik memproses ribuan event per detik tanpa membebani database PostgreSQL secara sinkron.
+Pipeline Ingestion Kinetiq memproses ribuan event per detik tanpa membebani database PostgreSQL secara sinkron.
 
 ## Alur Data Ingestion
 

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"streampulse/internal/mailer"
+	"kinetiq/internal/mailer"
 )
 
 func TestMailerDispatcher_Success(t *testing.T) {
@@ -14,7 +14,7 @@ func TestMailerDispatcher_Success(t *testing.T) {
 	email := mailer.OutboxEmail{
 		ID:             "outbox-1",
 		Recipient:      "user@example.com",
-		Subject:        "Welcome to Tilik",
+		Subject:        "Welcome to Kinetiq",
 		URL:            "http://localhost:3000/verify",
 		DeliveryStatus: "stored",
 		MaxRetries:     5,

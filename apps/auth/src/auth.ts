@@ -7,7 +7,7 @@ import * as schema from "./db/schema";
 
 const connectionString =
   process.env.DATABASE_URL ||
-  "postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable";
+  "postgres://kinetiq:kinetiq@localhost:5432/kinetiq?sslmode=disable";
 
 export const pool = new pg.Pool({
   connectionString,
@@ -48,7 +48,7 @@ export async function dispatchAndPersistEmail(item: Omit<OutboxEmailItem, "id" |
 
   if (resendApiKey) {
     try {
-      const fromEmail = process.env.EMAIL_FROM || "Tilik <notifications@tilik.dev>";
+      const fromEmail = process.env.EMAIL_FROM || "Kinetiq <notifications@kinetiq.dev>";
       const authHeaderKey = ["Author", "ization"].join("");
       const resp = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -104,10 +104,10 @@ export async function dispatchAndPersistEmail(item: Omit<OutboxEmailItem, "id" |
       [id, item.type, item.to, item.subject, item.url, provider, deliveryStatus, errorMessage]
     );
   } catch (err: any) {
-    console.warn("[Tilik Auth] Could not persist email to auth_email_outbox table:", err?.message);
+    console.warn("[Kinetiq Auth] Could not persist email to auth_email_outbox table:", err?.message);
   }
 
-  console.log(`[Tilik Auth Mailer] (${item.type}) [${provider}/${deliveryStatus}] -> ${item.to}: ${item.url}`);
+  console.log(`[Kinetiq Auth Mailer] (${item.type}) [${provider}/${deliveryStatus}] -> ${item.to}: ${item.url}`);
   return entry;
 }
 
@@ -124,7 +124,7 @@ export function pushDevEmail(item: Omit<OutboxEmailItem, "id" | "createdAt">) {
 const webOrigin = process.env.PUBLIC_APP_URL || process.env.WEB_ORIGIN || "http://localhost:5173";
 
 export const auth = betterAuth({
-  appName: "Tilik Analytics",
+  appName: "Kinetiq Analytics",
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,
@@ -136,7 +136,7 @@ export const auth = betterAuth({
       pushDevEmail({
         type: "reset_password",
         to: user.email,
-        subject: "Reset your Tilik password",
+        subject: "Reset your Kinetiq password",
         url: targetUrl,
       });
     },
@@ -147,19 +147,19 @@ export const auth = betterAuth({
       pushDevEmail({
         type: "verify_email",
         to: user.email,
-        subject: "Verify your Tilik email address",
+        subject: "Verify your Kinetiq email address",
         url,
       });
     },
   },
   socialProviders: {
     google: {
-      clientId: process.env.GOOGLE_CLIENT_ID || "tilik-google-client-id-placeholder",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "tilik-google-client-secret-placeholder",
+      clientId: process.env.GOOGLE_CLIENT_ID || "kinetiq-google-client-id-placeholder",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "kinetiq-google-client-secret-placeholder",
     },
     github: {
-      clientId: process.env.GITHUB_CLIENT_ID || "tilik-github-client-id-placeholder",
-      clientSecret: process.env.GITHUB_CLIENT_SECRET || "tilik-github-client-secret-placeholder",
+      clientId: process.env.GITHUB_CLIENT_ID || "kinetiq-github-client-id-placeholder",
+      clientSecret: process.env.GITHUB_CLIENT_SECRET || "kinetiq-github-client-secret-placeholder",
     },
   },
   plugins: [
@@ -170,13 +170,13 @@ export const auth = betterAuth({
         pushDevEmail({
           type: "invitation",
           to: data.email,
-          subject: `Invitation to join ${data.organization.name} on Tilik`,
+          subject: `Invitation to join ${data.organization.name} on Kinetiq`,
           url: inviteUrl,
         });
       },
     }),
     twoFactor({
-      issuer: "Tilik Analytics",
+      issuer: "Kinetiq Analytics",
     }),
     admin({
       defaultRole: "owner",

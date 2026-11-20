@@ -14,7 +14,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"streampulse/internal/retention"
+	"kinetiq/internal/retention"
 )
 
 func TestRetentionHandler_Endpoints(t *testing.T) {

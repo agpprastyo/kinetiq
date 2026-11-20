@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"time"
 
-	"streampulse/internal/app"
-	"streampulse/internal/worker"
+	"kinetiq/internal/app"
+	"kinetiq/internal/worker"
 )
 
 func main() {
@@ -59,10 +59,10 @@ func main() {
 		worker.StartIntelligenceSchedulers(ctx, container.IntelligenceService, container.Logger)
 	}
 
-	container.Logger.Info("StreamPulse consumer worker running...")
+	container.Logger.Info("Kinetiq consumer worker running...")
 	consumer.Start(ctx)
 
 	// Allow pending operations time to finish safely
 	time.Sleep(500 * time.Millisecond)
-	container.Logger.Info("StreamPulse consumer worker stopped cleanly.")
+	container.Logger.Info("Kinetiq consumer worker stopped cleanly.")
 }

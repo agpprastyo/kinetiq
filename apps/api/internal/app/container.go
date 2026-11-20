@@ -9,26 +9,26 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	db "streampulse/db/sqlc"
-	"streampulse/internal/alerting"
-	"streampulse/internal/analytics"
-	"streampulse/internal/auth"
-	"streampulse/internal/billing"
-	"streampulse/internal/compliance"
-	"streampulse/internal/config"
-	"streampulse/internal/database"
-	"streampulse/internal/dlq"
-	"streampulse/internal/export"
-	"streampulse/internal/ingestion"
-	"streampulse/internal/insight"
-	"streampulse/internal/intelligence"
-	"streampulse/internal/live"
-	"streampulse/internal/mailer"
-	"streampulse/internal/observability"
-	"streampulse/internal/project"
-	"streampulse/internal/retention"
-	"streampulse/internal/superadmin"
-	"streampulse/internal/validator"
+	db "kinetiq/db/sqlc"
+	"kinetiq/internal/alerting"
+	"kinetiq/internal/analytics"
+	"kinetiq/internal/auth"
+	"kinetiq/internal/billing"
+	"kinetiq/internal/compliance"
+	"kinetiq/internal/config"
+	"kinetiq/internal/database"
+	"kinetiq/internal/dlq"
+	"kinetiq/internal/export"
+	"kinetiq/internal/ingestion"
+	"kinetiq/internal/insight"
+	"kinetiq/internal/intelligence"
+	"kinetiq/internal/live"
+	"kinetiq/internal/mailer"
+	"kinetiq/internal/observability"
+	"kinetiq/internal/project"
+	"kinetiq/internal/retention"
+	"kinetiq/internal/superadmin"
+	"kinetiq/internal/validator"
 )
 
 type Container struct {
@@ -72,6 +72,7 @@ type Container struct {
 	AuditHandler        *compliance.Handler
 	RetentionService    retention.Service
 	RetentionHandler    *retention.Handler
+	TracerShutdown      func(context.Context) error
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -82,6 +83,11 @@ func NewContainer(ctx context.Context) (*Container, error) {
 
 	logger := observability.NewLogger()
 	cfg.LogSafeConfig(logger)
+
+	tracerShutdown, err := observability.InitTracer(ctx, cfg.OtelServiceName, cfg.OtelExporterOtlpEndpoint, cfg.OtelTracesSamplerArg, cfg.OtelExporterOtlpEndpoint != "")
+	if err != nil {
+		return nil, err
+	}
 
 	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -166,6 +172,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	retentionHandler := retention.NewHandler(retentionService, projectAccess, logger)
 
 	return &Container{
+		TracerShutdown:      tracerShutdown,
 		Config:              cfg,
 		Logger:              logger,
 		DBPool:              pool,

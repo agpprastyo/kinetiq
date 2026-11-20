@@ -27,7 +27,7 @@
       const reason = e?.reason;
       const msg = typeof reason === "string" ? reason : reason?.message || "";
       if (/failed to fetch|networkerror|err_connection_refused/i.test(msg)) {
-        networkAlert = "Unable to reach Tilik services. Backend or Auth service may be temporarily unavailable.";
+        networkAlert = "Unable to reach Kinetiq services. Backend or Auth service may be temporarily unavailable.";
         setTimeout(() => {
           networkAlert = null;
         }, 8000);
@@ -46,10 +46,10 @@
 
 <svelte:head>
   <link rel="icon" href={favicon} />
-  <title>Tilik — Real-Time Product Analytics</title>
+  <title>Kinetiq — Real-Time Product Analytics</title>
   <script>
     try {
-      const theme = localStorage.getItem('tilik_theme') || 'light';
+      const theme = localStorage.getItem('kinetiq_theme') || 'light';
       if (theme === 'dark') {
         document.documentElement.classList.add('dark');
         document.documentElement.classList.remove('light');

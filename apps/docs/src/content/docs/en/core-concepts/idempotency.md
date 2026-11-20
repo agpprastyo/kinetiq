@@ -1,26 +1,26 @@
 ---
 title: Deduplication & Idempotent Tracking
-description: How Tilik ensures your telemetry events remain reliable and deduplicated during network retries.
+description: How Kinetiq ensures your telemetry events remain reliable and deduplicated during network retries.
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 When client applications operate under unstable network connections, automatic retry policies can result in sending the exact same event payload more than once.
 
-Tilik natively implements **platform-level event idempotency**, guaranteeing that duplicated transmissions never distort your analytics conversion rates or user metrics.
+Kinetiq natively implements **platform-level event idempotency**, guaranteeing that duplicated transmissions never distort your analytics conversion rates or user metrics.
 
 ---
 
 ## 1. How Idempotency Works
 
-Every time you call `.track()`, the Tilik SDK attaches a unique UUID-based identifier to the event payload (`id`).
+Every time you call `.track()`, the Kinetiq SDK attaches a unique UUID-based identifier to the event payload (`id`).
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant App as Client Application (SDK)
     participant API as Ingestion Gateway
-    participant Engine as Tilik Analytics Engine
+    participant Engine as Kinetiq Analytics Engine
 
     App->>API: POST /api/v1/ingest (Event ID: "evt_9981")
     Note over App,API: Network times out before receiving 202
@@ -60,9 +60,9 @@ When integrating directly over HTTP without our SDK, include a unique `id` in ea
   </TabItem>
   <TabItem label="TypeScript / Browser SDK">
 ```typescript
-import { StreamPulseClient } from '@tilik/sdk';
+import { KinetiqClient } from '@kinetiq/sdk';
 
-const analytics = new StreamPulseClient({
+const analytics = new KinetiqClient({
   endpoint: 'http://localhost:8080',
   apiKey: 'sp_live_YOUR_KEY',
   maxRetries: 3,

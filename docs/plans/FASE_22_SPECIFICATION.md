@@ -19,7 +19,7 @@ Kinetiq dirancang dengan dua target distribusi:
 Untuk memastikan keamanan komersial dan mencegah kebocoran kode hak milik (proprietary code), kredensial, skema database billing, maupun logic kontrol internal platform ke publik, dibutuhkan **automasi sanitasi dan pemisahan codebase yang deterministik, teruji, dan dapat direproduksi ulang (*reproducible automated sanitizer script*)**.
 
 ### Current Experience & Friction
-Saat ini seluruh kode berada dalam satu monorepo campuran (`streampulse-mvp`). Jika repository publik langsung di-*push* tanpa sanitasi:
+Saat ini seluruh kode berada dalam satu monorepo campuran (`kinetiq-cloud`). Jika repository publik langsung di-*push* tanpa sanitasi:
 - Kode billing (`apps/api/internal/billing`), webhook Midtrans/Stripe, dan skema migrasi tabel finansial akan bocor ke publik.
 - Route portal `/ops` (`apps/web/src/routes/ops`) dan API handler superadmin (`apps/api/internal/superadmin`) terekspos.
 - Commit history lama monorepo berpotensi mengandung artefak audit internal dan referensi konfigurasi cloud privat.

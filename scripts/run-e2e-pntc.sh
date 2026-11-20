@@ -320,7 +320,7 @@ record_result "OPS-P01" "Ops" "Platform superadmin berhasil akses /ops/overview"
 # ==========================================
 read -r CODE LAT <<< $(run_req "GET" "$WEB_URL/" "" "")
 CHECK="pass"
-grep -q "Tilik" /tmp/resp_body.txt || CHECK="missing_brand"
+grep -q "Kinetiq" /tmp/resp_body.txt || CHECK="missing_brand"
 record_result "WEB-P01" "Web" "Dashboard landing page render 200 OK" "200" "$CODE" "$LAT" "$CHECK"
 
 read -r CODE LAT <<< $(run_req "GET" "$WEB_URL/signup" "" "")

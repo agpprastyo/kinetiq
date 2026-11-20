@@ -325,7 +325,7 @@
 </script>
 
 <svelte:head>
-  <title>Workspace Settings — Tilik</title>
+  <title>Workspace Settings — Kinetiq</title>
 </svelte:head>
 
 <div class="space-y-6 w-full">

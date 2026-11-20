@@ -383,7 +383,7 @@
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `tilik-${projectId}-${selectedRange}.csv`;
+      a.download = `kinetiq-${projectId}-${selectedRange}.csv`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
@@ -560,7 +560,7 @@
             {#if firstEventDetected}
               Event ingest pertama berhasil diverifikasi lewat real-time SSE engine. Dashboard Anda siap menyajikan visualisasi data mendalam.
             {:else}
-              Kirim event pertama menggunakan <code class="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">@tilik/sdk</code> atau cURL berikut. Halaman ini akan otomatis terupdate secara langsung begitu data masuk:
+              Kirim event pertama menggunakan <code class="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">@kinetiq/sdk</code> atau cURL berikut. Halaman ini akan otomatis terupdate secara langsung begitu data masuk:
             {/if}
           </p>
 

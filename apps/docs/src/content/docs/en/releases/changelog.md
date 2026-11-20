@@ -1,6 +1,6 @@
 ---
 title: Release Notes & Changelog
-description: Official version history, security fixes, and architectural evolution of Tilik.
+description: Official version history, security fixes, and architectural evolution of Kinetiq.
 ---
 
 This document tracks all versioned releases of Kinetiq adhering to **[Semantic Versioning](https://semver.org/)**.
@@ -91,4 +91,4 @@ This document tracks all versioned releases of Kinetiq adhering to **[Semantic V
 - **Custom Widget Builder**: Persist custom analytical filters as interactive dashboard bento widgets.
 - **Better-Auth Multi-Tenancy**: Enterprise RBAC (Owner, Admin, Member, Viewer).
 - **Live Stream Tail**: Real-time event broadcasting over Server-Sent Events (SSE).
-- **Client SDK (@tilik/sdk)**: Resilient TypeScript client library with automatic batching and retry logic.
+- **Client SDK (@kinetiq/sdk)**: Resilient TypeScript client library with automatic batching and retry logic.

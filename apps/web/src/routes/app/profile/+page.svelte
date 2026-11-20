@@ -428,7 +428,7 @@
 </script>
 
 <svelte:head>
-  <title>Profile & Security — Tilik</title>
+  <title>Profile & Security — Kinetiq</title>
 </svelte:head>
 
 <div class="space-y-6 w-full">

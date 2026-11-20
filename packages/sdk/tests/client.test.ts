@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { StreamPulseClient } from '../src/client';
+import { KinetiqClient } from '../src/client';
 
-describe('StreamPulseClient', () => {
+describe('KinetiqClient', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -13,7 +13,7 @@ describe('StreamPulseClient', () => {
     });
     globalThis.fetch = fetchMock;
 
-    const client = new StreamPulseClient({
+    const client = new KinetiqClient({
       apiKey: 'sp_live_test123',
       endpoint: 'http://localhost:8080',
       flushIntervalMs: 0, // Manual flush only for test
@@ -40,7 +40,7 @@ describe('StreamPulseClient', () => {
     });
     globalThis.fetch = fetchMock;
 
-    const client = new StreamPulseClient({
+    const client = new KinetiqClient({
       apiKey: 'sp_live_test123',
       endpoint: 'http://localhost:8080',
       maxBatchSize: 2,
@@ -65,7 +65,7 @@ describe('StreamPulseClient', () => {
     });
     globalThis.fetch = fetchMock;
 
-    const client = new StreamPulseClient({
+    const client = new KinetiqClient({
       apiKey: 'invalid_key',
       endpoint: 'http://localhost:8080',
       flushIntervalMs: 0,
@@ -89,7 +89,7 @@ describe('StreamPulseClient', () => {
     });
     globalThis.fetch = fetchMock;
 
-    const client = new StreamPulseClient({
+    const client = new KinetiqClient({
       apiKey: 'sp_live_test123',
       endpoint: 'http://localhost:8080',
       maxQueueSize: 3,

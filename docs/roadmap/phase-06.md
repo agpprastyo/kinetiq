@@ -1,4 +1,4 @@
-## ✅ Fase 6: Tilik Mission Control & Dedicated Platform Ops (`/ops`) *(100% SELESAI)*
+## ✅ Fase 6: Kinetiq Mission Control & Dedicated Platform Ops (`/ops`) *(100% SELESAI)*
 
 
 

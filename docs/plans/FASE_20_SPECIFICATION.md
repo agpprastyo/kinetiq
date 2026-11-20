@@ -11,14 +11,14 @@
 ## 1. Overview & Context
 
 - **Initiative Name**: SDK Telemetry Resilience & Offline Persistence
-- **Package**: `packages/sdk` (`@tilik/sdk`)
+- **Package**: `packages/sdk` (`@kinetiq/sdk`)
 - **Target Release / Fase**: Fase 20
 - **Owner**: `project-manager`
 - **Target Worktree**: `Core Dev`
 - **Priority**: `P2-Medium`
 
 ### Summary & Background
-Saat ini, `@tilik/sdk` menggunakan antrean buffer murni di dalam memori (`this.queue: IngestEvent[] = []`). 
+Saat ini, `@kinetiq/sdk` menggunakan antrean buffer murni di dalam memori (`this.queue: IngestEvent[] = []`). 
 Ketika aplikasi web atau single-page app (SPA) berjalan di lingkungan koneksi tidak stabil (misal: mode pesawat, koneksi seluler terputus di terowongan, atau pengguna menutup/me-refresh tab browser sebelum antrean ter-flush):
 1. **Data Loss on Tab Refresh/Unload**: Semua event yang belum terkirim di dalam memori JavaScript akan hilang permanen saat tab ditutup atau di-reload.
 2. **Offline Data Dropping**: Ketika perangkat offline dalam jangka waktu agak lama, antrean memori mencapai batas `maxQueueSize` (default 1000) dan mulai membuang event lama (*FIFO drop*).
@@ -30,7 +30,7 @@ Ketika aplikasi web atau single-page app (SPA) berjalan di lingkungan koneksi ti
 ## 2. Consumers & Developer Jobs
 
 - **Primary Consumers**: Web Browser Clients (Svelte, React, Vue, Next.js, static HTML), Mobile Web/PWA, Node.js/Bun Server-side environments.
-- **Developer Job**: Developer cukup memanggil `tilik.track('order_placed', { ... })` dan dapat mempercayai bahwa event tersebut tidak akan hilang meskipun user langsung menutup tab atau sedang offline tanpa koneksi internet.
+- **Developer Job**: Developer cukup memanggil `kinetiq.track('order_placed', { ... })` dan dapat mempercayai bahwa event tersebut tidak akan hilang meskipun user langsung menutup tab atau sedang offline tanpa koneksi internet.
 
 ---
 
@@ -59,11 +59,11 @@ Ketika aplikasi web atau single-page app (SPA) berjalan di lingkungan koneksi ti
 
 ## 4. API Contract & SDK Configuration (`packages/sdk`)
 
-### Konfigurasi Baru (`TilikConfig`)
+### Konfigurasi Baru (`KinetiqConfig`)
 ```typescript
 export type StorageType = 'indexeddb' | 'localstorage' | 'memory';
 
-export interface TilikConfig {
+export interface KinetiqConfig {
   apiKey: string;
   endpoint?: string;
   flushIntervalMs?: number;
@@ -73,7 +73,7 @@ export interface TilikConfig {
 
   // New in Fase 20: Persistence & Resilience
   storage?: StorageType; // Default: 'indexeddb' in browser, 'memory' in server
-  storageKey?: string;   // Default: 'tilik_telemetry_events'
+  storageKey?: string;   // Default: 'kinetiq_telemetry_events'
   autoSyncOnOnline?: boolean; // Default: true (listen to 'online' event)
   flushOnPageHide?: boolean;  // Default: true (keepalive / sendBeacon on close)
 }
@@ -97,7 +97,7 @@ export interface StorageEngine {
 - **Implementasi**:
   1. `MemoryStorage`: Array in-memory sederhana (kompatibel untuk Node/SSR).
   2. `LocalStorageAdapter`: Serialized JSON array dengan penanganan `QuotaExceededError`.
-  3. `IndexedDBStorage`: Object store `tilik_store` menggunakan API `indexedDB` native ringan tanpa library eksternal besar.
+  3. `IndexedDBStorage`: Object store `kinetiq_store` menggunakan API `indexedDB` native ringan tanpa library eksternal besar.
 
 ### B. Lifecycle & Network Listener (`client.ts`)
 - Di dalam constructor browser:

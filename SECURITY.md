@@ -1,7 +1,7 @@
 # Security Policy
 
 ## Reporting a Vulnerability
-Please report security vulnerabilities privately via [GitHub Private Vulnerability Reporting](https://github.com/agpprastyo/streampulse-mvp/security/advisories/new).
+Please report security vulnerabilities privately via [GitHub Private Vulnerability Reporting](https://github.com/agpprastyo/kinetiq/security/advisories/new).
 
 Do **not** report security vulnerabilities through public GitHub issues, discussions, or pull requests.
 

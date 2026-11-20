@@ -1,6 +1,6 @@
 # Architectural Decisions & Technical Updates
 
-Dokumen ini mencatat keputusan arsitektur dan perubahan teknis yang telah diterapkan pada StreamPulse MVP.
+Dokumen ini mencatat keputusan arsitektur dan perubahan teknis yang telah diterapkan pada Kinetiq MVP.
 
 ## 1. Database Migrations (golang-migrate)
 - **Keputusan**: Migrasi skema database aplikasi dikelola menggunakan `golang-migrate` dengan file berpasangan `.up.sql` dan `.down.sql` di `migrations/app/`.

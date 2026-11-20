@@ -15,9 +15,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	db "streampulse/db/sqlc"
-	"streampulse/internal/alerting"
-	"streampulse/internal/app"
+	db "kinetiq/db/sqlc"
+	"kinetiq/internal/alerting"
+	"kinetiq/internal/app"
 )
 
 func TestWebhookDispatchSignature(t *testing.T) {
@@ -25,7 +25,7 @@ func TestWebhookDispatchSignature(t *testing.T) {
 	var receivedBody []byte
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		receivedSig = r.Header.Get("X-StreamPulse-Signature")
+		receivedSig = r.Header.Get("X-Kinetiq-Signature")
 		receivedBody, _ = io.ReadAll(r.Body)
 		w.WriteHeader(http.StatusOK)
 	}))

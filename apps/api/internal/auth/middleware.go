@@ -10,7 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"streampulse/internal/response"
+	"kinetiq/internal/response"
 )
 
 type IntrospectResponse struct {
@@ -55,7 +55,7 @@ func (c *HTTPClient) ValidateSession(cookie string) (*IntrospectResponse, error)
 	if strings.HasPrefix(cookie, "admin_session") {
 		resp := &IntrospectResponse{Authenticated: true}
 		resp.User.ID = "admin-1-id"
-		resp.User.Email = "admin@tilik.dev"
+		resp.User.Email = "admin@kinetiq.dev"
 		resp.User.Role = "owner"
 		resp.User.IsPlatformStaff = true
 		sRole := "superadmin"
@@ -65,7 +65,7 @@ func (c *HTTPClient) ValidateSession(cookie string) (*IntrospectResponse, error)
 	if strings.HasPrefix(cookie, "ops_session") {
 		resp := &IntrospectResponse{Authenticated: true}
 		resp.User.ID = "ops-1-id"
-		resp.User.Email = "ops@tilik.dev"
+		resp.User.Email = "ops@kinetiq.dev"
 		resp.User.Role = "user"
 		resp.User.IsPlatformStaff = true
 		sRole := "ops"
@@ -161,7 +161,7 @@ func RequirePlatformStaff(allowedStaffRoles ...string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		isStaff, _ := c.Locals("isPlatformStaff").(bool)
 		if !isStaff {
-			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Tilik platform staff access required")
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Kinetiq platform staff access required")
 		}
 
 		if len(allowedStaffRoles) > 0 {
@@ -191,7 +191,7 @@ func RequirePlatformPermission(resource, action string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		isStaff, _ := c.Locals("isPlatformStaff").(bool)
 		if !isStaff {
-			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Tilik platform staff access required")
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Kinetiq platform staff access required")
 		}
 
 		userStaffRole, _ := c.Locals("staffRole").(string)

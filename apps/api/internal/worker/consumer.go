@@ -15,10 +15,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	db "streampulse/db/sqlc"
-	"streampulse/internal/alerting"
-	"streampulse/internal/ingestion"
-	"streampulse/internal/observability"
+	db "kinetiq/db/sqlc"
+	"kinetiq/internal/alerting"
+	"kinetiq/internal/ingestion"
+	"kinetiq/internal/observability"
 )
 
 type PublishedEvent struct {
@@ -52,7 +52,7 @@ type Config struct {
 func DefaultConfig() Config {
 	return Config{
 		StreamKey:    "events:stream",
-		GroupName:    "streampulse-workers",
+		GroupName:    "kinetiq-workers",
 		ConsumerName: fmt.Sprintf("worker-%d", time.Now().UnixNano()),
 		StartPos:     "$",
 		BatchSize:    100,
@@ -80,7 +80,7 @@ func NewConsumerWorker(pool *pgxpool.Pool, redisClient *redis.Client, logger *sl
 		cfg.StreamKey = "events:stream"
 	}
 	if cfg.GroupName == "" {
-		cfg.GroupName = "streampulse-workers"
+		cfg.GroupName = "kinetiq-workers"
 	}
 	if cfg.BatchSize <= 0 {
 		cfg.BatchSize = 50

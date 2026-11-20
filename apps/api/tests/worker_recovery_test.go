@@ -10,10 +10,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/redis/go-redis/v9"
 
-	db "streampulse/db/sqlc"
-	"streampulse/internal/app"
-	"streampulse/internal/ingestion"
-	"streampulse/internal/worker"
+	db "kinetiq/db/sqlc"
+	"kinetiq/internal/app"
+	"kinetiq/internal/ingestion"
+	"kinetiq/internal/worker"
 )
 
 func TestWorkerPendingRecoveryAndRetry(t *testing.T) {
@@ -39,7 +39,7 @@ func TestWorkerPendingRecoveryAndRetry(t *testing.T) {
 		t.Fatalf("failed to create project: %v", err)
 	}
 
-	groupName := "streampulse-recovery-test-" + uuid.New().String()
+	groupName := "kinetiq-recovery-test-" + uuid.New().String()
 	streamKey := "events:stream"
 
 	// 1. Create consumer group

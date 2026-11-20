@@ -1,8 +1,8 @@
-# StreamPulse Platform Improvements — Multi-Phase TDD Implementation Plan
+# Kinetiq Platform Improvements — Multi-Phase TDD Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Transform StreamPulse from an MVP into a production-grade analytics platform featuring an official TypeScript/Browser Client SDK, real-time Live Feed via Server-Sent Events (SSE), multi-dimensional property filtering and export, automated data retention, workspace team access control, and webhook alerting.
+**Goal:** Transform Kinetiq from an MVP into a production-grade analytics platform featuring an official TypeScript/Browser Client SDK, real-time Live Feed via Server-Sent Events (SSE), multi-dimensional property filtering and export, automated data retention, workspace team access control, and webhook alerting.
 
 **Architecture:** 
 - **Real-Time Stream:** Worker publishes ingested events to Redis channel `events:pubsub:{project_id}`; Go API exposes an SSE endpoint `/api/v1/projects/:id/live` streaming live events directly to SvelteKit dashboard subscribers.
@@ -28,7 +28,7 @@
 
 ```mermaid
 flowchart LR
-    BrowserApp["Web App + @streampulse/client"] -->|"POST /api/v1/ingest"| API["Go API (:8080)"]
+    BrowserApp["Web App + @kinetiq/client"] -->|"POST /api/v1/ingest"| API["Go API (:8080)"]
     API -->|"XADD events:stream"| RedisStream[("Redis Stream")]
     Worker["Go Worker"] -->|"XREADGROUP"| RedisStream
     Worker -->|"PUBLISH events:pubsub:{project_id}"| RedisPubSub[("Redis Pub/Sub")]
@@ -36,7 +36,7 @@ flowchart LR
 ```
 
 ### Seams Under Test for Phase 1
-1. **SDK Public Seam (`@streampulse/client`)**: `StreamPulse.init(config).track(event, props)` and `flush()`.
+1. **SDK Public Seam (`@kinetiq/client`)**: `Kinetiq.init(config).track(event, props)` and `flush()`.
    - *Catches:* Batching logic, payload serialization, retry on network failure, beacon delivery.
    - *Misses:* Server-side database insertion latency.
 2. **Worker Event Forwarder Seam**: Worker consumer broadcasting valid ingested events to Redis Pub/Sub.
@@ -59,16 +59,16 @@ flowchart LR
 - Test: `packages/sdk/tests/client.test.ts`
 
 **Interfaces:**
-- Produces: `class StreamPulseClient { track(eventName: string, properties?: Record<string, any>): void; flush(): Promise<void>; }`
+- Produces: `class KinetiqClient { track(eventName: string, properties?: Record<string, any>): void; flush(): Promise<void>; }`
 
 - [ ] **Step 1: Write the failing unit test for SDK client batching and tracking**
 
 Create `packages/sdk/tests/client.test.ts`:
 ```typescript
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { StreamPulseClient } from '../src/client';
+import { KinetiqClient } from '../src/client';
 
-describe('StreamPulseClient', () => {
+describe('KinetiqClient', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -80,7 +80,7 @@ describe('StreamPulseClient', () => {
     });
     globalThis.fetch = fetchMock;
 
-    const client = new StreamPulseClient({
+    const client = new KinetiqClient({
       apiKey: 'sp_live_test123',
       endpoint: 'http://localhost:8080',
       flushIntervalMs: 0, // Manual flush only for test
@@ -105,9 +105,9 @@ describe('StreamPulseClient', () => {
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `cd packages/sdk && bun test tests/client.test.ts`
-Expected: FAIL (Cannot find module '../src/client' or StreamPulseClient not defined).
+Expected: FAIL (Cannot find module '../src/client' or KinetiqClient not defined).
 
-- [ ] **Step 3: Implement minimal StreamPulseClient**
+- [ ] **Step 3: Implement minimal KinetiqClient**
 
 Create `packages/sdk/src/types.ts`:
 ```typescript
@@ -130,7 +130,7 @@ Create `packages/sdk/src/client.ts`:
 ```typescript
 import { ClientConfig, IngestEvent } from './types';
 
-export class StreamPulseClient {
+export class KinetiqClient {
   private apiKey: string;
   private endpoint: string;
   private queue: IngestEvent[] = [];
@@ -206,7 +206,7 @@ Expected: PASS (1 passed).
 
 ```bash
 git add packages/sdk
-git commit -m "feat(sdk): implement core StreamPulseClient with buffering and batch flush"
+git commit -m "feat(sdk): implement core KinetiqClient with buffering and batch flush"
 ```
 
 ---
@@ -235,7 +235,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
-	"streampulse/apps/api/internal/worker"
+	"kinetiq/apps/api/internal/worker"
 )
 
 func TestWorkerPublishesToProjectChannel(t *testing.T) {
@@ -340,7 +340,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
-	"streampulse/apps/api/internal/worker"
+	"kinetiq/apps/api/internal/worker"
 )
 
 func TestLiveSSEStream(t *testing.T) {
@@ -603,7 +603,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
-	"streampulse/apps/api/internal/analytics"
+	"kinetiq/apps/api/internal/analytics"
 )
 
 func TestPropertyBreakdown(t *testing.T) {
@@ -819,7 +819,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"streampulse/apps/api/internal/worker"
+	"kinetiq/apps/api/internal/worker"
 )
 
 func TestPurgeExpiredEvents(t *testing.T) {
@@ -899,7 +899,7 @@ flowchart TD
    - *Catches:* Unauthorized project access by non-members, permission escalation.
 2. **Alert Rule Evaluation Seam**: Background evaluator inspecting 5-minute event count against threshold.
    - *Catches:* False positives, missed breaches, de-duplication of alerts within cooldown window.
-3. **Webhook Dispatcher Seam**: Sending HTTP POST with `X-StreamPulse-Signature` HMAC-SHA256 header.
+3. **Webhook Dispatcher Seam**: Sending HTTP POST with `X-Kinetiq-Signature` HMAC-SHA256 header.
    - *Catches:* Retry behavior on 5xx responses, signature verification.
 
 ---
@@ -947,7 +947,7 @@ import (
 	"testing"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
-	"streampulse/apps/api/internal/project"
+	"kinetiq/apps/api/internal/project"
 )
 
 func TestOrgRoleEnforcement(t *testing.T) {
@@ -1049,7 +1049,7 @@ import (
 	"net/http/httptest"
 	"testing"
 	"github.com/stretchr/testify/assert"
-	"streampulse/apps/api/internal/alerting"
+	"kinetiq/apps/api/internal/alerting"
 )
 
 func TestWebhookDispatchSignature(t *testing.T) {
@@ -1057,7 +1057,7 @@ func TestWebhookDispatchSignature(t *testing.T) {
 	var receivedBody []byte
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		receivedSig = r.Header.Get("X-StreamPulse-Signature")
+		receivedSig = r.Header.Get("X-Kinetiq-Signature")
 		receivedBody, _ = io.ReadAll(r.Body)
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -1120,7 +1120,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, webhookURL, secret string, pa
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-StreamPulse-Signature", signature)
+	req.Header.Set("X-Kinetiq-Signature", signature)
 
 	resp, err := d.client.Do(req)
 	if err != nil {
@@ -1153,6 +1153,6 @@ git commit -m "feat(alerting): implement alert rules and HMAC-signed webhook dis
 
 | Phase | Main Deliverables | Seams Tested |
 | :--- | :--- | :--- |
-| **Phase 1** | `@streampulse/client` SDK, Worker Redis Pub/Sub, API SSE `/live`, SvelteKit Live Tail | SDK buffer/flush, Worker channel broadcast, SSE keep-alive, EventSource listener |
+| **Phase 1** | `@kinetiq/client` SDK, Worker Redis Pub/Sub, API SSE `/live`, SvelteKit Live Tail | SDK buffer/flush, Worker channel broadcast, SSE keep-alive, EventSource listener |
 | **Phase 2** | JSONB GIN index, property breakdown analytics, streaming CSV export, retention cleanup job | JSONB query speed & aggregation, CSV formatting stream, time-window purge |
 | **Phase 3** | Organization workspaces, role checks (owner/admin/viewer), alert rules, HMAC webhook dispatcher | Role permission enforcement, Alert threshold evaluation, Webhook signature verification |

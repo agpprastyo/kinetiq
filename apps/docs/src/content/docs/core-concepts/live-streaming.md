@@ -3,7 +3,7 @@ title: Live Tail Streaming (SSE & Pub/Sub)
 description: Penyiaran event real-time ke web dashboard menggunakan Redis Pub/Sub dan Server-Sent Events.
 ---
 
-Tilik menyajikan feed event langsung (*Live Stream Tail*) dengan latensi sub-detik.
+Kinetiq menyajikan feed event langsung (*Live Stream Tail*) dengan latensi sub-detik.
 
 ## Aliran Penyiaran Real-Time
 

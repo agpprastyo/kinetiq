@@ -13,7 +13,7 @@ Funnel dihitung secara berurutan (*strictly sequential*):
 
 ### Visualisasi Drop-Off
 
-Dashboard Tilik menyajikan:
+Dashboard Kinetiq menyajikan:
 1. **Conversion Rate (%)**: Persentase pengguna yang berhasil menyelesaikan seluruh tahapan.
 2. **Drop-Off Percentage**: Titik di mana pengguna paling banyak meninggalkan alur proses.
 3. **Median Completion Time**: Estimasi waktu yang dibutuhkan pengguna normal untuk berpindah dari satu tahap ke tahap berikutnya.

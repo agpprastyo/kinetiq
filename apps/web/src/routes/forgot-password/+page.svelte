@@ -78,7 +78,7 @@
 </script>
 
 <svelte:head>
-  <title>Reset Password — Tilik</title>
+  <title>Reset Password — Kinetiq</title>
 </svelte:head>
 
 <AuthShell

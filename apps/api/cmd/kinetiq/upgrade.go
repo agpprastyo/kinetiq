@@ -255,6 +255,9 @@ func runUpgrade(args []string) {
 			o.DryRun = true
 		case "--skip-health":
 			o.SkipHealth = true
+		case "--help", "-h":
+			fmt.Println("Usage: kinetiq upgrade [--dry-run] [--skip-health]")
+			return
 		default:
 			fmt.Printf("Unknown flag: %s\nUsage: kinetiq upgrade [--dry-run] [--skip-health]\n", a)
 			os.Exit(1)

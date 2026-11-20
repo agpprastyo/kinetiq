@@ -3,7 +3,7 @@ title: Ingestion & Streaming Pipeline
 description: Deep architectural dive into the ingestion pipeline, Redis Stream buffering, and worker consumers.
 ---
 
-The Ingestion Pipeline is the core backbone of Tilik, optimized for **ultra-low latency**, **burst resilience**, and **zero-loss idempotency**.
+The Ingestion Pipeline is the core backbone of Kinetiq, optimized for **ultra-low latency**, **burst resilience**, and **zero-loss idempotency**.
 
 ## 1. High-Speed API Key Verification
 
@@ -28,7 +28,7 @@ Benefits:
 
 ## 3. Background Worker Daemon
 
-A dedicated Go daemon runs continuously using a Redis **Consumer Group** (`streampulse_workers`):
+A dedicated Go daemon runs continuously using a Redis **Consumer Group** (`kinetiq-workers`):
 1. **Batch Fetch**: Consumes up to 1,000 messages per cycle via `XREADGROUP`.
 2. **Idempotent Storage**: Inserts events into PostgreSQL with `ON CONFLICT (id) DO NOTHING`.
 3. **Dead-Letter Queue (DLQ)**: Corrupted or unprocessable events are routed to DLQ with full error traces.

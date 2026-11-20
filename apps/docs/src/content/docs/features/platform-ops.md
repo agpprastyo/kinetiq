@@ -9,7 +9,7 @@ Sejak commit isolasi platform dan penyelesaian Fase 6 & 7, seluruh operasi staf 
 
 ## 1. Arsitektur Portal /ops
 
-Portal `/ops` dirancang khusus untuk staf teknis dan support Tilik dengan otorisasi khusus (`role = 'superadmin'` atau `isPlatformStaff = true`):
+Portal `/ops` dirancang khusus untuk staf teknis dan support Kinetiq dengan otorisasi khusus (`role = 'superadmin'` atau `isPlatformStaff = true`):
 - **Isolasi Penuh**: Endpoint dan rute UI terpisah 100% dari ruang kerja tenant biasa (`/app/*`).
 - **Zero Cross-Tenant Leakage**: Menjamin pengguna biasa di satu workspace tidak dapat melihat outbox email atau data user tenant lain (mematuhi remediate Issue #45).
 

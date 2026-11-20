@@ -98,7 +98,7 @@ for rel in "${INTERNAL_PATHS[@]}"; do
 done
 
 # 5. Legacy brand & private repo URL guard
-LEGACY_HITS=$(grep -rniI -E "tilik|agpprastyo/streampulse-mvp" "$ROOT_DIR" \
+LEGACY_HITS=$(grep -rniI -E "tilik|streampulse|agpprastyo/kinetiq-cloud" "$ROOT_DIR" \
   --exclude-dir=".git" \
   --exclude-dir="node_modules" \
   --exclude-dir=".svelte-kit" \

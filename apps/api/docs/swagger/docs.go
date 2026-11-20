@@ -455,7 +455,7 @@ var SwaggerInfo = &swag.Spec{
 	Host:             "localhost:8080",
 	BasePath:         "/",
 	Schemes:          []string{},
-	Title:            "StreamPulse Analytics API",
+	Title:            "Kinetiq Analytics API",
 	Description:      "High-performance Real-Time Product Analytics API",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,

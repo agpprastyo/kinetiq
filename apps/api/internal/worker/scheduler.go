@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"streampulse/internal/intelligence"
+	"kinetiq/internal/intelligence"
 )
 
 // StartIntelligenceSchedulers starts background cron routines for anomaly sweeps and weekly digests

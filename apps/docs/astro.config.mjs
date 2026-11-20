@@ -27,7 +27,7 @@ export default defineConfig({
         {
           icon: 'github',
           label: 'GitHub',
-          href: 'https://github.com/agpprastyo/streampulse-mvp',
+          href: 'https://github.com/agpprastyo/kinetiq',
         },
       ],
       sidebar: [

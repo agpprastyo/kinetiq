@@ -3,7 +3,7 @@ package config_test
 import (
 	"testing"
 
-	"streampulse/internal/config"
+	"kinetiq/internal/config"
 )
 
 func TestNewRedisClient_Standalone(t *testing.T) {

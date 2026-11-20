@@ -24,7 +24,7 @@ Kondisi ini membingungkan calon pengguna open-source yang ingin men-deploy Kinet
 
 ### Goals
 1. **Rebranding Identitas**:
-   - Memperbarui title, meta description, logo branding, dan README dari nama lama (`StreamPulse` / `Tilik`) menjadi **`Kinetiq`**.
+   - Memperbarui title, meta description, logo branding, dan README dari nama lama (`Kinetiq` / `Kinetiq`) menjadi **`Kinetiq`**.
    - Clean rebrand SDK murni menjadi `@kinetiq/sdk` (clean cutover langsung ke `@kinetiq/sdk` tanpa backward compatibility alias karena belum ada pengguna publik aktif).
 2. **Pemisahan Navigasi & Taksonomi Dokumentasi (`apps/docs/astro.config.mjs`)**:
    - **Kinetiq Community Edition (Self-Hosted)**:

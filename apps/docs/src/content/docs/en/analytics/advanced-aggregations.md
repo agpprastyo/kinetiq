@@ -11,7 +11,7 @@ import { Tabs, TabItem, Card, CardGrid } from '@astrojs/starlight/components';
 
 ## 1. Supported Mathematical Aggregations
 
-In addition to standard `COUNT`, Tilik supports 4 advanced numerical aggregations:
+In addition to standard `COUNT`, Kinetiq supports 4 advanced numerical aggregations:
 
 <CardGrid>
   <Card title="SUM (Total Sum)" icon="seti:calculator">

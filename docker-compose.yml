@@ -1,25 +1,25 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: streampulse-postgres
+    container_name: kinetiq-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: streampulse
-      POSTGRES_PASSWORD: streampulse
-      POSTGRES_DB: streampulse
+      POSTGRES_USER: kinetiq
+      POSTGRES_PASSWORD: kinetiq
+      POSTGRES_DB: kinetiq
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U streampulse -d streampulse"]
+      test: ["CMD-SHELL", "pg_isready -U kinetiq -d kinetiq"]
       interval: 5s
       timeout: 5s
       retries: 5
 
   redis:
     image: redis:7-alpine
-    container_name: streampulse-redis
+    container_name: kinetiq-redis
     restart: unless-stopped
     ports:
       - "6379:6379"

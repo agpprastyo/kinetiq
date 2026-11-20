@@ -1,4 +1,4 @@
-# 🛡️ QA & Test Gate Matrix Workflow (Tilik / StreamPulse)
+# 🛡️ QA & Test Gate Matrix Workflow (Kinetiq / Kinetiq)
 
 Dokumen ini mendefinisikan standar alur kerja (*QA Workflow*) agar pengujian dilakukan secara terstruktur, terukur, dan **tidak terjadi pengujian berulang (*redundant QA*)** pada area yang sudah terverifikasi dan terkover oleh automated tests.
 

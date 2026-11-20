@@ -55,7 +55,7 @@ type EventStreamer interface {
 
 func (w *SyncWorker) BuildPartitionKey(projectID uuid.UUID, syncTime time.Time) string {
 	syncTime = syncTime.UTC()
-	return fmt.Sprintf("tilik/project_id=%s/year=%04d/month=%02d/day=%02d/events-%02d00.jsonl.gz",
+	return fmt.Sprintf("kinetiq/project_id=%s/year=%04d/month=%02d/day=%02d/events-%02d00.jsonl.gz",
 		projectID.String(),
 		syncTime.Year(),
 		syncTime.Month(),

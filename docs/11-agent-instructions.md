@@ -1,6 +1,6 @@
 # 11 --- Instructions for AI Coding Agent
 
-You are implementing StreamPulse from the documents in this directory.
+You are implementing Kinetiq from the documents in this directory.
 Treat these documents as the MVP contract.
 
 ## 1. Before coding

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"streampulse/internal/mailer"
+	"kinetiq/internal/mailer"
 )
 
 func TestMailerRetention_Purge(t *testing.T) {

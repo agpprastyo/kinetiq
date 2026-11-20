@@ -19,7 +19,7 @@
 
 ## 2. Actors, Resources & Permission Matrix
 ### Actors & Roles
-- `platform_admin`: Superadmin platform Tilik.
+- `platform_admin`: Superadmin platform Kinetiq.
 - `workspace_owner`: Pemilik akun workspace.
 - `workspace_admin`: Pengelola project & member dalam workspace.
 - `workspace_member`: Pengguna biasa dengan akses read/write terbatas.

@@ -13,8 +13,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"streampulse/internal/app"
-	"streampulse/internal/worker"
+	"kinetiq/internal/app"
+	"kinetiq/internal/worker"
 )
 
 func TestEndToEndGoldenFlowAndEdgeCases(t *testing.T) {

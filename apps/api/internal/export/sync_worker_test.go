@@ -33,7 +33,7 @@ func TestSyncWorker_PartitionKey(t *testing.T) {
 	syncTime := time.Date(2026, 10, 23, 14, 30, 0, 0, time.UTC)
 
 	key := worker.BuildPartitionKey(projectID, syncTime)
-	expected := "tilik/project_id=a0000000-0000-0000-0000-000000000001/year=2026/month=10/day=23/events-1400.jsonl.gz"
+	expected := "kinetiq/project_id=a0000000-0000-0000-0000-000000000001/year=2026/month=10/day=23/events-1400.jsonl.gz"
 	assert.Equal(t, expected, key)
 }
 

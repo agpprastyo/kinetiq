@@ -7,7 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"streampulse/internal/response"
+	"kinetiq/internal/response"
 )
 
 type Handler struct {

@@ -417,8 +417,8 @@
     try {
       const res = await superadminApi.impersonateUser(tenant.owner_user_id);
       // Store impersonation metadata in sessionStorage for layout banner
-      sessionStorage.setItem("tilik_impersonated_target", JSON.stringify(res.targetUser));
-      sessionStorage.setItem("tilik_impersonated_by", JSON.stringify(res.actor));
+      sessionStorage.setItem("kinetiq_impersonated_target", JSON.stringify(res.targetUser));
+      sessionStorage.setItem("kinetiq_impersonated_by", JSON.stringify(res.actor));
       window.location.href = "/app";
     } catch (e: any) {
       setFeedback("error", e.message || "Failed to initiate impersonation.");
@@ -656,7 +656,7 @@
 >
   <div class="space-y-4 font-mono">
     <div class="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 text-xs">
-      Target user must already have registered an account on Tilik. This action elevates their privileges to platform staff.
+      Target user must already have registered an account on Kinetiq. This action elevates their privileges to platform staff.
     </div>
 
     <div class="space-y-1.5">
@@ -664,7 +664,7 @@
       <input
         id="grant-email"
         type="email"
-        placeholder="operator@tilik.dev"
+        placeholder="operator@kinetiq.dev"
         bind:value={newStaffEmail}
         class="w-full px-3.5 py-2 rounded-xl text-xs bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500"
       />

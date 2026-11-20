@@ -1,6 +1,6 @@
 ---
 title: Riwayat Rilis & Perubahan (Changelog)
-description: Catatan lengkap pembaruan fitur, perbaikan keamanan, dan evolusi arsitektur Tilik.
+description: Catatan lengkap pembaruan fitur, perbaikan keamanan, dan evolusi arsitektur Kinetiq.
 ---
 
 Dokumen ini mencatat seluruh perubahan rilis resmi proyek Kinetiq berdasarkan standar **[Semantic Versioning](https://semver.org/)**.
@@ -91,4 +91,4 @@ Dokumen ini mencatat seluruh perubahan rilis resmi proyek Kinetiq berdasarkan st
 - **Custom Widget Builder**: Fitur penyimpanan query analitik kustom ke dalam dashboard bento interaktif.
 - **Better-Auth Multi-Tenant**: Sistem autentikasi modern dengan RBAC tingkat workspace (Owner, Admin, Member, Viewer).
 - **Real-Time Live Tail**: Penyiaran stream event seketika via Server-Sent Events (SSE).
-- **Client SDK (@tilik/sdk)**: Pustaka klien TypeScript dengan in-memory batching dan offline retry queue.
+- **Client SDK (@kinetiq/sdk)**: Pustaka klien TypeScript dengan in-memory batching dan offline retry queue.

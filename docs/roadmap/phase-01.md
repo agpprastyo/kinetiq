@@ -2,8 +2,8 @@
 
 
 
-- [x] **API Key Generator `tlk_live_` & Web UI Rebrand ke Tilik**
-- [x] **1. Rebrand Package SDK (`packages/sdk`) menjadi `@tilik/sdk`** (`Tilik` / `TilikClient` dengan metode `track()`, `identify()`, `flush()`, serta backward-compatibility alias `StreamPulseClient`)
+- [x] **API Key Generator `tlk_live_` & Web UI Rebrand ke Kinetiq**
+- [x] **1. Rebrand Package SDK (`packages/sdk`) menjadi `@kinetiq/sdk`** (`Kinetiq` / `KinetiqClient` dengan metode `track()`, `identify()`, `flush()`, serta backward-compatibility alias `KinetiqClient`)
 - [x] **2. High-Converting Bilingual Landing Page (`apps/web/src/routes/+page.svelte`)** (Bahasa Indonesia & English + Simulasi Live Event Interaktif + Toggle Harga IDR/USD)
 - [x] **3. 1-Click Self-Hosted Docker Compose (`docker-compose.selfhost.yml` + `apps/api/Dockerfile`, `apps/auth/Dockerfile`, `apps/web/Dockerfile`)**
 

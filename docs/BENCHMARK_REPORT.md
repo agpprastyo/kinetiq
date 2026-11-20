@@ -1,6 +1,6 @@
-# StreamPulse MVP Load-Test Benchmark Report
+# Kinetiq MVP Load-Test Benchmark Report
 
-This document records reproducible baseline performance benchmarks executed using k6 against the StreamPulse API, Redis buffer, and consumer worker according to the methodology specified in [docs/09-observability-and-load-test.md](file:///home/agprastyo/streampulse-mvp/docs/09-observability-and-load-test.md).
+This document records reproducible baseline performance benchmarks executed using k6 against the Kinetiq API, Redis buffer, and consumer worker according to the methodology specified in [docs/09-observability-and-load-test.md](file:///home/agprastyo/streampulse-mvp/docs/09-observability-and-load-test.md).
 
 ---
 

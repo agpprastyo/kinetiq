@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"streampulse/internal/app"
+	"kinetiq/internal/app"
 )
 
 func TestLiveSSEStream(t *testing.T) {

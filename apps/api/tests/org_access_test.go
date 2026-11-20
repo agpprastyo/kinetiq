@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"streampulse/internal/app"
+	"kinetiq/internal/app"
 )
 
 func TestOrgRoleEnforcement(t *testing.T) {

@@ -6,7 +6,7 @@ echo "=== Verifying Docker Infrastructure Health ==="
 # Check Postgres container status
 echo -n "Checking Postgres container health... "
 for i in {1..30}; do
-  status=$(docker inspect --format='{{json .State.Health.Status}}' streampulse-postgres 2>/dev/null || echo "null")
+  status=$(docker inspect --format='{{json .State.Health.Status}}' kinetiq-postgres 2>/dev/null || echo "null")
   if [ "$status" = "\"healthy\"" ]; then
     echo "OK (Healthy)"
     break
@@ -21,7 +21,7 @@ done
 # Check Redis container status
 echo -n "Checking Redis container health... "
 for i in {1..30}; do
-  status=$(docker inspect --format='{{json .State.Health.Status}}' streampulse-redis 2>/dev/null || echo "null")
+  status=$(docker inspect --format='{{json .State.Health.Status}}' kinetiq-redis 2>/dev/null || echo "null")
   if [ "$status" = "\"healthy\"" ]; then
     echo "OK (Healthy)"
     break

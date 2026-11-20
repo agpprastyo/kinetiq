@@ -42,8 +42,8 @@
 
   onMount(() => {
     try {
-      const targetStr = sessionStorage.getItem("tilik_impersonated_target");
-      const actorStr = sessionStorage.getItem("tilik_impersonated_by");
+      const targetStr = sessionStorage.getItem("kinetiq_impersonated_target");
+      const actorStr = sessionStorage.getItem("kinetiq_impersonated_by");
       if (targetStr && actorStr) {
         impersonationData = {
           target: JSON.parse(targetStr),
@@ -58,13 +58,13 @@
   async function handleStopImpersonation() {
     try {
       await superadminApi.stopImpersonating();
-      sessionStorage.removeItem("tilik_impersonated_target");
-      sessionStorage.removeItem("tilik_impersonated_by");
+      sessionStorage.removeItem("kinetiq_impersonated_target");
+      sessionStorage.removeItem("kinetiq_impersonated_by");
       window.location.href = "/ops";
     } catch (e) {
       console.error("Failed to stop impersonation", e);
-      sessionStorage.removeItem("tilik_impersonated_target");
-      sessionStorage.removeItem("tilik_impersonated_by");
+      sessionStorage.removeItem("kinetiq_impersonated_target");
+      sessionStorage.removeItem("kinetiq_impersonated_by");
       window.location.href = "/ops";
     }
   }
@@ -208,7 +208,7 @@
               <Activity class="w-4 h-4" />
             </div>
             <div class="flex items-baseline gap-1.5">
-              <span class="font-extrabold text-base tracking-tight text-[var(--text-primary)]">Tilik</span>
+              <span class="font-extrabold text-base tracking-tight text-[var(--text-primary)]">Kinetiq</span>
               <span class="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)]">
                 Workspace
               </span>
@@ -478,7 +478,7 @@
   <Modal
     open={isSignOutModalOpen}
     title="Sign Out"
-    description="Are you sure you want to sign out of your Tilik workspace?"
+    description="Are you sure you want to sign out of your Kinetiq workspace?"
     confirmText="Sign Out"
     confirmVariant="danger"
     confirmLoading={signingOut}

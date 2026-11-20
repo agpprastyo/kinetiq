@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"streampulse/internal/app"
+	"kinetiq/internal/app"
 )
 
 func TestProjectSeam(t *testing.T) {
@@ -165,7 +165,7 @@ func TestProjectSeam(t *testing.T) {
 			"name":               renamed,
 			"status":             "paused",
 			"retention_days":     180,
-			"allowed_origins":    "https://tilik.dev",
+			"allowed_origins":    "https://kinetiq.dev",
 			"rate_limit_per_sec": 1000,
 			"anonymize_ip":       true,
 		})

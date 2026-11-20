@@ -2,12 +2,12 @@
 
 ## 1. Executive Summary & Objective
 
-Saat ini, Tilik hanya menyediakan ekspor event manual berbasis stream HTTP (`GET /api/v1/projects/:projectId/export?format=csv|json`). Pendekatan manual ini tidak memadai untuk kebutuhan Enterprise Data Warehouse (Snowflake, BigQuery, Databricks, ClickHouse) yang memerlukan sinkronisasi data raw secara otomatis, terkompresi, dan terjadwal ke cloud storage milik mereka sendiri tanpa batasan timeout HTTP browser.
+Saat ini, Kinetiq hanya menyediakan ekspor event manual berbasis stream HTTP (`GET /api/v1/projects/:projectId/export?format=csv|json`). Pendekatan manual ini tidak memadai untuk kebutuhan Enterprise Data Warehouse (Snowflake, BigQuery, Databricks, ClickHouse) yang memerlukan sinkronisasi data raw secara otomatis, terkompresi, dan terjadwal ke cloud storage milik mereka sendiri tanpa batasan timeout HTTP browser.
 
 **Tujuan Fase 17**:
 1. **Scheduled Automated Batch Exporter**:
    - Background worker berkala (setiap jam atau setiap hari pada pukul 00:00 UTC) yang mengekspor seluruh raw event baru ke format terkompresi `JSONL.gz` (`application/gzip`).
-   - Partisi direktori berbasis tanggal standar Data Lake: `s3://bucket-name/tilik/project_id=.../year=YYYY/month=MM/day=DD/events-HH00.jsonl.gz`.
+   - Partisi direktori berbasis tanggal standar Data Lake: `s3://bucket-name/kinetiq/project_id=.../year=YYYY/month=MM/day=DD/events-HH00.jsonl.gz`.
 2. **Multi-Cloud S3-Compatible Storage Driver (`apps/api/internal/export`)**:
    - Mendukung AWS S3, Cloudflare R2, Google Cloud Storage (GCS via S3 interoperability), dan MinIO lokal.
    - Endpoint uji koneksi kredensial (*Test Bucket Connection*) sebelum konfigurasi disimpan.
@@ -31,7 +31,7 @@ Saat ini, Tilik hanya menyediakan ekspor event manual berbasis stream HTTP (`GET
       region VARCHAR(64) NOT NULL DEFAULT 'us-east-1',
       access_key_id TEXT NOT NULL,
       secret_access_key TEXT NOT NULL,
-      prefix_path TEXT NOT NULL DEFAULT 'tilik-events',
+      prefix_path TEXT NOT NULL DEFAULT 'kinetiq-events',
       frequency VARCHAR(32) NOT NULL DEFAULT 'daily', -- 'hourly', 'daily'
       is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
       last_sync_at TIMESTAMPTZ DEFAULT NULL,

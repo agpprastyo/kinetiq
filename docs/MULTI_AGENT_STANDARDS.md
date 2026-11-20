@@ -1,6 +1,6 @@
 # Standar Operasional & Tata Kelola Multi-Agent Swarm (Orca Worktrees)
 
-Dokumen ini adalah **kontrak standar (Source of Truth)** untuk koordinasi seluruh autonomous agent yang bekerja di worktree Orca pada repositori **Tilik (`streampulse-mvp`)**.
+Dokumen ini adalah **kontrak standar (Source of Truth)** untuk koordinasi seluruh autonomous agent yang bekerja di worktree Orca pada repositori **Kinetiq (`kinetiq-cloud`)**.
 
 Setiap agent **WAJIB** membaca dan mematuhi batasan tanggung jawab, alur kerja (workflow), serta protokol sinkronisasi di bawah ini sebelum mengeksekusi tugas apa pun.
 

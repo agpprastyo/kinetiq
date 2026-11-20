@@ -3,7 +3,7 @@ title: Live Tail Streaming (SSE & Pub/Sub)
 description: Real-time telemetry broadcasting using Redis Pub/Sub and Server-Sent Events.
 ---
 
-Tilik delivers real-time live event streaming with sub-second responsiveness.
+Kinetiq delivers real-time live event streaming with sub-second responsiveness.
 
 ## Streaming Architecture
 

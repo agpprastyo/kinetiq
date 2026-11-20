@@ -50,7 +50,7 @@ stop:
 # Cek status kesehatan seluruh komponen
 status:
 	@echo "=== Status Infrastruktur & Servis ==="
-	@docker ps --filter "name=streampulse-" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+	@docker ps --filter "name=kinetiq-" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 	@echo ""
 	@printf "Auth Service (:3001) : " && (curl -s http://localhost:3001/healthz || echo "OFFLINE")
 	@printf "API Server   (:8080) : " && (curl -s http://localhost:8080/readyz || echo "OFFLINE")
@@ -69,7 +69,7 @@ dev: infra-up
 	@echo "Local infrastructure running. Postgres: 5432, Redis: 6379"
 	@echo "Tip: Gunakan 'make run' untuk menjalankan seluruh aplikasi sekaligus."
 
-MIGRATE_CMD = export PATH=$$PATH:$$(go env GOPATH)/bin && migrate -path migrations/app -database "postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable"
+MIGRATE_CMD = export PATH=$$PATH:$$(go env GOPATH)/bin && migrate -path migrations/app -database "postgres://kinetiq:kinetiq@localhost:5432/kinetiq?sslmode=disable"
 SQLC_CMD = export PATH=$$PATH:$$(go env GOPATH)/bin && sqlc
 SWAG_CMD = export PATH=$$PATH:$$(go env GOPATH)/bin && swag
 

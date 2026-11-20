@@ -1,8 +1,8 @@
-# StreamPulse Dashboard UI Revamp Implementation Plan
+# Kinetiq Dashboard UI Revamp Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Revamp the StreamPulse web dashboard into a dark obsidian developer analytics platform (ala Linear/Vercel) using Tailwind CSS, Lucide icons, and reusable Svelte 5 component primitives.
+**Goal:** Revamp the Kinetiq web dashboard into a dark obsidian developer analytics platform (ala Linear/Vercel) using Tailwind CSS, Lucide icons, and reusable Svelte 5 component primitives.
 
 **Architecture:** Integrate Tailwind CSS into `apps/web` with modern obsidian theme tokens, build reusable Svelte 5 primitives in `src/lib/components/ui/`, build an SVG area chart component with bezier curves, and restructure the layout shell and project analytics/live tail views.
 
@@ -579,7 +579,7 @@ git commit -m "feat(ui): add MetricCard, Tabs, and interactive VolumeChart compo
 
 **Interfaces:**
 - Consumes: `authClient`, `lucide-svelte` icons (`Activity`, `FolderKanban`, `LogOut`, `Radio`, `Plus`, `ChevronRight`)
-- Produces: Dark obsidian navbar with StreamPulse pulse logo, Project switcher breadcrumb, navigation links, and styled user session area
+- Produces: Dark obsidian navbar with Kinetiq pulse logo, Project switcher breadcrumb, navigation links, and styled user session area
 
 - [ ] **Step 1: Update `apps/web/src/routes/app/+layout.svelte`**
 
@@ -645,7 +645,7 @@ Replace `apps/web/src/routes/app/+layout.svelte` with modern obsidian layout:
             <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 to-indigo-400 flex items-center justify-center shadow-[0_0_12px_rgba(99,102,241,0.4)] transition-transform group-hover:scale-105">
               <Activity class="w-4 h-4 text-white" />
             </div>
-            <span class="font-bold text-sm tracking-tight text-white group-hover:text-indigo-300 transition-colors">StreamPulse</span>
+            <span class="font-bold text-sm tracking-tight text-white group-hover:text-indigo-300 transition-colors">Kinetiq</span>
           </a>
 
           <div class="h-4 w-[1px] bg-[#222736]"></div>

@@ -37,14 +37,14 @@ echo -e "${C_INFO}[1/5] Menyalakan PostgreSQL & Redis (Docker Compose)...${C_RES
 docker compose up -d
 
 echo -n "      Menunggu PostgreSQL siap..."
-until docker exec streampulse-postgres pg_isready -U streampulse -d streampulse >/dev/null 2>&1; do
+until docker exec kinetiq-postgres pg_isready -U kinetiq -d kinetiq >/dev/null 2>&1; do
   echo -n "."
   sleep 1
 done
 echo " OK!"
 
 echo -n "      Menunggu Redis siap..."
-until docker exec streampulse-redis redis-cli ping >/dev/null 2>&1; do
+until docker exec kinetiq-redis redis-cli ping >/dev/null 2>&1; do
   echo -n "."
   sleep 1
 done
@@ -53,20 +53,20 @@ echo " OK!"
 # 2. Run Auth & App Database Migrations
 echo -e "${C_INFO}[2/5] Menjalankan migrasi database (Auth & App)...${C_RESET}"
 # Ensure Better Auth tables exist idempotently
-docker exec -i streampulse-postgres psql -U streampulse -d streampulse -v ON_ERROR_STOP=0 >/dev/null 2>&1 <<'EOF' || true
+docker exec -i kinetiq-postgres psql -U kinetiq -d kinetiq -v ON_ERROR_STOP=0 >/dev/null 2>&1 <<'EOF' || true
 SELECT 1 FROM "user" LIMIT 1;
 EOF
 
-USER_TABLE_EXISTS=$(docker exec streampulse-postgres psql -U streampulse -d streampulse -tAc "SELECT to_regclass('public.user');" || echo "")
+USER_TABLE_EXISTS=$(docker exec kinetiq-postgres psql -U kinetiq -d kinetiq -tAc "SELECT to_regclass('public.user');" || echo "")
 if [ "$USER_TABLE_EXISTS" != "user" ] && [ "$USER_TABLE_EXISTS" != "\"user\"" ]; then
   echo "      Menginisialisasi skema tabel Auth..."
   sed 's/--> statement-breakpoint//g' migrations/auth/0000_red_rumiko_fujikawa.sql | \
-    docker exec -i streampulse-postgres psql -U streampulse -d streampulse >/dev/null
+    docker exec -i kinetiq-postgres psql -U kinetiq -d kinetiq >/dev/null
 fi
 
 export PATH="$PATH:$(go env GOPATH)/bin"
 if command -v migrate >/dev/null 2>&1; then
-  migrate -path migrations/app -database "postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable" up || true
+  migrate -path migrations/app -database "postgres://kinetiq:kinetiq@localhost:5432/kinetiq?sslmode=disable" up || true
 else
   echo "      [WARN] CLI 'migrate' tidak ditemukan di PATH, melewati migrate CLI."
 fi

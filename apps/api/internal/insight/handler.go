@@ -6,9 +6,9 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"streampulse/internal/project"
-	"streampulse/internal/response"
-	"streampulse/internal/validator"
+	"kinetiq/internal/project"
+	"kinetiq/internal/response"
+	"kinetiq/internal/validator"
 )
 
 type Handler struct {

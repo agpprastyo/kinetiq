@@ -1,11 +1,11 @@
 ---
 title: System Overview & Architecture
-description: Tilik real-time product analytics architecture and end-to-end data flow.
+description: Kinetiq real-time product analytics architecture and end-to-end data flow.
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-**Tilik** is a developer-first, real-time product analytics platform built to ingest tens of thousands of telemetry events per second with sub-millisecond latency, while isolating analytical query load from the ingestion gateway.
+**Kinetiq** is a developer-first, real-time product analytics platform built to ingest tens of thousands of telemetry events per second with sub-millisecond latency, while isolating analytical query load from the ingestion gateway.
 
 ---
 
@@ -40,7 +40,7 @@ flowchart TD
         RedisPubSub["Redis Pub/Sub"]
     end
 
-    subgraph Dashboard["Tilik Web Dashboard (SvelteKit 5)"]
+    subgraph Dashboard["Kinetiq Web Dashboard (SvelteKit 5)"]
         LiveFeed["Live Stream Tail (SSE)"]
         AnalyticsUI["Funnels & Cohort Heatmaps"]
     end

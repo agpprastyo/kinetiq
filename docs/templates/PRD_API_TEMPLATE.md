@@ -1,6 +1,6 @@
 # PRD Template: API & Platform Capabilities
 
-> **Gunakan template ini untuk:** Endpoint API baru, integrasi webhook eksternal, pembaruan SDK (`@tilik/sdk`), protokol ingest baru, atau modifikasi schema kontrak antar-servis.
+> **Gunakan template ini untuk:** Endpoint API baru, integrasi webhook eksternal, pembaruan SDK (`@kinetiq/sdk`), protokol ingest baru, atau modifikasi schema kontrak antar-servis.
 
 ---
 

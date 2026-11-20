@@ -1,4 +1,4 @@
-title = "Tilik gitleaks config"
+title = "Kinetiq gitleaks config"
 
 [extend]
 useDefault = true

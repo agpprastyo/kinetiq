@@ -4,7 +4,7 @@
 
 Fase 13 berfokus pada dua peningkatan signifikan untuk kenyamanan developer (DX) dan keandalan sistem peringatan (*alerting resilience*):
 1. **Live Stream Inspector & Developer Tooling (`/app/projects/[projectId]/live`)**:
-   - Mempermudah developer saat melakukan integrasi dan debugging data real-time dari SDK Tilik.
+   - Mempermudah developer saat melakukan integrasi dan debugging data real-time dari SDK Kinetiq.
    - Menyediakan fitur instan: **"Copy as cURL"**, **"Copy Raw JSON"**, dan filter properti di feed SSE tanpa harus membuka terminal atau logs database.
 2. **Alerting Resilience, Smart Snooze, & Auto-Recovery**:
    - Mencegah fenomena *alert fatigue* (kelelahan akibat spam alert berulang ke Slack/Discord/Telegram).

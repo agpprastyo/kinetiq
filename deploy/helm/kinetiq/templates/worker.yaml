@@ -21,7 +21,7 @@ spec:
         - name: worker
           image: {{ include "kinetiq.image" (dict "root" . "name" "api") }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["/app/tilik-worker"]
+          command: ["/app/kinetiq-worker"]
           {{- include "kinetiq.backendEnv" . | nindent 10 }}
           resources: {{- toYaml .Values.worker.resources | nindent 12 }}
 ---

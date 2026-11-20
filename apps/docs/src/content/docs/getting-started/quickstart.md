@@ -3,7 +3,7 @@ title: Panduan Cepat (Quickstart)
 description: Panduan langkah demi langkah mengirim event analitik pertama Anda dan memverifikasinya di live dashboard dalam 5 menit.
 ---
 
-Ikuti 3 langkah praktis berikut untuk mulai melacak aktivitas pengguna dengan Tilik.
+Ikuti 3 langkah praktis berikut untuk mulai melacak aktivitas pengguna dengan Kinetiq.
 
 ---
 
@@ -11,7 +11,7 @@ Ikuti 3 langkah praktis berikut untuk mulai melacak aktivitas pengguna dengan Ti
 
 Sebelum dapat mengirimkan event, Anda memerlukan **API Key** yang valid dari dashboard proyek:
 
-1. Buka Dashboard Tilik di browser Anda: `http://localhost:5173`.
+1. Buka Dashboard Kinetiq di browser Anda: `http://localhost:5173`.
 2. Masuk ke akun Anda atau daftar melalui menu **Sign Up**.
 3. Pada menu navigasi sebelah kiri, pilih **Project Settings** lalu klik tab **API Keys**.
 4. Salin kunci publik yang berawalan `sp_live_` (misalnya: `sp_live_9f83a1b...`).
@@ -51,19 +51,19 @@ curl -X POST http://localhost:8080/api/v1/ingest \
 
 #### Opsi B: TypeScript / Browser SDK
 
-Pasang SDK resmi Tilik melalui package manager:
+Pasang SDK resmi Kinetiq melalui package manager:
 
 ```bash
-bun add @tilik/sdk
+bun add @kinetiq/sdk
 ```
 
 Inisialisasi klien dan rekam event interaksi pengguna:
 
 ```typescript title="analytics.ts"
-import { StreamPulseClient } from '@tilik/sdk';
+import { KinetiqClient } from '@kinetiq/sdk';
 
 // 1. Inisialisasi klien analitik
-export const tilik = new StreamPulseClient({
+export const kinetiq = new KinetiqClient({
   endpoint: 'http://localhost:8080',
   apiKey: 'sp_live_YOUR_API_KEY',
   batchSize: 20,           // Mengirim otomatis setelah terkumpul 20 event
@@ -71,7 +71,7 @@ export const tilik = new StreamPulseClient({
 });
 
 // 2. Rekam event interaksi pengguna
-await tilik.track('checkout_completed', {
+await kinetiq.track('checkout_completed', {
   total_amount: 750000,
   currency: 'IDR',
   payment_method: 'qris',
@@ -84,16 +84,16 @@ await tilik.track('checkout_completed', {
 Contoh pemanggilan di sisi backend controller Express / Fastify:
 
 ```javascript title="server.js"
-import { StreamPulseClient } from '@tilik/sdk';
+import { KinetiqClient } from '@kinetiq/sdk';
 
-const tilik = new StreamPulseClient({
-  endpoint: process.env.TILIK_URL || 'http://localhost:8080',
-  apiKey: process.env.TILIK_API_KEY,
+const kinetiq = new KinetiqClient({
+  endpoint: process.env.KINETIQ_URL || 'http://localhost:8080',
+  apiKey: process.env.KINETIQ_API_KEY,
 });
 
 app.post('/api/checkout', async (req, res) => {
-  // Catat transaksi ke Tilik di latar belakang
-  tilik.track('checkout_completed', {
+  // Catat transaksi ke Kinetiq di latar belakang
+  kinetiq.track('checkout_completed', {
     order_id: req.body.orderId,
     total_amount: req.body.amount,
   }, req.user.id);
@@ -104,7 +104,7 @@ app.post('/api/checkout', async (req, res) => {
 
 #### Respon HTTP Gateway
 
-Server Tilik akan langsung merespons dengan status **`202 Accepted`** dalam waktu 1-2 milidetik:
+Server Kinetiq akan langsung merespons dengan status **`202 Accepted`** dalam waktu 1-2 milidetik:
 
 ```json title="Response 202 Accepted"
 {
@@ -120,7 +120,7 @@ Server Tilik akan langsung merespons dengan status **`202 Accepted`** dalam wakt
 
 Begitu event terkirim, Anda dapat langsung mengamati datanya secara interaktif:
 
-1. Buka kembali dashboard Tilik dan klik menu **Live Stream**.
+1. Buka kembali dashboard Kinetiq dan klik menu **Live Stream**.
 2. Event `checkout_completed` akan muncul seketika secara live via *Server-Sent Events (SSE)* lengkap dengan label waktu.
 3. Klik baris event tersebut untuk menginspeksi seluruh metadata JSON (seperti `total_amount` dan `payment_method`).
 4. Buka tab **Top Events** dan **Volume** untuk melihat metrik agregasi otomatis dari seluruh event yang masuk.

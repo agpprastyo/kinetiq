@@ -17,7 +17,7 @@
 - **Priority**: `P2-Medium`
 
 ### Background & Bottleneck Context
-Saat ini, aplikasi Tilik (`apps/api`) menggunakan koneksi tunggal (`*pgxpool.Pool`) yang melayani seluruh operasi tulis (*writes/mutations*) dan operasi baca analitik (*analytical reads, aggregations, live counts, cohort queries*).
+Saat ini, aplikasi Kinetiq (`apps/api`) menggunakan koneksi tunggal (`*pgxpool.Pool`) yang melayani seluruh operasi tulis (*writes/mutations*) dan operasi baca analitik (*analytical reads, aggregations, live counts, cohort queries*).
 Ketika volume ingest event meningkat atau saat user membuka dashboard analitik dengan filter rentang waktu panjang (30-90 hari):
 1. **Connection Contention**: Kueri analitik agregasi yang membutuhkan waktu 200–800ms mengunci pool koneksi, berpotensi membuat worker batch inserter atau endpoint ingest API menunggu ketersediaan koneksi (*connection exhaustion*).
 2. **Missing Replica Splitting**: Infrastruktur belum memiliki mekanisme pemisahan kueri mutasi (`INSERT`, `UPDATE`, `DELETE`) ke Primary Writer DB vs kueri pembacaan (`SELECT`) ke Read Replica Pool.
@@ -84,7 +84,7 @@ Ketika volume ingest event meningkat atau saat user membuka dashboard analitik d
 ```go
 type Config struct {
     // ...
-    DatabaseURL            string `env:"DATABASE_URL" envDefault:"postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable"`
+    DatabaseURL            string `env:"DATABASE_URL" envDefault:"postgres://kinetiq:kinetiq@localhost:5432/kinetiq?sslmode=disable"`
     DatabaseReadReplicaURL string `env:"DATABASE_READ_REPLICA_URL" envDefault:""` // Opsional: Read replica pool
     DBMaxOpenConns         int    `env:"DB_MAX_OPEN_CONNS" envDefault:"25"`
     DBMaxIdleConns         int    `env:"DB_MAX_IDLE_CONNS" envDefault:"10"`

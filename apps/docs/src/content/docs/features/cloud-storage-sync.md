@@ -22,7 +22,7 @@ Driver `S3StorageDriver` (`apps/api/internal/export/storage_driver.go`) mengguna
 
 ## Format Ekspor & Keamanan Kredensial
 
-- **Kompresi Gzip**: Worker sinkronisasi (`apps/api/internal/export/sync_worker.go`) mengompresi batch event dengan `Content-Type: application/gzip` dan `Content-Encoding: gzip` di bawah direktori `prefix_path` (default `tilik-events`).
+- **Kompresi Gzip**: Worker sinkronisasi (`apps/api/internal/export/sync_worker.go`) mengompresi batch event dengan `Content-Type: application/gzip` dan `Content-Encoding: gzip` di bawah direktori `prefix_path` (default `kinetiq-events`).
 - **Jadwal Sinkronisasi**: Mendukung frekuensi `hourly` maupun `daily`, dengan pelacakan status (`last_sync_at`, `last_sync_status`, `last_error_message`) pada tabel `project_storage_sync`.
 - **Masking Secret**: Nilai `secret_access_key` tidak pernah dikembalikan secara terbuka oleh API; endpoint `GET` selalu menyamarkannya sebagai `********`. Saat memperbarui konfigurasi tanpa mengganti secret, kirim nilai kosong atau `********` untuk mempertahankan secret tersimpan.
 

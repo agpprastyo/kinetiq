@@ -1,6 +1,6 @@
 ---
 title: Konfigurasi Environment
-description: Referensi variabel lingkungan untuk seluruh layanan Tilik.
+description: Referensi variabel lingkungan untuk seluruh layanan Kinetiq.
 ---
 
 Berikut adalah daftar variabel lingkungan (*environment variables*) yang digunakan oleh setiap komponen:

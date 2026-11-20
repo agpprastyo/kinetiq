@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"streampulse/internal/insight"
+	"kinetiq/internal/insight"
 )
 
 type mockInsightRepo struct {

@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Objective
 
-Saat ini, developer yang mengintegrasikan Tilik SDK harus mengirimkan properti kustom secara manual (misal browser, sistem operasi, negara) jika mereka ingin memfilter analitik berdasarkan demografi. Pendekatan manual ini menambah ukuran payload di sisi klien dan rentan tidak konsisten.
+Saat ini, developer yang mengintegrasikan Kinetiq SDK harus mengirimkan properti kustom secara manual (misal browser, sistem operasi, negara) jika mereka ingin memfilter analitik berdasarkan demografi. Pendekatan manual ini menambah ukuran payload di sisi klien dan rentan tidak konsisten.
 
 **Tujuan Fase 16**:
 1. **Server-Side Ingestion Enrichment**:

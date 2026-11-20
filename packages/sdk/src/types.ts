@@ -15,7 +15,6 @@ export interface KinetiqConfig {
   flushOnPageHide?: boolean;
 }
 
-export type TilikConfig = KinetiqConfig;
 export type ClientConfig = KinetiqConfig;
 
 export interface IngestEvent {

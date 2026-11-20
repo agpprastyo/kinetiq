@@ -1,5 +1,5 @@
 # 🛡️ Enterprise Complete PNTC Matrix (Positive & Negative Test Cases)
-### Tilik / StreamPulse Real-Time Analytics Platform
+### Kinetiq / Kinetiq Real-Time Analytics Platform
 
 Dokumen ini merupakan **Super-Matrix PNTC (Positive & Negative Test Cases)** terlengkap dan terukur untuk kebutuhan pengujian menyeluruh (End-to-End, Boundary, Security, Concurrency, & Failure Recovery) oleh **AI Agent** atau Automation Test Runner.
 
@@ -322,7 +322,7 @@ Matriks ini mencakup **14 Domain Arsitektur** dengan total **200 Skenario Penguj
 
 | TC ID | Tipe | Skenario Pengujian | Request / Payload | Expected Assertion |
 | :--- | :---: | :--- | :--- | :--- |
-| `WEB-P01` | **P** | Landing page umum render | `GET /` | HTTP `200 OK`, Bento design, slogan Tilik |
+| `WEB-P01` | **P** | Landing page umum render | `GET /` | HTTP `200 OK`, Bento design, slogan Kinetiq |
 | `WEB-P02` | **P** | Sign-up form render | `GET /signup` | HTTP `200 OK`, formulir registrasi akun |
 | `WEB-P03` | **P** | Login form render | `GET /login` | HTTP `200 OK`, formulir masuk |
 | `WEB-P04` | **P** | Ops login portal render | `GET /ops/login` | HTTP `200 OK`, portal masuk khusus staff |
@@ -391,7 +391,7 @@ Matriks ini mencakup **14 Domain Arsitektur** dengan total **200 Skenario Penguj
 | `MAIL-P04` | **P** | Retention cleaner membersihkan outbox terkirim yang expired | `Cleaner.PurgeOldSentEmails(ctx, 30 days)` | Baris email dengan `status = 'sent'` lebih lama dari retensi berhasil dihapus |
 | `MAIL-P05` | **P** | Manual trigger force retry via ops portal | `POST /api/v1/ops/mailer/retry-failed` (Staff Session) | HTTP `200 OK`, `retried_count >= 0`, status kembali menjadi `'pending'` |
 | `MAIL-N01` | **N** | Dispatch outbox kosong atau tidak ada email pending | `Dispatcher.DispatchBatch(ctx, 10)` saat outbox kosong | `dispatched: 0`, tidak ada log error atau lock exception |
-| `MAIL-N02` | **N** | Manual force retry tanpa session staff | `POST /api/v1/ops/mailer/retry-failed` (Regular User Session) | HTTP `403 Forbidden`, `Tilik platform staff access required` |
+| `MAIL-N02` | **N** | Manual force retry tanpa session staff | `POST /api/v1/ops/mailer/retry-failed` (Regular User Session) | HTTP `403 Forbidden`, `Kinetiq platform staff access required` |
 | `MAIL-N03` | **N** | Dispatcher menangani malformed recipient email | Outbox row dengan invalid email format | Gagal kirim tertangani gracefully tanpa membuat dispatcher thread panik |
 
 ---

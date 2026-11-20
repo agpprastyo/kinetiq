@@ -8,9 +8,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	db "streampulse/db/sqlc"
-	"streampulse/internal/app"
-	"streampulse/internal/worker"
+	db "kinetiq/db/sqlc"
+	"kinetiq/internal/app"
+	"kinetiq/internal/worker"
 )
 
 func TestRetentionSweeperSeam(t *testing.T) {

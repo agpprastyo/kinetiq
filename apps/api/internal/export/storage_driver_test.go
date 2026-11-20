@@ -88,14 +88,14 @@ func TestStorageDriver_UploadGzip(t *testing.T) {
 		mockClient := new(mockS3Client)
 		mockClient.On("PutObject", ctx, mock.MatchedBy(func(p *s3.PutObjectInput) bool {
 			return *p.Bucket == "my-bucket" &&
-				*p.Key == "tilik-events/year=2026/events.jsonl.gz" &&
+				*p.Key == "kinetiq-events/year=2026/events.jsonl.gz" &&
 				*p.ContentType == "application/gzip"
 		})).Return(&s3.PutObjectOutput{}, nil)
 
 		driver := NewS3StorageDriverWithClient(mockClient)
 		cfg := StorageConfig{
 			BucketName: "my-bucket",
-			PrefixPath: "tilik-events",
+			PrefixPath: "kinetiq-events",
 		}
 
 		err := driver.UploadGzip(ctx, cfg, "year=2026/events.jsonl.gz", strings.NewReader("dummy compressed data"))

@@ -11,7 +11,15 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	oteltrace "go.opentelemetry.io/otel/trace"
 )
+
+// TracerName is the instrumentation scope for HTTP spans.
+var TracerName = "kinetiq-api"
 
 type contextKey string
 
@@ -67,8 +75,25 @@ func TraceMiddleware() fiber.Handler {
 		c.Locals("requestID", reqID)
 		c.Locals("traceID", traceID)
 
+		// Start OTel span (no-op unless InitTracer installed a real provider);
+		// incoming W3C traceparent is extracted as the remote parent.
+		parent := otel.GetTextMapPropagator().Extract(c.UserContext(), propagation.MapCarrier{"traceparent": traceParent})
+		parent, span := otel.Tracer(TracerName).Start(parent, c.Method()+" "+c.Path(),
+			oteltrace.WithSpanKind(oteltrace.SpanKindServer),
+			oteltrace.WithAttributes(
+				attribute.String("http.request.method", c.Method()),
+				attribute.String("url.path", c.Path()),
+				attribute.String("request.id", reqID),
+			))
+		defer span.End()
+		if sc := span.SpanContext(); sc.IsValid() {
+			traceID = sc.TraceID().String()
+			c.Set("traceparent", fmt.Sprintf("00-%s-%s-%s", traceID, sc.SpanID(), sc.TraceFlags()))
+			c.Locals("traceID", traceID)
+		}
+
 		// Set to context.Context
-		ctx := context.WithValue(c.UserContext(), RequestIDKey, reqID)
+		ctx := context.WithValue(parent, RequestIDKey, reqID)
 		ctx = context.WithValue(ctx, TraceIDKey, traceID)
 		c.SetUserContext(ctx)
 
@@ -90,6 +115,14 @@ func TraceMiddleware() fiber.Handler {
 			routePath = c.Path()
 		}
 		status := c.Response().StatusCode()
+		span.SetName(c.Method() + " " + routePath)
+		span.SetAttributes(attribute.String("http.route", routePath), attribute.Int("http.response.status_code", status))
+		if err != nil || status >= 500 {
+			span.SetStatus(codes.Error, "request failed")
+			if err != nil {
+				span.RecordError(err)
+			}
+		}
 		DefaultMetrics.RecordHTTPRequest(c.Method(), routePath, status, duration)
 
 		// Log completed request

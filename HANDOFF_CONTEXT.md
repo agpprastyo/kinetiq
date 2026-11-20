@@ -1,4 +1,4 @@
-# StreamPulse — AI Agent Project Handoff & Session Context
+# Kinetiq — AI Agent Project Handoff & Session Context
 
 > **Dokumen ini dibuat secara otomatis untuk AI Agent / Developer berikutnya.**
 > Gunakan dokumen ini sebagai acuan status arsitektur, fitur yang telah diimplementasikan, dependensi, konvensi teknis, dan langkah operasional saat melanjutkan pengembangan di komputer lain.
@@ -6,7 +6,7 @@
 ---
 
 ## 1. Ringkasan Eksekutif & Misi Proyek
-**StreamPulse** adalah engine *real-time product analytics* berbasis developer-first (mirip PostHog / Mixpanel versi lightweight):
+**Kinetiq** adalah engine *real-time product analytics* berbasis developer-first (mirip PostHog / Mixpanel versi lightweight):
 1. Klien / SDK mengirimkan event melalui HTTP POST (`/api/v1/ingest`).
 2. API Service (Go Fiber) memverifikasi API Key via Redis Cache, lalu melakukan `XADD` event mentah ke **Redis Streams** (`events:stream`) dengan latensi ingestion sub-milidetik.
 3. Background Worker (Go) mengonsumsi stream via Redis Consumer Group, melakukan batch insert idempotent (`ON CONFLICT DO NOTHING`) ke **PostgreSQL 16**.
@@ -92,8 +92,8 @@ Repository ini memiliki **Git Pre-commit Hooks** dan **Pre-push Hooks** yang san
 
 ### Langkah 1: Clone & Setup Environment
 ```bash
-git clone git@github.com:agpprastyo/streampulse-mvp.git
-cd streampulse-mvp
+git clone git@github.com:agpprastyo/kinetiq-cloud.git
+cd kinetiq-cloud
 cp .env.example .env
 ```
 
@@ -132,5 +132,5 @@ cd apps/api && go run cmd/seed/main.go
 ## 6. Lokasi File & Dokumen Penting
 - Spesifikasi Desain UI: `docs/superpowers/specs/2026-10-16-dashboard-ui-revamp-design.md`
 - Rencana Remediasi Standards: `docs/superpowers/plans/2026-10-16-standards-and-spec-remediation.md`
-- Rencana Perbaikan TDD Multi-phase: `docs/plans/2026-10-15-streampulse-improvements-tdd-plan.md`
+- Rencana Perbaikan TDD Multi-phase: `docs/plans/2026-10-15-kinetiq-improvements-tdd-plan.md`
 - Dokumentasi Aturan Dashboard: `docs/07-dashboard.md`

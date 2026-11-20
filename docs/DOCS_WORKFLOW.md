@@ -1,6 +1,6 @@
 # Panduan Alur Kerja Dokumentasi & Rilis (Docs & Release Workflow)
 
-Dokumen ini adalah panduan standar operasional untuk **Docs Agent (`docs`)** di repositori **Tilik (`streampulse-mvp`)**.
+Dokumen ini adalah panduan standar operasional untuk **Docs Agent (`docs`)** di repositori **Kinetiq (`kinetiq-cloud`)**.
 
 ---
 

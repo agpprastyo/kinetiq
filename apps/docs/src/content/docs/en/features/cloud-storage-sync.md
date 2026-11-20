@@ -22,7 +22,7 @@ description: Scheduled gzip-compressed event exports to S3-compatible object sto
 
 ## Export Format & Credential Security
 
-- **Gzip Compression**: The sync worker (`apps/api/internal/export/sync_worker.go`) uploads compressed archives (`Content-Type: application/gzip`, `Content-Encoding: gzip`) under `prefix_path` (defaults to `tilik-events`).
+- **Gzip Compression**: The sync worker (`apps/api/internal/export/sync_worker.go`) uploads compressed archives (`Content-Type: application/gzip`, `Content-Encoding: gzip`) under `prefix_path` (defaults to `kinetiq-events`).
 - **Sync Scheduling & Status**: Supports `hourly` and `daily` schedules and tracks `last_sync_at`, `last_sync_status`, and `last_error_message` in `project_storage_sync`.
 - **Secret Masking**: `secret_access_key` is never returned in plaintext; `GET` responses always mask it as `********`. Sending an empty string or `********` on `PUT` preserves the existing secret.
 

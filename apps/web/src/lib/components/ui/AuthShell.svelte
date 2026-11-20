@@ -20,14 +20,14 @@
 
   const currentPath = $derived(page.url.pathname);
 
-  const sdkSnippet = `import { Tilik } from '@tilik/sdk';
+  const sdkSnippet = `import { KinetiqClient } from '@kinetiq/sdk';
 
-const tilik = new Tilik({
-  apiKey: process.env.TILIK_API_KEY,
-  endpoint: 'https://ingest.tilik.io'
+const kinetiq = new KinetiqClient({
+  apiKey: process.env.KINETIQ_API_KEY,
+  endpoint: 'https://ingest.kinetiq.io'
 });
 
-await tilik.track('checkout.completed', {
+await kinetiq.track('checkout.completed', {
   plan: 'pro_annual',
   currency: 'IDR',
   value: 1490000
@@ -68,7 +68,7 @@ await tilik.track('checkout.completed', {
         <Activity class="w-4 h-4" />
       </div>
       <div class="flex items-baseline gap-2">
-        <span class="text-base font-bold tracking-tight text-[var(--text-primary)]">Tilik</span>
+        <span class="text-base font-bold tracking-tight text-[var(--text-primary)]">Kinetiq</span>
         <span class="text-[11px] font-mono text-[var(--text-muted)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 rounded-md">
           analytics
         </span>
@@ -219,19 +219,19 @@ await tilik.track('checkout.completed', {
               {#if snippetTab === "sdk"}
                 <div class="grid grid-cols-[18px_1fr] gap-x-3">
                   <span class="text-[var(--code-lineno)] select-none text-right">1</span>
-                  <div><span class="text-[var(--code-keyword)]">import</span> <span class="text-[var(--code-plain)]">&#123;</span> <span class="text-[var(--code-entity)]">Tilik</span> <span class="text-[var(--code-plain)]">&#125;</span> <span class="text-[var(--code-keyword)]">from</span> <span class="text-[var(--code-string)]">'@tilik/sdk'</span><span class="text-[var(--code-punct)]">;</span></div>
+                  <div><span class="text-[var(--code-keyword)]">import</span> <span class="text-[var(--code-plain)]">&#123;</span> <span class="text-[var(--code-entity)]">Kinetiq</span> <span class="text-[var(--code-plain)]">&#125;</span> <span class="text-[var(--code-keyword)]">from</span> <span class="text-[var(--code-string)]">'@kinetiq/sdk'</span><span class="text-[var(--code-punct)]">;</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">2</span>
                   <div></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">3</span>
-                  <div><span class="text-[var(--code-keyword)]">const</span> <span class="text-[var(--code-prop)]">tilik</span> <span class="text-[var(--code-keyword)]">=</span> <span class="text-[var(--code-keyword)]">new</span> <span class="text-[var(--code-entity)]">Tilik</span><span class="text-[var(--code-plain)]">(&#123;</span></div>
+                  <div><span class="text-[var(--code-keyword)]">const</span> <span class="text-[var(--code-prop)]">kinetiq</span> <span class="text-[var(--code-keyword)]">=</span> <span class="text-[var(--code-keyword)]">new</span> <span class="text-[var(--code-entity)]">Kinetiq</span><span class="text-[var(--code-plain)]">(&#123;</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">4</span>
-                  <div class="pl-3"><span class="text-[var(--code-prop)]">apiKey</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-plain)]">process.env.</span><span class="text-[var(--code-accent-str)]">TILIK_API_KEY</span><span class="text-[var(--code-punct)]">,</span></div>
+                  <div class="pl-3"><span class="text-[var(--code-prop)]">apiKey</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-plain)]">process.env.</span><span class="text-[var(--code-accent-str)]">KINETIQ_API_KEY</span><span class="text-[var(--code-punct)]">,</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">5</span>
-                  <div class="pl-3"><span class="text-[var(--code-prop)]">endpoint</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-string)]">'https://ingest.tilik.io'</span></div>
+                  <div class="pl-3"><span class="text-[var(--code-prop)]">endpoint</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-string)]">'https://ingest.kinetiq.io'</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">6</span>
                   <div><span class="text-[var(--code-plain)]">&#125;);</span></div>
@@ -240,7 +240,7 @@ await tilik.track('checkout.completed', {
                   <div></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">8</span>
-                  <div><span class="text-[var(--code-keyword)]">await</span> <span class="text-[var(--code-prop)]">tilik</span><span class="text-[var(--code-punct)]">.</span><span class="text-[var(--code-fn)]">track</span><span class="text-[var(--code-plain)]">(</span><span class="text-[var(--code-accent-str)]">'checkout.completed'</span><span class="text-[var(--code-punct)]">,</span> <span class="text-[var(--code-plain)]">&#123;</span></div>
+                  <div><span class="text-[var(--code-keyword)]">await</span> <span class="text-[var(--code-prop)]">kinetiq</span><span class="text-[var(--code-punct)]">.</span><span class="text-[var(--code-fn)]">track</span><span class="text-[var(--code-plain)]">(</span><span class="text-[var(--code-accent-str)]">'checkout.completed'</span><span class="text-[var(--code-punct)]">,</span> <span class="text-[var(--code-plain)]">&#123;</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">9</span>
                   <div class="pl-3"><span class="text-[var(--code-prop)]">plan</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-string)]">'pro_annual'</span><span class="text-[var(--code-punct)]">,</span></div>
@@ -296,7 +296,7 @@ await tilik.track('checkout.completed', {
           <!-- Friendly Feature Highlights -->
           <div class="space-y-2 pt-1">
             <div class="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-              Why Teams Use Tilik
+              Why Teams Use Kinetiq
             </div>
 
             <div class="grid grid-cols-1 gap-2">
@@ -319,7 +319,7 @@ await tilik.track('checkout.completed', {
               <div class="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-between">
                 <div>
                   <div class="text-xs font-semibold text-[var(--text-primary)]">Privacy-First & Self-Hostable</div>
-                  <div class="text-[11px] text-[var(--text-muted)]">Run on Tilik Cloud or host on your own server</div>
+                  <div class="text-[11px] text-[var(--text-muted)]">Run on Kinetiq Cloud or host on your own server</div>
                 </div>
                 <span class="text-[11px] font-mono text-[var(--text-secondary)]">Open Source</span>
               </div>
@@ -338,7 +338,7 @@ await tilik.track('checkout.completed', {
 
   <!-- Minimal Footer -->
   <footer class="w-full max-w-[1120px] mx-auto px-6 pb-6 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-    <span>Tilik Analytics</span>
+    <span>Kinetiq Analytics</span>
     <span class="font-mono">Simple, Real-Time Product Insights</span>
   </footer>
 </div>

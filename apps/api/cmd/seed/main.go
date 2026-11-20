@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"streampulse/internal/config"
-	"streampulse/internal/project"
+	"kinetiq/internal/config"
+	"kinetiq/internal/project"
 )
 
 func main() {

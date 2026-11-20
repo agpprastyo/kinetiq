@@ -431,7 +431,7 @@ func (s *PaymentService) generateMidtransSnap(ctx context.Context, orderID strin
 				"id":       "plan_" + plan,
 				"price":    int64(amount),
 				"quantity": 1,
-				"name":     fmt.Sprintf("Tilik SaaS — %s Plan Subscription", strings.Title(plan)),
+				"name":     fmt.Sprintf("Kinetiq SaaS — %s Plan Subscription", strings.Title(plan)),
 			},
 		},
 	}

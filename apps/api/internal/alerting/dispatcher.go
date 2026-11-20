@@ -43,14 +43,14 @@ func (d *Dispatcher) Dispatch(ctx context.Context, webhookURL, secret string, pa
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "Tilik-Alert-Engine/1.0")
+	req.Header.Set("User-Agent", "Kinetiq-Alert-Engine/1.0")
 
 	if secret != "" {
 		mac := hmac.New(sha256.New, []byte(secret))
 		mac.Write(payload)
 		signature := hex.EncodeToString(mac.Sum(nil))
-		req.Header.Set("X-Tilik-Signature", signature)
-		req.Header.Set("X-StreamPulse-Signature", signature)
+		req.Header.Set("X-Kinetiq-Signature", signature)
+		req.Header.Set("X-Kinetiq-Signature", signature)
 	}
 
 	resp, err := d.client.Do(req)
@@ -93,11 +93,11 @@ func (d *Dispatcher) DispatchRule(ctx context.Context, rule AlertRule, payload D
 }
 
 func (d *Dispatcher) dispatchSlack(ctx context.Context, webhookURL string, payload DispatchPayload) error {
-	tag := "🚨 *[Tilik Alert Triggered]*"
+	tag := "🚨 *[Kinetiq Alert Triggered]*"
 	if payload.IsTest {
-		tag = "🔔 *[Tilik Test Alert]*"
+		tag = "🔔 *[Kinetiq Test Alert]*"
 	} else if payload.IsRecovery {
-		tag = "🟢 *[Tilik Alert Recovered]*"
+		tag = "🟢 *[Kinetiq Alert Recovered]*"
 	}
 
 	slackBody := map[string]interface{}{
@@ -138,13 +138,13 @@ func (d *Dispatcher) dispatchSlack(ctx context.Context, webhookURL string, paylo
 }
 
 func (d *Dispatcher) dispatchDiscord(ctx context.Context, webhookURL string, payload DispatchPayload) error {
-	title := "🚨 Tilik Alert Triggered"
+	title := "🚨 Kinetiq Alert Triggered"
 	color := 16724530 // Red
 	if payload.IsTest {
-		title = "🔔 Tilik Test Notification"
+		title = "🔔 Kinetiq Test Notification"
 		color = 1091561 // Emerald green
 	} else if payload.IsRecovery {
-		title = "🟢 Tilik Alert Recovered"
+		title = "🟢 Kinetiq Alert Recovered"
 		color = 5763719 // Green
 	}
 
@@ -188,11 +188,11 @@ func (d *Dispatcher) dispatchTelegram(ctx context.Context, apiURLOrToken, chatID
 		targetURL = fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", apiURLOrToken)
 	}
 
-	title := "🚨 *Tilik Alert Triggered*"
+	title := "🚨 *Kinetiq Alert Triggered*"
 	if payload.IsTest {
-		title = "🔔 *Tilik Test Alert*"
+		title = "🔔 *Kinetiq Test Alert*"
 	} else if payload.IsRecovery {
-		title = "🟢 *Tilik Alert Recovered*"
+		title = "🟢 *Kinetiq Alert Recovered*"
 	}
 
 	text := fmt.Sprintf("%s\n\n*Rule:* %s\n*Event:* `%s`\n*Condition:* `%s`\n*Current Volume:* `%d` (Threshold: %d in %dm)\n*Triggered:* `%s`",

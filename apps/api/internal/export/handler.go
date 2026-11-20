@@ -14,8 +14,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/valyala/fasthttp"
 
-	"streampulse/internal/project"
-	"streampulse/internal/response"
+	"kinetiq/internal/project"
+	"kinetiq/internal/response"
 )
 
 type Handler struct {
@@ -214,7 +214,7 @@ func (h *Handler) PutStorageSync(c *fiber.Ctx) error {
 		req.Frequency = "daily"
 	}
 	if req.PrefixPath == "" {
-		req.PrefixPath = "tilik-events"
+		req.PrefixPath = "kinetiq-events"
 	}
 	if req.BucketName == "" || req.AccessKeyID == "" {
 		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "bucket_name and access_key_id are required")

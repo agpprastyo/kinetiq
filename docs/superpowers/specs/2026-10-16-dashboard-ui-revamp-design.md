@@ -1,7 +1,7 @@
-# StreamPulse UI Revamp & Design System Specification
+# Kinetiq UI Revamp & Design System Specification
 
 ## 1. Overview & Vision
-Transform StreamPulse Web Dashboard from basic vanilla CSS into a developer-first analytics platform inspired by the visual precision of Linear, Vercel, and Raycast. The design system prioritizes dark-mode clarity, high information density, smooth micro-interactions, responsive grids, and accessible components.
+Transform Kinetiq Web Dashboard from basic vanilla CSS into a developer-first analytics platform inspired by the visual precision of Linear, Vercel, and Raycast. The design system prioritizes dark-mode clarity, high information density, smooth micro-interactions, responsive grids, and accessible components.
 
 ---
 
@@ -56,7 +56,7 @@ Transform StreamPulse Web Dashboard from basic vanilla CSS into a developer-firs
 ## 4. Layout & Navigation Revamp (`apps/web/src/routes/app/+layout.svelte`)
 
 ### 4.1 Header Bar
-- **Logo**: StreamPulse pulse icon with electric indigo accent.
+- **Logo**: Kinetiq pulse icon with electric indigo accent.
 - **Project Switcher Dropdown**: Fast selector displaying current project name, ID prefix, and status dot.
 - **Global Navigation Bar**:
   - 📊 **Analytics** (`/app/projects/[id]`)

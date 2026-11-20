@@ -1,4 +1,4 @@
-# Dockerfile for Tilik SvelteKit Web Dashboard
+# Dockerfile for Kinetiq SvelteKit Web Dashboard
 FROM oven/bun:1-alpine
 
 WORKDIR /app

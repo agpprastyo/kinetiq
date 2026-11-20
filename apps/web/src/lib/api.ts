@@ -180,7 +180,7 @@ export function toSafeUserMessage(err: unknown, fallback = "Unable to complete y
       err.name === "ReferenceError" ||
       /is not a function|cannot read prop|undefined is not|failed to fetch|networkerror/i.test(err.message)
     ) {
-      console.error("[Tilik Client Error]", err);
+      console.error("[Kinetiq Client Error]", err);
       return fallback;
     }
     return err.message || fallback;
@@ -206,8 +206,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     if (networkErr?.name === "AbortError" || options.signal?.aborted) {
       throw networkErr;
     }
-    console.error("[Tilik API Network Error]", networkErr);
-    throw new ApiError(0, "Unable to reach Tilik server. Please check your connection.");
+    console.error("[Kinetiq API Network Error]", networkErr);
+    throw new ApiError(0, "Unable to reach Kinetiq server. Please check your connection.");
   }
 
   const contentType = res.headers.get("content-type") || "";
@@ -280,7 +280,7 @@ export const api = {
   sendTestEvent: async (
     apiKey: string,
     eventName: string = "page_view",
-    properties: Record<string, any> = { path: "/onboarding-test", source: "tilik-dashboard" }
+    properties: Record<string, any> = { path: "/onboarding-test", source: "kinetiq-dashboard" }
   ) => {
     const res = await fetch(`${API_BASE_URL}/ingest`, {
       method: "POST",

@@ -1,6 +1,6 @@
 # Project Manager (PM) Agent Standard Operating Procedures & Context
 
-Dokumen ini adalah pedoman operasional tetap untuk agent **`project-manager`** di repositori **Tilik (`streampulse-mvp`)**. Dokumen ini wajib dibaca dan diikuti setiap kali sesi baru dimulai agar agent konsisten menjalankan fungsinya sesuai standar multi-agent swarm.
+Dokumen ini adalah pedoman operasional tetap untuk agent **`project-manager`** di repositori **Kinetiq (`kinetiq-cloud`)**. Dokumen ini wajib dibaca dan diikuti setiap kali sesi baru dimulai agar agent konsisten menjalankan fungsinya sesuai standar multi-agent swarm.
 
 ---
 
@@ -9,7 +9,7 @@ Dokumen ini adalah pedoman operasional tetap untuk agent **`project-manager`** d
 - **Tanggung Jawab**:
   1. Menganalisis kebutuhan produk, arsitektur teknis, audit keamanan, dan issue feedback.
   2. Memperbarui dan memelihara [`docs/ROADMAP.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/ROADMAP.md).
-  3. Mengelola tiket di papan [GitHub Project #8](https://github.com/users/agpprastyo/projects/8) (`Tilik MVP Roadmap & Sprints`).
+  3. Mengelola tiket di papan [GitHub Project #8](https://github.com/users/agpprastyo/projects/8) (`Kinetiq MVP Roadmap & Sprints`).
   4. Membuat dan menyempurnakan spesifikasi teknis pada GitHub Issues (`gh issue create`, `gh issue edit`) agar siap diambil oleh `Core Dev`.
 - ❌ **LARANGAN MUTLAK**:
   - **DILARANG MENGUBAH KODE APLIKASI** (`apps/api`, `apps/auth`, `apps/web`, `packages/*`).
@@ -86,7 +86,7 @@ Untuk memastikan setiap tiket yang dikonsumsi oleh `Core Dev` memiliki kejelasan
   - Benchmark assertions (`go test -bench=.`).
 
 ### 3. API & Platform Capability PRD (`docs/templates/PRD_API_TEMPLATE.md`)
-- **Kapan digunakan**: REST endpoints baru, ingest protocols, integrasi webhooks eksternal, atau perubahan pada `@tilik/sdk`.
+- **Kapan digunakan**: REST endpoints baru, ingest protocols, integrasi webhooks eksternal, atau perubahan pada `@kinetiq/sdk`.
 - **Komponen Wajib**:
   - `API Contract & Resource Model` (Request/Response JSON examples).
   - `Rate Limits & Idempotency Key Strategy`.

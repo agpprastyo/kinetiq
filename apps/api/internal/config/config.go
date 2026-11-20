@@ -11,7 +11,7 @@ type Config struct {
 	AppEnv string `env:"APP_ENV" envDefault:"development"`
 	Port   string `env:"PORT" envDefault:"8080"`
 
-	DatabaseURL            string `env:"DATABASE_URL" envDefault:"postgres://streampulse:streampulse@localhost:5432/streampulse?sslmode=disable"`
+	DatabaseURL            string `env:"DATABASE_URL" envDefault:"postgres://kinetiq:kinetiq@localhost:5432/kinetiq?sslmode=disable"`
 	DatabaseReadReplicaURL string `env:"DATABASE_READ_REPLICA_URL" envDefault:""`
 	DBMaxOpenConns         int    `env:"DB_MAX_OPEN_CONNS" envDefault:"25"`
 	DBMaxIdleConns         int    `env:"DB_MAX_IDLE_CONNS" envDefault:"10"`

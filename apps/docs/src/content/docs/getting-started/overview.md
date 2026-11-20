@@ -1,11 +1,11 @@
 ---
 title: Ringkasan & Arsitektur Sistem
-description: Arsitektur platform analitik produk real-time Tilik dan aliran data end-to-end.
+description: Arsitektur platform analitik produk real-time Kinetiq dan aliran data end-to-end.
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-**Tilik** adalah platform *real-time product analytics* berbasis *developer-first*. Sistem ini dirancang untuk menerima puluhan ribu *event telemetry* per detik dengan latensi *ingestion* sub-milidetik, tanpa membebani database utama saat tim mengeksekusi kueri analitik berat.
+**Kinetiq** adalah platform *real-time product analytics* berbasis *developer-first*. Sistem ini dirancang untuk menerima puluhan ribu *event telemetry* per detik dengan latensi *ingestion* sub-milidetik, tanpa membebani database utama saat tim mengeksekusi kueri analitik berat.
 
 ---
 
@@ -40,7 +40,7 @@ flowchart TD
         RedisPubSub["Redis Pub/Sub"]
     end
 
-    subgraph Dashboard["Tilik Web Dashboard (SvelteKit 5)"]
+    subgraph Dashboard["Kinetiq Web Dashboard (SvelteKit 5)"]
         LiveFeed["Live Stream Tail (SSE)"]
         AnalyticsUI["Funnels & Cohort Heatmaps"]
     end

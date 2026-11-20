@@ -7,9 +7,9 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
-	"streampulse/internal/compliance"
-	"streampulse/internal/response"
-	"streampulse/internal/validator"
+	"kinetiq/internal/compliance"
+	"kinetiq/internal/response"
+	"kinetiq/internal/validator"
 )
 
 type CreateProjectRequest struct {

@@ -1,11 +1,11 @@
 ---
-title: Dokumentasi Tilik Analytics
+title: Dokumentasi Kinetiq Analytics
 description: Engine analitik produk real-time developer-first, scalable, dan open source.
 template: splash
 hero:
   tagline: Platform analitik produk real-time berlatensi sub-milidetik, didukung Redis Streams, Go, Better-Auth, dan SvelteKit 5.
   image:
-    file: ../../assets/tilik-logo.svg
+    file: ../../assets/kinetiq-logo.svg
   actions:
     - text: Panduan Mulai Cepat (101)
       link: /101/quickstart/
@@ -16,13 +16,13 @@ hero:
       icon: rocket
       variant: secondary
     - text: Repositori GitHub
-      link: https://github.com/agpprastyo/streampulse-mvp
+      link: https://github.com/agpprastyo/kinetiq
       icon: external
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-## Arsitektur & Keunggulan Tilik
+## Arsitektur & Keunggulan Kinetiq
 
 <CardGrid stagger>
 	<Card title="⚡ Ingestion Sub-Milidetik" icon="zap">

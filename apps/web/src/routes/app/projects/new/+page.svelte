@@ -89,15 +89,15 @@
   const currentSnippet = $derived.by(() => {
     const key = result?.api_key || "tlk_live_your_api_key";
     if (activeTab === "sdk") {
-      return `import { Tilik } from "@tilik/sdk";
+      return `import { KinetiqClient } from "@kinetiq/sdk";
 
-const tilik = new Tilik({
+const kinetiq = new KinetiqClient({
   apiKey: "${key}",
   endpoint: "http://localhost:8080/api/v1/ingest"
 });
 
 // Track user event
-tilik.track("page_view", {
+kinetiq.track("page_view", {
   distinct_id: "usr_100",
   path: "/pricing",
   plan: "growth"
@@ -158,7 +158,7 @@ tilik.track("page_view", {
     try {
       await api.sendTestEvent(result.api_key, "onboarding_verified", {
         project_name: result.project?.name || name,
-        source: "tilik_onboarding_wizard"
+        source: "kinetiq_onboarding_wizard"
       });
       testEventSuccess = true;
     } catch (err: any) {
@@ -312,7 +312,7 @@ tilik.track("page_view", {
                   class="px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer {activeTab === 'sdk' ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)]'}"
                 >
                   <Code2 class="w-3 h-3 inline mr-1" />
-                  @tilik/sdk
+                  @kinetiq/sdk
                 </button>
                 <button
                   type="button"

@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Objective
 
-Saat ini, sistem Tilik menyimpan email verifikasi, reset password, undangan organisasi, dan laporan weekly intelligence digest ke dalam tabel PostgreSQL `auth_email_outbox` dengan status `stored` (Transactional Outbox Pattern). Namun, saat ini outbox tersebut bertindak sebagai antrean pasif (hanya disimpan di DB tanpa dispatcher asinkron aktif ke SMTP/Resend).
+Saat ini, sistem Kinetiq menyimpan email verifikasi, reset password, undangan organisasi, dan laporan weekly intelligence digest ke dalam tabel PostgreSQL `auth_email_outbox` dengan status `stored` (Transactional Outbox Pattern). Namun, saat ini outbox tersebut bertindak sebagai antrean pasif (hanya disimpan di DB tanpa dispatcher asinkron aktif ke SMTP/Resend).
 
 **Tujuan Fase 14**:
 1. **Asynchronous Outbox Dispatcher Worker**:

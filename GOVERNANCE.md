@@ -2,7 +2,7 @@
 
 ## Overview
 Kinetiq follows a **Private-first, dual-repo** governance model:
-- **Private Core** (`streampulse-mvp`): Source of truth, contains full feature set including cloud/enterprise modules
+- **Private Core** (`kinetiq-cloud`): Source of truth, contains full feature set including cloud/enterprise modules
 - **Public Community** (`kinetiq`): Community Edition, sanitized export of core features
 
 ## Roles and Responsibilities

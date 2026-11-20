@@ -21,7 +21,7 @@ spec:
         - name: api
           image: {{ include "kinetiq.image" (dict "root" . "name" "api") }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["/app/tilik-api"]
+          command: ["/app/kinetiq-api"]
           ports:
             - containerPort: {{ .Values.api.port }}
           {{- include "kinetiq.backendEnv" . | nindent 10 }}

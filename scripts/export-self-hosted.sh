@@ -42,7 +42,7 @@ if os.path.exists(p):
 p = os.path.join(d, 'apps/api/internal/app/container.go')
 if os.path.exists(p):
     s = open(p).read()
-    for imp in ['"streampulse/internal/billing"', '"streampulse/internal/superadmin"']:
+    for imp in ['"kinetiq/internal/billing"', '"kinetiq/internal/superadmin"']:
         s = s.replace('\t' + imp + '\n', '')
     for line in ['BillingHandler', 'SuperadminRepo', 'SuperadminSvc', 'SuperadminHandle',
                  'QuotaEnforcer', 'PaymentService', 'quotaEnforcer', 'paymentService',

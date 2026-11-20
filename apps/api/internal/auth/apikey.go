@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	db "streampulse/db/sqlc"
+	db "kinetiq/db/sqlc"
 )
 
 type APIKeyValidator interface {

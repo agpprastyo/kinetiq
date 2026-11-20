@@ -1,33 +1,33 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: tilik-postgres
+    container_name: kinetiq-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-streampulse}
+      POSTGRES_USER: ${POSTGRES_USER:-kinetiq}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB:-streampulse}
+      POSTGRES_DB: ${POSTGRES_DB:-kinetiq}
     ports:
       - "5432:5432"
     volumes:
-      - tilik_postgres_data:/var/lib/postgresql/data
+      - kinetiq_postgres_data:/var/lib/postgresql/data
       - ./docker/postgres-init/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
       - ./migrations/auth:/docker-entrypoint-initdb.d/auth:ro
       - ./migrations/app:/docker-entrypoint-initdb.d/app:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-streampulse} -d ${POSTGRES_DB:-streampulse}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kinetiq} -d ${POSTGRES_DB:-kinetiq}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
   redis:
     image: redis:7-alpine
-    container_name: tilik-redis
+    container_name: kinetiq-redis
     restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
-      - tilik_redis_data:/data
+      - kinetiq_redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -38,7 +38,7 @@ services:
     build:
       context: ./apps/auth
       dockerfile: Dockerfile
-    container_name: tilik-auth
+    container_name: kinetiq-auth
     restart: unless-stopped
     depends_on:
       postgres:
@@ -56,9 +56,9 @@ services:
     build:
       context: ./apps/api
       dockerfile: Dockerfile
-    container_name: tilik-api
+    container_name: kinetiq-api
     restart: unless-stopped
-    command: ["/app/tilik-api"]
+    command: ["/app/kinetiq-api"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -76,9 +76,9 @@ services:
     build:
       context: ./apps/api
       dockerfile: Dockerfile
-    container_name: tilik-worker
+    container_name: kinetiq-worker
     restart: unless-stopped
-    command: ["/app/tilik-worker"]
+    command: ["/app/kinetiq-worker"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,7 +92,7 @@ services:
     build:
       context: ./apps/web
       dockerfile: Dockerfile
-    container_name: tilik-web
+    container_name: kinetiq-web
     restart: unless-stopped
     depends_on:
       - api
@@ -104,5 +104,5 @@ services:
       - "5173:5173"
 
 volumes:
-  tilik_postgres_data:
-  tilik_redis_data:
+  kinetiq_postgres_data:
+  kinetiq_redis_data:

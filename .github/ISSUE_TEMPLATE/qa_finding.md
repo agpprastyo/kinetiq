@@ -7,7 +7,7 @@ assignees: ''
 ---
 
 ### 1. Metadata Pengujian
-- **Komponen / Modul:** [e.g. apps/api, apps/web, @tilik/sdk, docker]
+- **Komponen / Modul:** [e.g. apps/api, apps/web, @kinetiq/sdk, docker]
 - **Target Git Commit / Tag / PR:** [e.g. commit hash atau PR #]
 - **Lingkungan Uji:** [e.g. Local Ubuntu 24.04, Node v24, Go 1.23, Docker]
 - **Tingkat Keparahan (Severity):** [Critical / High / Medium / Low]

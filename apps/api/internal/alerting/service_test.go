@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"streampulse/internal/alerting"
+	"kinetiq/internal/alerting"
 )
 
 type mockAlertRepo struct {

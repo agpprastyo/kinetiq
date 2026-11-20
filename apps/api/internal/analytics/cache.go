@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"streampulse/internal/observability"
+	"kinetiq/internal/observability"
 )
 
 type CachedAnalyticsService struct {

@@ -54,7 +54,7 @@
 </script>
 
 <svelte:head>
-  <title>Tilik Ops — Mission Control Air-Gapped Portal</title>
+  <title>Kinetiq Ops — Mission Control Air-Gapped Portal</title>
 </svelte:head>
 
 <div class="min-h-screen bg-[#080d0a] text-zinc-100 font-sans selection:bg-emerald-500 selection:text-black">
@@ -105,7 +105,7 @@
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <span class="font-extrabold tracking-tight text-white font-mono text-sm">TILIK//OPS</span>
+              <span class="font-extrabold tracking-tight text-white font-mono text-sm">KINETIQ//OPS</span>
               <span class="px-2 py-0.5 rounded text-[9px] font-bold tracking-widest uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono">
                 AIR-GAPPED
               </span>

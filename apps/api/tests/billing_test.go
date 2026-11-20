@@ -18,8 +18,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"streampulse/internal/app"
-	"streampulse/internal/billing"
+	"kinetiq/internal/app"
+	"kinetiq/internal/billing"
 )
 
 func TestBillingAndQuotaEnforcement(t *testing.T) {

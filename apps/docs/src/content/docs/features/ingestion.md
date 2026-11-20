@@ -3,7 +3,7 @@ title: Pipeline Ingestion & Streaming
 description: Penjelasan mendalam mengenai arsitektur ingestion, Redis Stream buffering, dan background worker.
 ---
 
-Pipeline Ingestion adalah jantung utama Tilik, dibangun dengan fokus pada **latensi rendah**, **ketahanan terhadap lonjakan trafik**, dan **jaminan nol data hilang**.
+Pipeline Ingestion adalah jantung utama Kinetiq, dibangun dengan fokus pada **latensi rendah**, **ketahanan terhadap lonjakan trafik**, dan **jaminan nol data hilang**.
 
 ## 1. Verifikasi Kunci API Berkecepatan Tinggi
 
@@ -28,7 +28,7 @@ Keuntungan mekanisme ini:
 
 ## 3. Background Go Worker
 
-Background worker berjalan secara mandiri dan mengonsumsi data dari antrean menggunakan **Consumer Group** (`streampulse_workers`):
+Background worker berjalan secara mandiri dan mengonsumsi data dari antrean menggunakan **Consumer Group** (`kinetiq-workers`):
 1. **Batch Fetch**: Worker mengambil hingga 1.000 pesan sekaligus via `XREADGROUP`.
 2. **Idempotent Database Flush**: Event disisipkan ke PostgreSQL menggunakan pola `ON CONFLICT (id) DO NOTHING` sehingga duplikasi payload jaringan aman dari error integritas.
 3. **Dead-Letter Queue (DLQ)**: Jika terjadi kegagalan fatal (misal skema corrupt), event dipindahkan ke tabel DLQ untuk diinspeksi.

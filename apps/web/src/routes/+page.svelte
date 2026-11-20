@@ -180,20 +180,20 @@
   const exampleAuthHeader = ["Authorization", "Bearer <your_project_key>"].join(": ");
 
   const rawSnippets = {
-    sdk: `import { Tilik } from '@tilik/sdk';
+    sdk: `import { KinetiqClient } from '@kinetiq/sdk';
 
-const tilik = new Tilik({
-  apiKey: process.env.TILIK_API_KEY,
-  endpoint: 'https://ingest.tilik.io'
+const kinetiq = new KinetiqClient({
+  apiKey: process.env.KINETIQ_API_KEY,
+  endpoint: 'https://ingest.kinetiq.io'
 });
 
-await tilik.track('checkout_completed', {
+await kinetiq.track('checkout_completed', {
   plan: 'growth_monthly',
   currency: 'IDR',
   value: 249000
 });`,
-    docker: `git clone https://github.com/agpprastyo/streampulse-mvp.git tilik
-cd tilik
+    docker: `git clone https://github.com/agpprastyo/kinetiq.git kinetiq
+cd kinetiq
 
 docker compose -f docker-compose.selfhost.yml up -d --build`,
     curl: `curl -X POST http://localhost:8080/api/v1/ingest \\
@@ -289,7 +289,7 @@ docker compose -f docker-compose.selfhost.yml up -d --build`,
 <svelte:window bind:scrollY />
 
 <svelte:head>
-  <title>Tilik — {lang === "id" ? "Analitik Aktivitas Produk Real-Time" : "Real-Time Product Activity Analytics"}</title>
+  <title>Kinetiq — {lang === "id" ? "Analitik Aktivitas Produk Real-Time" : "Real-Time Product Activity Analytics"}</title>
 </svelte:head>
 
 <div class="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col justify-between selection:bg-emerald-500/20">
@@ -311,7 +311,7 @@ docker compose -f docker-compose.selfhost.yml up -d --build`,
             <Activity class="w-4 h-4" />
           </div>
           <div class="flex items-baseline gap-2">
-            <span class="text-base font-bold tracking-tight text-[var(--text-primary)]">Tilik</span>
+            <span class="text-base font-bold tracking-tight text-[var(--text-primary)]">Kinetiq</span>
             <span class="hidden sm:inline-block text-[11px] font-mono text-[var(--text-muted)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 rounded-md">
               analytics
             </span>
@@ -439,8 +439,8 @@ docker compose -f docker-compose.selfhost.yml up -d --build`,
 
           <p class="text-sm sm:text-[15px] text-[var(--text-secondary)] leading-relaxed">
             {lang === "id"
-              ? "Tilik merekam kunjungan halaman, pendaftaran akun, dan konversi pembayaran secara langsung. Gunakan lewat Tilik Cloud atau pasang gratis di server Anda sendiri."
-              : "Tilik captures page views, signups, and checkout conversions in real time. Run on managed Tilik Cloud or self-host on your own server with one command."}
+              ? "Kinetiq merekam kunjungan halaman, pendaftaran akun, dan konversi pembayaran secara langsung. Gunakan lewat Kinetiq Cloud atau pasang gratis di server Anda sendiri."
+              : "Kinetiq captures page views, signups, and checkout conversions in real time. Run on managed Kinetiq Cloud or self-host on your own server with one command."}
           </p>
 
           <!-- Action Buttons -->
@@ -899,21 +899,21 @@ docker compose -f docker-compose.selfhost.yml up -d --build`,
             {#if codeTab === "sdk"}
               <div class="grid grid-cols-[18px_1fr] gap-x-3">
                 <span class="text-[var(--code-lineno)] select-none text-right">1</span>
-                <div><span class="text-[var(--code-keyword)]">import</span> &#123; <span class="text-[var(--code-entity)]">Tilik</span> &#125; <span class="text-[var(--code-keyword)]">from</span> <span class="text-[var(--code-string)]">'@tilik/sdk'</span>;</div>
+                <div><span class="text-[var(--code-keyword)]">import</span> &#123; <span class="text-[var(--code-entity)]">Kinetiq</span> &#125; <span class="text-[var(--code-keyword)]">from</span> <span class="text-[var(--code-string)]">'@kinetiq/sdk'</span>;</div>
                 <span class="text-[var(--code-lineno)] select-none text-right">2</span>
                 <div></div>
                 <span class="text-[var(--code-lineno)] select-none text-right">3</span>
-                <div><span class="text-[var(--code-keyword)]">const</span> <span class="text-[var(--code-prop)]">tilik</span> = <span class="text-[var(--code-keyword)]">new</span> <span class="text-[var(--code-entity)]">Tilik</span>(&#123;</div>
+                <div><span class="text-[var(--code-keyword)]">const</span> <span class="text-[var(--code-prop)]">kinetiq</span> = <span class="text-[var(--code-keyword)]">new</span> <span class="text-[var(--code-entity)]">Kinetiq</span>(&#123;</div>
                 <span class="text-[var(--code-lineno)] select-none text-right">4</span>
-                <div class="pl-3"><span class="text-[var(--code-prop)]">apiKey</span>: process.env.<span class="text-[var(--code-accent-str)]">TILIK_API_KEY</span>,</div>
+                <div class="pl-3"><span class="text-[var(--code-prop)]">apiKey</span>: process.env.<span class="text-[var(--code-accent-str)]">KINETIQ_API_KEY</span>,</div>
                 <span class="text-[var(--code-lineno)] select-none text-right">5</span>
-                <div class="pl-3"><span class="text-[var(--code-prop)]">endpoint</span>: <span class="text-[var(--code-string)]">'https://ingest.tilik.io'</span></div>
+                <div class="pl-3"><span class="text-[var(--code-prop)]">endpoint</span>: <span class="text-[var(--code-string)]">'https://ingest.kinetiq.io'</span></div>
                 <span class="text-[var(--code-lineno)] select-none text-right">6</span>
                 <div>&#125;);</div>
                 <span class="text-[var(--code-lineno)] select-none text-right">7</span>
                 <div></div>
                 <span class="text-[var(--code-lineno)] select-none text-right">8</span>
-                <div><span class="text-[var(--code-keyword)]">await</span> <span class="text-[var(--code-prop)]">tilik</span>.<span class="text-[var(--code-fn)]">track</span>(<span class="text-[var(--code-accent-str)]">'checkout_completed'</span>, &#123;</div>
+                <div><span class="text-[var(--code-keyword)]">await</span> <span class="text-[var(--code-prop)]">kinetiq</span>.<span class="text-[var(--code-fn)]">track</span>(<span class="text-[var(--code-accent-str)]">'checkout_completed'</span>, &#123;</div>
                 <span class="text-[var(--code-lineno)] select-none text-right">9</span>
                 <div class="pl-3"><span class="text-[var(--code-prop)]">plan</span>: <span class="text-[var(--code-string)]">'growth_monthly'</span>,</div>
                 <span class="text-[var(--code-lineno)] select-none text-right">10</span>
@@ -933,7 +933,7 @@ docker compose -f docker-compose.selfhost.yml up -d --build`,
               <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)]"></span>
               202 Accepted
             </span>
-            <span class="text-[var(--text-muted)]">@tilik/sdk v1.0.0</span>
+            <span class="text-[var(--text-muted)]">@kinetiq/sdk v1.0.0</span>
           </div>
         </div>
       </div>
@@ -949,8 +949,8 @@ docker compose -f docker-compose.selfhost.yml up -d --build`,
           </span>
           <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             {lang === "id"
-              ? "Gratis di server sendiri, atau terima beres di Tilik Cloud."
-              : "Free forever on your own server, or managed on Tilik Cloud."}
+              ? "Gratis di server sendiri, atau terima beres di Kinetiq Cloud."
+              : "Free forever on your own server, or managed on Kinetiq Cloud."}
           </h2>
         </div>
 
@@ -1023,7 +1023,7 @@ docker compose -f docker-compose.selfhost.yml up -d --build`,
         <div class="p-7 sm:p-9 flex flex-col justify-between space-y-6">
           <div class="space-y-4">
             <div class="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
-              <span>TILIK CLOUD</span>
+              <span>KINETIQ CLOUD</span>
               <span>FREE TIER</span>
             </div>
             <div>
@@ -1064,7 +1064,7 @@ docker compose -f docker-compose.selfhost.yml up -d --build`,
         <div class="p-7 sm:p-9 flex flex-col justify-between space-y-6 bg-[var(--brand-soft)]/20">
           <div class="space-y-4">
             <div class="flex items-center justify-between text-[11px] font-mono text-[var(--brand-primary)] font-semibold">
-              <span>TILIK CLOUD</span>
+              <span>KINETIQ CLOUD</span>
               <span>RECOMMENDED</span>
             </div>
             <div>
@@ -1111,7 +1111,7 @@ docker compose -f docker-compose.selfhost.yml up -d --build`,
   <!-- Minimal Architectural Footer -->
   <footer class="w-full max-w-[1220px] mx-auto border-x border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-7 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--text-muted)]">
     <div class="flex items-center gap-2">
-      <span class="font-bold text-[var(--text-primary)]">Tilik Analytics</span>
+      <span class="font-bold text-[var(--text-primary)]">Kinetiq Analytics</span>
       <span>·</span>
       <span class="font-mono">Cloud & Self-Hosted Product Analytics</span>
     </div>

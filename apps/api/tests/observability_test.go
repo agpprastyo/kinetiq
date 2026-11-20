@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"streampulse/internal/app"
-	"streampulse/internal/config"
-	"streampulse/internal/observability"
+	"kinetiq/internal/app"
+	"kinetiq/internal/config"
+	"kinetiq/internal/observability"
 )
 
 func TestObservabilityAndHealthSeam(t *testing.T) {
@@ -123,7 +123,7 @@ func TestObservabilityAndHealthSeam(t *testing.T) {
 	t.Run("Sanitizes sensitive data from startup config logging", func(t *testing.T) {
 		// Confirm secret fields are never included in safe config logs
 		cfg.AuthInternalSecret = "super-secret-auth-key-123"
-		cfg.DatabaseURL = "postgres://streampulse:superpassword@localhost:5432/streampulse"
+		cfg.DatabaseURL = "postgres://kinetiq:superpassword@localhost:5432/kinetiq"
 		cfg.RedisURL = "redis://:superpassword@localhost:6379/0"
 
 		// Ensure LogSafeConfig can run safely

@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"streampulse/internal/app"
+	"kinetiq/internal/app"
 )
 
 func TestIngestSeam(t *testing.T) {

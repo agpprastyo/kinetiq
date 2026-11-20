@@ -85,7 +85,7 @@ async function getOrCreateUserWorkspace(user: { id: string; name: string; email:
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  const slug = `${baseSlug || "tilik"}-${orgId.slice(-4)}`;
+  const slug = `${baseSlug || "kinetiq"}-${orgId.slice(-4)}`;
   const orgName = `${user.name || user.email.split("@")[0]}'s Workspace`;
 
   const insertOrg = await pool.query(
@@ -306,8 +306,8 @@ app.post("/api/workspace/invitations", async (c) => {
       to: email,
       subject:
         scopeType === "project"
-          ? `Invited as ${role.toUpperCase()} to project "${projectName}" on Tilik`
-          : `Invited as ${role.toUpperCase()} to workspace "${workspace.name}" on Tilik`,
+          ? `Invited as ${role.toUpperCase()} to project "${projectName}" on Kinetiq`
+          : `Invited as ${role.toUpperCase()} to workspace "${workspace.name}" on Kinetiq`,
       url: inviteUrl,
     });
 
@@ -995,7 +995,7 @@ app.get("/swagger.json", (c) => {
   return c.json({
     openapi: "3.0.0",
     info: {
-      title: "Tilik Auth & Workspace API",
+      title: "Kinetiq Auth & Workspace API",
       version: "1.1.0",
       description: "Authentication, Organization RBAC, 2FA, and Session Introspection Service",
     },

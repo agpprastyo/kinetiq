@@ -286,6 +286,3 @@ export class KinetiqClient {
   }
 }
 
-export { KinetiqClient as TilikClient };
-export { KinetiqClient as StreamPulseClient };
-export { KinetiqClient as Tilik };

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-echo "=== Running PostgreSQL initialization scripts for Tilik ==="
+echo "=== Running PostgreSQL initialization scripts for Kinetiq ==="
 
 # 1. Run Better-Auth migrations
 if [ -f "/docker-entrypoint-initdb.d/auth/0000_red_rumiko_fujikawa.sql" ]; then

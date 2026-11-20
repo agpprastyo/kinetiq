@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"streampulse/internal/compliance"
+	"kinetiq/internal/compliance"
 )
 
 type mockAuditService struct {

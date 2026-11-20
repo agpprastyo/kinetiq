@@ -9,8 +9,8 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"streampulse/internal/app"
-	"streampulse/internal/mailer"
+	"kinetiq/internal/app"
+	"kinetiq/internal/mailer"
 )
 
 func TestMailerIntegrationAndDispatcher(t *testing.T) {

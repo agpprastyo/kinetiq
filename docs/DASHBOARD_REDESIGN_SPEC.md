@@ -1,10 +1,10 @@
-# Tilik — Dashboard Redesign & Core UX Remediation System Design
+# Kinetiq — Dashboard Redesign & Core UX Remediation System Design
 
-Dokumen ini merinci **System Design (UI/UX, Skema Database, dan Kontrak API)** untuk merombak dashboard **Tilik** mengikuti referensi desain *Soft-Emerald Bento UI ("Quixotic" style)* serta menyelesaikan 6 poin perbaikan fundamental sebelum rilis publik.
+Dokumen ini merinci **System Design (UI/UX, Skema Database, dan Kontrak API)** untuk merombak dashboard **Kinetiq** mengikuti referensi desain *Soft-Emerald Bento UI ("Quixotic" style)* serta menyelesaikan 6 poin perbaikan fundamental sebelum rilis publik.
 
 ---
 
-## 1. Bedah Visual & Design System Baru ("Tilik Emerald Bento")
+## 1. Bedah Visual & Design System Baru ("Kinetiq Emerald Bento")
 
 Kita beralih dari gaya *Dark Cyberpunk/Heavy Border* ke gaya **Clean Bento Soft-Emerald** yang terasa jauh lebih ringan, modern, dan kelas bisnis (B2B SaaS).
 
@@ -35,7 +35,7 @@ Seluruh class `shadow-xl`, `shadow-lg`, dan neon glow `shadow-[0_0_20px_...]` di
 ```mermaid
 flowchart TB
     subgraph TopShell["1. Floating Top Pill Bar (rounded-full bg-white px-6 py-3)"]
-        Brand["Logo Tilik (Emerald Mark)"]
+        Brand["Logo Kinetiq (Emerald Mark)"]
         CenterNav["Center Pill Tabs: Dashboard | Live Stream | Funnels | Breakdown | Settings"]
         RightActions["Search (⌘K) | Alerts Bell | Project Switcher | User Avatar Dropdown"]
     end
@@ -89,7 +89,7 @@ flowchart TB
 
 ### Perbaikan #4: Pembersihan "Slop" di `/app/projects/new`
 - Menghapus seluruh warna hardcoded (`text-white`, `bg-[#090a0f]`, `border-[#222736]`) yang merusak Light Mode.
-- Menghapus HTML entities mentah (`&#123;`) dan menggantinya dengan multi-tab snippet (`@tilik/sdk`, `cURL`, `Fetch`) + tombol **"Send Test Event"** interaktif.
+- Menghapus HTML entities mentah (`&#123;`) dan menggantinya dengan multi-tab snippet (`@kinetiq/sdk`, `cURL`, `Fetch`) + tombol **"Send Test Event"** interaktif.
 
 ### Perbaikan #5: Overhaul Halaman Project Settings (`/app/projects/[projectId]/settings`)
 1. **Rename Project & Status Toggle**: Ubah nama project (dengan validasi unik) dan status (`Active` vs `Paused/Archived`).

@@ -9,7 +9,7 @@
 ## 1. Masalah
 
 Ada dua repo:
-- **PRIVATE** `streampulse-mvp` (monorepo: self-hosted core + cloud/billing/ops).
+- **PRIVATE** `kinetiq-cloud` (monorepo: self-hosted core + cloud/billing/ops).
 - **PUBLIC** `agpprastyo/kinetiq` (hanya Community Edition, hasil sanitasi Fase 22).
 
 Pertanyaan: siapa *source of truth*, bagaimana rilis mengalir, dan bagaimana kontribusi komunitas masuk **tanpa** bocor kode cloud, tanpa fork permanen yang drift.

@@ -3,7 +3,7 @@ title: Quickstart Guide
 description: Step-by-step guide to dispatching your first telemetry event and inspecting it on the live dashboard in under 5 minutes.
 ---
 
-Follow these 3 practical steps to start streaming product telemetry with Tilik.
+Follow these 3 practical steps to start streaming product telemetry with Kinetiq.
 
 ---
 
@@ -11,7 +11,7 @@ Follow these 3 practical steps to start streaming product telemetry with Tilik.
 
 Before dispatching events, obtain an active **API Key** from your project settings:
 
-1. Navigate to the Tilik dashboard at `http://localhost:5173`.
+1. Navigate to the Kinetiq dashboard at `http://localhost:5173`.
 2. Sign in or register a new workspace account.
 3. In the sidebar navigation, select **Project Settings** and open the **API Keys** tab.
 4. Copy the public key beginning with `sp_live_` (e.g., `sp_live_9f83a1b...`).
@@ -54,16 +54,16 @@ curl -X POST http://localhost:8080/api/v1/ingest \
 Install the official client library:
 
 ```bash
-bun add @tilik/sdk
+bun add @kinetiq/sdk
 ```
 
 Initialize the client and track user actions:
 
 ```typescript title="analytics.ts"
-import { StreamPulseClient } from '@tilik/sdk';
+import { KinetiqClient } from '@kinetiq/sdk';
 
 // 1. Initialize client
-export const tilik = new StreamPulseClient({
+export const kinetiq = new KinetiqClient({
   endpoint: 'http://localhost:8080',
   apiKey: 'sp_live_YOUR_API_KEY',
   batchSize: 20,           // Automatic flush at 20 events
@@ -71,7 +71,7 @@ export const tilik = new StreamPulseClient({
 });
 
 // 2. Dispatch telemetry
-await tilik.track('checkout_completed', {
+await kinetiq.track('checkout_completed', {
   total_amount: 750000,
   currency: 'IDR',
   payment_method: 'qris',
@@ -84,16 +84,16 @@ await tilik.track('checkout_completed', {
 Dispatch events within backend controllers:
 
 ```javascript title="server.js"
-import { StreamPulseClient } from '@tilik/sdk';
+import { KinetiqClient } from '@kinetiq/sdk';
 
-const tilik = new StreamPulseClient({
-  endpoint: process.env.TILIK_URL || 'http://localhost:8080',
-  apiKey: process.env.TILIK_API_KEY,
+const kinetiq = new KinetiqClient({
+  endpoint: process.env.KINETIQ_URL || 'http://localhost:8080',
+  apiKey: process.env.KINETIQ_API_KEY,
 });
 
 app.post('/api/checkout', async (req, res) => {
-  // Fire and forget to Tilik
-  tilik.track('checkout_completed', {
+  // Fire and forget to Kinetiq
+  kinetiq.track('checkout_completed', {
     order_id: req.body.orderId,
     total_amount: req.body.amount,
   }, req.user.id);

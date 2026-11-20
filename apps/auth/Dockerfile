@@ -1,4 +1,4 @@
-# Dockerfile for Tilik Better-Auth Sidecar
+# Dockerfile for Kinetiq Better-Auth Sidecar
 FROM oven/bun:1-alpine
 
 WORKDIR /app

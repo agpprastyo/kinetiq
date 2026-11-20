@@ -21,7 +21,7 @@ Fase ini berfokus pada:
 4. **Official GitHub Release v1.0.0**: Tagging rilis publik perdana lengkap dengan Release Notes, 1-Click `docker-compose.yml`, dan panduan instalasi 60 detik.
 
 ### Current Experience & Friction
-- Saat ini project hanya berada di repo monorepo privat `agpprastyo/streampulse-mvp`.
+- Saat ini project hanya berada di repo monorepo privat `agpprastyo/kinetiq-cloud`.
 - Belum ada identitas publik, Docker image ter-publish di container registry, atau repo open-source yang dapat di-`git clone` oleh publik secara langsung.
 - Tanpa setup otomatisasi release, proses update ke repo publik di masa mendatang akan rawan error manusiawi (*human error*).
 
@@ -64,7 +64,7 @@ Fase ini berfokus pada:
    - Pembuatan rilis formal di GitHub Releases dengan changelog, asset zip source code, dan file `docker-compose.yml` terlampir.
 
 ### Non-Goals (Out of Scope)
-- Membuka kode Monorepo SaaS internal `streampulse-mvp` ke publik (repo monorepo tetap privat).
+- Membuka kode Monorepo SaaS internal `kinetiq-cloud` ke publik (repo monorepo tetap privat).
 - Sinkronisasi dua arah otomatis buta. Alur sync & kontribusi komunitas diatur terkontrol di Fase 25 (reverse-import + leak scan).
 
 ---

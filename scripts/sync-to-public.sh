@@ -203,7 +203,7 @@ if s is not None:
 # 2) apps/api/internal/app/container.go
 s = read_file("apps/api/internal/app/container.go")
 if s is not None:
-    for imp in ['"streampulse/internal/billing"', '"streampulse/internal/superadmin"']:
+    for imp in ['"kinetiq/internal/billing"', '"kinetiq/internal/superadmin"']:
         s = s.replace('\t' + imp + '\n', '')
     for sym in [
         'QuotaEnforcer', 'PaymentService', 'BillingHandler',
@@ -221,7 +221,7 @@ if s is not None:
 # 3) apps/api/internal/ingestion/handler.go
 s = read_file("apps/api/internal/ingestion/handler.go")
 if s is not None:
-    for imp in ['"strconv"', '"time"', '"streampulse/internal/billing"']:
+    for imp in ['"strconv"', '"time"', '"kinetiq/internal/billing"']:
         s = s.replace('\t' + imp + '\n', '')
     s = re.sub(r'^\tquota\s+billing\.QuotaEnforcer\n', '', s, flags=re.M)
     s = re.sub(r'^\tquota\s+billing\.QuotaEnforcer,\n', '', s, flags=re.M)
@@ -321,7 +321,13 @@ if os.path.isdir(wf_dir):
             continue
         s = re.sub(r'runs-on:\s*\[self-hosted,\s*linux\]', 'runs-on: ubuntu-latest', s)
         s = re.sub(r"go-version:\s*['\"]?1\.\d+(?:\.\d+)?['\"]?", 'go-version-file: apps/api/go.mod', s)
-        # Ensure cache-dependency-path is present when setup-go uses cache: true
+        # Private self-hosted runner uses cache: false (persistent local Go caches);
+        # public ephemeral ubuntu-latest needs cache: true + cache-dependency-path.
+        s = re.sub(
+            r'(go-version-file:\s*apps/api/go\.mod\n\s*)cache:\s*false',
+            r'\1cache: true',
+            s,
+        )
         if 'go-version-file: apps/api/go.mod' in s and 'cache-dependency-path:' not in s:
             s = re.sub(
                 r'(go-version-file:\s*apps/api/go\.mod\n\s*cache:\s*true)',
@@ -382,6 +388,7 @@ for dirpath, dirnames, filenames in os.walk(root):
             continue
         updated = content
         updated = updated.replace("agpprastyo/streampulse-mvp", "agpprastyo/kinetiq")
+        updated = updated.replace("agpprastyo/kinetiq-cloud", "agpprastyo/kinetiq")
         updated = updated.replace("TILIK", "KINETIQ")
         updated = updated.replace("Tilik", "Kinetiq")
         updated = updated.replace("tilik", "kinetiq")

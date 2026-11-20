@@ -1,7 +1,7 @@
-# Tilik (ex-StreamPulse): Product Audit & E2E SaaS Master Roadmap
+# Kinetiq (ex-Kinetiq): Product Audit & E2E SaaS Master Roadmap
 **Role:** Principal Product Manager (B2B DevTools & Open-Core SaaS)  
-**Brand Identity:** **Tilik** *(Jawa/Indonesia: Mengamati dengan teliti, menengok, menginspeksi)*  
-**SDK & Key Identity:** `@tilik/sdk` | `tilik.track()` | API Key Prefix: `tlk_live_<prefix>_<secret>`  
+**Brand Identity:** **Kinetiq** *(Jawa/Indonesia: Mengamati dengan teliti, menengok, menginspeksi)*  
+**SDK & Key Identity:** `@kinetiq/sdk` | `kinetiq.track()` | API Key Prefix: `tlk_live_<prefix>_<secret>`  
 **Target Business Model:** Dual-Distribution (**100% Feature-Complete Open-Source Self-Hosted** + **Managed Cloud SaaS**)  
 **Last Updated:** 2026-10-23
 
@@ -12,12 +12,12 @@
 | Fase | Fokus Utama | Status | Progress |
 | :--- | :--- | :---: | :---: |
 | **Fase 0** | Core UX Remediation, Soft-Emerald Bento Redesign, 3-Tier Navigation, Profile & Project Settings Overhaul | ✅ **SELESAI** | **100%** |
-| **Fase 1** | Full SDK Rebrand (`@tilik/sdk`), Bilingual Commercial Landing Page (ID/EN) & 1-Click Self-Hosted Docker | ✅ **SELESAI** | **100%** |
+| **Fase 1** | Full SDK Rebrand (`@kinetiq/sdk`), Bilingual Commercial Landing Page (ID/EN) & 1-Click Self-Hosted Docker | ✅ **SELESAI** | **100%** |
 | **Fase 2** | Better-Auth 5 Plugins, Multi-Tenant Workspace/Project RBAC Invites & Transactional Mailer | ✅ **SELESAI** | **100%** |
 | **Fase 3** | End-to-End Alerting Engine (Slack/Discord/Telegram/Webhook) & Real-Time Onboarding Detector | ✅ **SELESAI** | **100%** |
 | **Fase 4** | Cloud Monetization — Polymorphic Payment Gateway (Midtrans/Xendit + Stripe) & Redis Quota Enforcement | ✅ **SELESAI** | **100%** |
 | **Fase 5** | Resilience Backoffice, DLQ Inspector & 1-Click Replay Engine, PostgreSQL BRIN & Redis Stream Trimming | ✅ **SELESAI** | **100%** |
-| **Fase 6** | Tilik Mission Control — Dedicated `/ops` Portal, Multi-Staff Roles, Granular RBAC Permissions & Audit Logs | ✅ **SELESAI** | **100%** |
+| **Fase 6** | Kinetiq Mission Control — Dedicated `/ops` Portal, Multi-Staff Roles, Granular RBAC Permissions & Audit Logs | ✅ **SELESAI** | **100%** |
 | **Fase 7** | Platform Support Excellence — Live User Impersonation & Emergency 2FA Account Recovery | ✅ **SELESAI** | **100%** |
 | **Fase 8** | Advanced Product Analytics — User Retention Heatmap & N-Day/N-Week Cohort Matrix | ✅ **SELESAI** | **100%** |
 | **Fase 9** | Custom Dashboard Insights & Saved Charts (Widget Builder) | ✅ **SELESAI** | **100%** |
@@ -52,8 +52,8 @@
 
 ## ✅ Fase 1: Full SDK Rebrand, Bilingual Commercial Landing Page (ID/EN) & 1-Click Self-Hosted Docker *(100% SELESAI)*
 
-- [x] **API Key Generator `tlk_live_` & Web UI Rebrand ke Tilik**
-- [x] **1. Rebrand Package SDK (`packages/sdk`) menjadi `@tilik/sdk`** (`Tilik` / `TilikClient` dengan metode `track()`, `identify()`, `flush()`, serta backward-compatibility alias `StreamPulseClient`)
+- [x] **API Key Generator `tlk_live_` & Web UI Rebrand ke Kinetiq**
+- [x] **1. Rebrand Package SDK (`packages/sdk`) menjadi `@kinetiq/sdk`** (`Kinetiq` / `KinetiqClient` dengan metode `track()`, `identify()`, `flush()`, serta backward-compatibility alias `KinetiqClient`)
 - [x] **2. High-Converting Bilingual Landing Page (`apps/web/src/routes/+page.svelte`)** (Bahasa Indonesia & English + Simulasi Live Event Interaktif + Toggle Harga IDR/USD)
 - [x] **3. 1-Click Self-Hosted Docker Compose (`docker-compose.selfhost.yml` + `apps/api/Dockerfile`, `apps/auth/Dockerfile`, `apps/web/Dockerfile`)**
 
@@ -78,7 +78,7 @@
 ## ✅ Fase 3: End-to-End Alerting Engine & Real-Time Onboarding *(100% SELESAI)*
 
 - [x] **1. Multi-Channel Alerting Engine (`apps/api/internal/alerting`)**:
-  - Multi-channel notification dispatcher untuk Slack (`mrkdwn` blocks), Discord (`rich embeds`), Telegram Bot (`Markdown parse_mode`), dan Custom Webhook (`X-Tilik-Signature` & `X-StreamPulse-Signature` HMAC SHA-256).
+  - Multi-channel notification dispatcher untuk Slack (`mrkdwn` blocks), Discord (`rich embeds`), Telegram Bot (`Markdown parse_mode`), dan Custom Webhook (`X-Kinetiq-Signature` & `X-Kinetiq-Signature` HMAC SHA-256).
   - Background sliding-window threshold evaluation & cooldown suppression di worker consumer.
   - CRUD API & Test Dispatch endpoint (`/api/v1/projects/:projectID/alerts`).
   - Web UI Settings Alert Rules table & interactive modal di `/app/projects/[projectId]/settings`.
@@ -116,7 +116,7 @@
 
 ---
 
-## ✅ Fase 6: Tilik Mission Control & Dedicated Platform Ops (`/ops`) *(100% SELESAI)*
+## ✅ Fase 6: Kinetiq Mission Control & Dedicated Platform Ops (`/ops`) *(100% SELESAI)*
 
 Pusat kendali operasional platform yang diisolasi secara ketat di portal `/ops` dengan dukungan multi-staff roles dan granular CRUD permissions:
 
@@ -334,7 +334,7 @@ Mencegah hilangnya event di browser saat terjadi network drop atau penutupan tab
 Rebranding menyeluruh ke nama **Kinetiq** dan restrukturisasi dokumentasi (`apps/docs`) agar memisahkan secara ketat panduan **Self-Hosted Community Edition** dengan kapabilitas **Managed Cloud Platform**:
 
 - [ ] **1. Project Rebranding to Kinetiq**:
-  - Rebranding identitas nama aplikasi dari `streampulse` / `tilik` menjadi **`Kinetiq`** (Open-Source Real-Time Event Telemetry & Product Analytics Engine).
+  - Rebranding identitas nama aplikasi dari `kinetiq` / `kinetiq` menjadi **`Kinetiq`** (Open-Source Real-Time Event Telemetry & Product Analytics Engine).
   - Clean rebrand SDK murni menjadi `@kinetiq/sdk` (clean cutover, tanpa backward compatibility alias).
 - [ ] **2. Documentation Taxonomy Decoupling (`apps/docs`)**:
   - Pemisahan navigasi Astro Starlight:

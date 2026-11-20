@@ -1,6 +1,6 @@
 ---
 title: Environment Variables
-description: Complete reference of configuration variables across all Tilik services.
+description: Complete reference of configuration variables across all Kinetiq services.
 ---
 
 Complete reference of environment configuration variables:

@@ -1,6 +1,6 @@
 # Panduan Alur Kerja Audit & Verifikasi Keamanan (Security Workflow)
 
-Dokumen ini adalah panduan standar audit dan verifikasi keamanan (Security & Threat Verification) pada platform **Tilik (`streampulse-mvp`)**. Tujuannya adalah memastikan setiap endpoint, komponen frontend, dan mekanisme multi-tenancy aman dari kerentanan kritis sesuai standar industri **OWASP Top 10**.
+Dokumen ini adalah panduan standar audit dan verifikasi keamanan (Security & Threat Verification) pada platform **Kinetiq (`kinetiq-cloud`)**. Tujuannya adalah memastikan setiap endpoint, komponen frontend, dan mekanisme multi-tenancy aman dari kerentanan kritis sesuai standar industri **OWASP Top 10**.
 
 ---
 

@@ -11,7 +11,7 @@ Fitur **Alerting Engine**  memungkinkan tim teknis dan produk memantau kondisi k
 
 ## 1. Jenis Aturan Peringatan (Alert Rules)
 
-Tilik mendukung evaluasi berkala untuk kondisi-kondisi berikut:
+Kinetiq mendukung evaluasi berkala untuk kondisi-kondisi berikut:
 1. **Event Count Spike / Drop**: Memicu peringatan jika volume event tertentu melebihi atau turun di bawah batas normal dalam jangka waktu tertentu (misal: `error_occurred > 50 dalam 5 menit`).
 2. **Unique User Threshold**: Memantau lonjakan jumlah pengguna unik.
 3. **Real-Time Onboarding Detector**: Mendeteksi saat pengguna baru berhasil mengirimkan event pertama (`first_event_received`) untuk keperluan verifikasi integrasi.

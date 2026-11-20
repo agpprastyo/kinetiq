@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS project_storage_sync (
     region VARCHAR(64) NOT NULL DEFAULT 'us-east-1',
     access_key_id TEXT NOT NULL,
     secret_access_key TEXT NOT NULL,
-    prefix_path TEXT NOT NULL DEFAULT 'tilik-events',
+    prefix_path TEXT NOT NULL DEFAULT 'kinetiq-events',
     frequency VARCHAR(32) NOT NULL DEFAULT 'daily', -- 'hourly', 'daily'
     is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     last_sync_at TIMESTAMPTZ DEFAULT NULL,

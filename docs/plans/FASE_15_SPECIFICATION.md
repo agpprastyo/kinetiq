@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary & Objective
 
-Saat ini, Tilik menyediakan agregasi tingkat makro (Total Events, Top Events, Funnel Conversion, Cohort Retention Heatmap, dan Custom Insights). Namun, tim produk, customer success, dan tim support memerlukan visibilitas tingkat mikro (360-degree user level view) untuk:
+Saat ini, Kinetiq menyediakan agregasi tingkat makro (Total Events, Top Events, Funnel Conversion, Cohort Retention Heatmap, dan Custom Insights). Namun, tim produk, customer success, dan tim support memerlukan visibilitas tingkat mikro (360-degree user level view) untuk:
 1. Memahami alur perjalanan spesifik dari seorang pengguna (*user journey*).
 2. Melakukan audit bug atau komplain pelanggan (*"Mengapa transaksi user X gagal kemarin?"*).
 3. Mengidentifikasi akun bernilai tinggi (*Power Users*) berdasarkan aktivitas dan atribut profil.

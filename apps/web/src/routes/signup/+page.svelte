@@ -68,7 +68,7 @@
 </script>
 
 <svelte:head>
-  <title>Create Workspace — Tilik</title>
+  <title>Create Workspace — Kinetiq</title>
 </svelte:head>
 
 <AuthShell

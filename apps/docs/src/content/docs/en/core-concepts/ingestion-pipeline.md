@@ -3,7 +3,7 @@ title: Ingestion Pipeline & Redis Streams
 description: High-throughput in-memory buffering using Redis Streams.
 ---
 
-Tilik decouples ingestion traffic from relational database storage using Redis Streams.
+Kinetiq decouples ingestion traffic from relational database storage using Redis Streams.
 
 ## Ingestion Architecture
 

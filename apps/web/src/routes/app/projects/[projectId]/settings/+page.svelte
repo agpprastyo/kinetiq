@@ -101,7 +101,7 @@
   let storageRegion = $state("us-east-1");
   let storageAccessKeyId = $state("");
   let storageSecretAccessKey = $state("");
-  let storagePrefixPath = $state("tilik-events");
+  let storagePrefixPath = $state("kinetiq-events");
   let storageFrequency = $state<"hourly" | "daily">("daily");
   let storageIsEnabled = $state(true);
   let savingStorage = $state(false);
@@ -152,7 +152,7 @@
         storageRegion = sync.region || "us-east-1";
         storageAccessKeyId = sync.access_key_id || "";
         storageSecretAccessKey = sync.secret_access_key || "";
-        storagePrefixPath = sync.prefix_path || "tilik-events";
+        storagePrefixPath = sync.prefix_path || "kinetiq-events";
         storageFrequency = sync.frequency || "daily";
         storageIsEnabled = sync.is_enabled ?? true;
       }
@@ -225,7 +225,7 @@
         region: storageRegion.trim() || "us-east-1",
         access_key_id: storageAccessKeyId.trim(),
         secret_access_key: storageSecretAccessKey.trim(),
-        prefix_path: storagePrefixPath.trim() || "tilik-events",
+        prefix_path: storagePrefixPath.trim() || "kinetiq-events",
         frequency: storageFrequency,
         is_enabled: storageIsEnabled,
       });
@@ -531,7 +531,7 @@
 </script>
 
 <svelte:head>
-  <title>{project ? `${project.name} Settings` : "Project Settings"} — Tilik</title>
+  <title>{project ? `${project.name} Settings` : "Project Settings"} — Kinetiq</title>
 </svelte:head>
 
 <div class="space-y-6 w-full">
@@ -1129,7 +1129,7 @@
                 id="storagePrefixPath"
                 type="text"
                 bind:value={storagePrefixPath}
-                placeholder="tilik-events"
+                placeholder="kinetiq-events"
                 class="w-full px-3.5 py-2.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
               />
             </div>
