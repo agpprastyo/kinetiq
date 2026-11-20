@@ -12,7 +12,11 @@ fail() { echo "  FAIL: $1" >&2; exit 1; }
 echo "=== Test Suite: sync-to-public.sh & leak-scan.sh ==="
 
 echo "[1/5] Running sync-to-public.sh dry-run into $STAGING..."
+UNTRACKED="$ROOT/untracked-sync-probe.tmp"
+echo probe > "$UNTRACKED"
+trap 'rm -rf "$TMP_BASE" "$UNTRACKED"' EXIT
 bash "$ROOT/scripts/sync-to-public.sh" --version v0.0.0-test --staging-dir "$STAGING"
+[[ ! -e "$STAGING/untracked-sync-probe.tmp" ]] || fail "untracked file leaked into export"
 pass "sync-to-public.sh dry-run exited 0 and passed all local gates"
 
 echo "[2/5] Verifying public overlay assets..."

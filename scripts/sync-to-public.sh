@@ -124,7 +124,9 @@ cleanup() {
 trap cleanup EXIT
 
 echo "==> [1/7] Exporting source tree to staging..."
+# Only git-tracked files: untracked local scratch files must never reach the public repo.
 rsync -a \
+  --exclude-from=<(git -C "$SRC_DIR" ls-files --others --exclude-standard | sed 's#^#/#') \
   --exclude='.git' \
   --exclude='node_modules' \
   --exclude='.next' \
