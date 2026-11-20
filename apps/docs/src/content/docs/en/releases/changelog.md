@@ -7,6 +7,21 @@ This document tracks all versioned releases of Kinetiq adhering to **[Semantic V
 
 ---
 
+## [Unreleased]
+### 🧰 Self-Hosted Ops: OTel, Installer, Data Lifecycle, Setup Wizard & Doctor (Phases 24, 27, 30, #144 & #146)
+
+#### Added
+- **OpenTelemetry & Monitoring (Phase 24, Issue #93 / PR #141)**: Opt-in OTel configuration, `http_request_duration_seconds` latency histogram (p95/p99), `/metrics` protection via `METRICS_AUTH_TOKEN`, and a Grafana dashboard. See [OpenTelemetry & Metrics](/en/getting-started/opentelemetry/).
+- **Self-Hosted Deployment & Operations (Phase 27, Issue #99 / PR #143)**: `install.sh` installer, air-gapped bundle, Caddy TLS profile, container healthchecks, and `kinetiq backup/restore`. See [1-Click Installer & Air-Gapped](/en/getting-started/installer-and-airgap/).
+- **Data Lifecycle (Phase 30, Issue #102 / PR #151)**: Per-project retention API & CLI, GDPR delete/pseudonymize, PostHog/Mixpanel import, TimescaleDB compression. See [Data Lifecycle](/en/getting-started/data-lifecycle/).
+- **First-Run Setup Wizard (Issue #144 / PR #167)**: `/setup` wizard for the first superadmin & workspace. See [Setup Wizard](/en/getting-started/setup-wizard/).
+- **`kinetiq doctor` (Issue #146 / PR #163)**: Preflight & health diagnostics with `--json`. See [kinetiq doctor](/en/getting-started/doctor/).
+
+#### Security
+- Retention & GDPR endpoints now enforce project ownership (owner/admin) (PR #165).
+
+---
+
 ## [v0.6.0] — 2026-11-19
 ### 🏗️ Self-Hosted HA, Observability/DR & Safe Upgrade (Phases 28, 31 & #145)
 

@@ -7,6 +7,21 @@ Dokumen ini mencatat seluruh perubahan rilis resmi proyek Kinetiq berdasarkan st
 
 ---
 
+## [Unreleased]
+### 🧰 Operasi Self-Hosted: OTel, Installer, Siklus Data, Setup Wizard & Doctor (Fase 24, 27, 30, #144 & #146)
+
+#### Added
+- **OpenTelemetry & Monitoring (Fase 24, Issue #93 / PR #141)**: Konfigurasi OTel opt-in, histogram latensi `http_request_duration_seconds` (p95/p99), proteksi `/metrics` via `METRICS_AUTH_TOKEN`, dan dashboard Grafana. Lihat [OpenTelemetry & Metrik](/getting-started/opentelemetry/).
+- **Deployment & Operasi Self-Hosted (Fase 27, Issue #99 / PR #143)**: Installer `install.sh`, bundle air-gapped, profil TLS Caddy, healthcheck container, serta `kinetiq backup/restore`. Lihat [Installer 1-Klik & Air-Gapped](/getting-started/installer-and-airgap/).
+- **Siklus Hidup Data (Fase 30, Issue #102 / PR #151)**: API & CLI retensi per proyek, penghapusan/pseudonimisasi GDPR, impor PostHog/Mixpanel, kompresi TimescaleDB. Lihat [Siklus Hidup Data](/getting-started/data-lifecycle/).
+- **Setup Wizard Pertama (Issue #144 / PR #167)**: Wizard `/setup` untuk superadmin & workspace pertama. Lihat [Setup Wizard](/getting-started/setup-wizard/).
+- **`kinetiq doctor` (Issue #146 / PR #163)**: Diagnostik preflight & kesehatan dengan `--json`. Lihat [kinetiq doctor](/getting-started/doctor/).
+
+#### Security
+- Endpoint retensi & GDPR kini memvalidasi kepemilikan proyek (owner/admin) (PR #165).
+
+---
+
 ## [v0.6.0] — 2026-11-19
 ### 🏗️ Self-Hosted HA, Observability/DR & Safe Upgrade (Fase 28, 31 & #145)
 

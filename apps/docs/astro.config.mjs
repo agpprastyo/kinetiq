@@ -45,6 +45,11 @@ export default defineConfig({
             { label: 'High Availability (Sentinel, HA & Helm)', translations: { en: 'High Availability (Sentinel, HA & Helm)' }, slug: 'getting-started/high-availability' },
             { label: 'Monitoring, Backup & DR', translations: { en: 'Monitoring, Backup & DR' }, slug: 'getting-started/observability-and-dr' },
             { label: 'Upgrade In-Place (kinetiq upgrade)', translations: { en: 'In-Place Upgrade (kinetiq upgrade)' }, slug: 'getting-started/upgrade' },
+            { label: 'Installer 1-Klik & Air-Gapped', translations: { en: '1-Click Installer & Air-Gapped' }, slug: 'getting-started/installer-and-airgap' },
+            { label: 'Setup Wizard Pertama (/setup)', translations: { en: 'First-Run Setup Wizard (/setup)' }, slug: 'getting-started/setup-wizard' },
+            { label: 'Diagnostik (kinetiq doctor)', translations: { en: 'Diagnostics (kinetiq doctor)' }, slug: 'getting-started/doctor' },
+            { label: 'OpenTelemetry & Metrik', translations: { en: 'OpenTelemetry & Metrics' }, slug: 'getting-started/opentelemetry' },
+            { label: 'Siklus Hidup Data (Retensi & GDPR)', translations: { en: 'Data Lifecycle (Retention & GDPR)' }, slug: 'getting-started/data-lifecycle' },
           ],
         },
         {

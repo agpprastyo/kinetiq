@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [Unreleased]
+
+### Added
+- **OpenTelemetry Instrumentation & Monitoring Stack (Fase 24 — #93, PR #141)**:
+  - Opt-in OTel config (`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `OTEL_TRACES_SAMPLER_ARG`).
+  - `http_request_duration_seconds` histogram for p95/p99; `/metrics` Bearer protection via `METRICS_AUTH_TOKEN`.
+  - Grafana dashboard `deploy/monitoring/grafana/kinetiq-overview.json` with provisioned Prometheus datasource.
+- **Self-Hosted Deployment & Operations (Fase 27 — #99, PR #143)**:
+  - `scripts/install.sh` 1-click installer (Docker/Podman detection, disk/RAM/port preflight, `--offline <bundle>`).
+  - Air-gapped bundle `scripts/export-offline-bundle.sh` with SHA-256 manifest; Caddy TLS profile `deploy/tls/`; `docker-compose.healthcheck.yml`.
+  - `kinetiq backup` / `kinetiq restore` CLI (`.env` archive + checksum validation).
+- **Self-Hosted Data Lifecycle (Fase 30 — #102, PR #151, #165)**:
+  - Per-project retention API (`/api/v1/projects/:projectID/retention`, `/preview`, `/run`) and `kinetiq retention preview|run`.
+  - GDPR delete/pseudonymize `DELETE /api/v1/projects/:projectID/compliance/users/:distinctID?mode=delete|pseudonymize` with audit log.
+  - `kinetiq import posthog|mixpanel` idempotent JSONL importer, `kinetiq vacuum`, TimescaleDB compression policy.
+- **First-Run Setup Wizard (#144, PR #167)**: `/setup` stepper UI and Auth endpoints `GET /api/v1/setup/status`, `POST /api/v1/setup` (locked with `403` once any user exists).
+- **`kinetiq doctor` Diagnostics (#146, PR #163)**: env, RAM/disk, container engine, ports, PostgreSQL/TimescaleDB/migrations, Redis stream, Auth health, and TLS expiry checks with `PASS`/`WARN`/`FAIL`, remediation hints, and `--json`.
+
+### Security
+- Retention and GDPR deletion endpoints enforce project ownership (owner/admin) and return `404` for inaccessible projects (PR #165).
+
+---
+
 ## [v0.6.0] — 2026-11-19
 
 ### Added
