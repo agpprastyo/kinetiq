@@ -42,6 +42,9 @@ export default defineConfig({
             { label: 'Instalasi & Self-Hosting', translations: { en: 'Self-Hosting & Deployment' }, slug: 'getting-started/self-hosting' },
             { label: 'Konfigurasi Environment', translations: { en: 'Environment Variables' }, slug: 'getting-started/configuration' },
             { label: 'Database Scaling & Read Replica', translations: { en: 'Database Scaling & Read Replicas' }, slug: 'getting-started/database-scaling' },
+            { label: 'High Availability (Sentinel, HA & Helm)', translations: { en: 'High Availability (Sentinel, HA & Helm)' }, slug: 'getting-started/high-availability' },
+            { label: 'Monitoring, Backup & DR', translations: { en: 'Monitoring, Backup & DR' }, slug: 'getting-started/observability-and-dr' },
+            { label: 'Upgrade In-Place (kinetiq upgrade)', translations: { en: 'In-Place Upgrade (kinetiq upgrade)' }, slug: 'getting-started/upgrade' },
           ],
         },
         {

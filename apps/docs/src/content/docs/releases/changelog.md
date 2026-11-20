@@ -7,6 +7,16 @@ Dokumen ini mencatat seluruh perubahan rilis resmi proyek Kinetiq berdasarkan st
 
 ---
 
+## [v0.6.0] — 2026-11-19
+### 🏗️ Self-Hosted HA, Observability/DR & Safe Upgrade (Fase 28, 31 & #145)
+
+#### Added
+- **Skalabilitas & High Availability Self-Hosted (Fase 28, Issue #100 / PR #164)**: Klien Redis Sentinel opsional (`REDIS_SENTINEL_ADDRS`, `REDIS_SENTINEL_MASTER`), stack referensi `deploy/ha/docker-compose.ha.yml` (replika PostgreSQL, Redis + 3 Sentinel, 2x api/worker), dan Helm chart `deploy/helm/kinetiq` (HPA, PDB, anti-affinity). Lihat [High Availability](/getting-started/high-availability/).
+- **Observability & Otomasi Backup (Fase 31, Issue #103 / PR #162)**: Stack Prometheus/Alertmanager/Grafana dengan aturan alert, backup terjadwal & skrip `backup-postgres.sh` / `restore-postgres.sh` (checksum SHA-256, S3/R2/GCS), serta runbook DR & insiden. Lihat [Monitoring, Backup & DR](/getting-started/observability-and-dr/).
+- **Upgrade In-Place Aman (Issue #145 / PR #166)**: `kinetiq upgrade` dengan `--dry-run`, snapshot pra-migrasi (`pg_dump` + `.env`), verifikasi `/healthz` & `/readyz`, dan rollback otomatis. Lihat [Upgrade](/getting-started/upgrade/).
+
+---
+
 ## [v0.5.0] — 2026-11-19
 ### 🔌 Extensibility Webhooks & Enterprise Auth (Fase 26 & 29)
 

@@ -7,6 +7,16 @@ This document tracks all versioned releases of Kinetiq adhering to **[Semantic V
 
 ---
 
+## [v0.6.0] — 2026-11-19
+### 🏗️ Self-Hosted HA, Observability/DR & Safe Upgrade (Phases 28, 31 & #145)
+
+#### Added
+- **Self-Hosted Scalability & High Availability (Phase 28, Issue #100 / PR #164)**: Optional Redis Sentinel client (`REDIS_SENTINEL_ADDRS`, `REDIS_SENTINEL_MASTER`), reference stack `deploy/ha/docker-compose.ha.yml` (PostgreSQL replica, Redis + 3 Sentinels, 2x api/worker), and Helm chart `deploy/helm/kinetiq` (HPA, PDB, anti-affinity). See [High Availability](/en/getting-started/high-availability/).
+- **Observability & Backup Automation (Phase 31, Issue #103 / PR #162)**: Prometheus/Alertmanager/Grafana stack with alert rules, scheduled backups and `backup-postgres.sh` / `restore-postgres.sh` scripts (SHA-256 checksums, S3/R2/GCS), plus the DR & incident runbook. See [Monitoring, Backup & DR](/en/getting-started/observability-and-dr/).
+- **Safe In-Place Upgrade (Issue #145 / PR #166)**: `kinetiq upgrade` with `--dry-run`, pre-migration snapshot (`pg_dump` + `.env`), `/healthz` & `/readyz` verification, and automatic rollback. See [Upgrade](/en/getting-started/upgrade/).
+
+---
+
 ## [v0.5.0] — 2026-11-19
 ### 🔌 Extensibility Webhooks & Enterprise Auth (Phases 26 & 29)
 

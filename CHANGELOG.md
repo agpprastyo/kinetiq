@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [v0.6.0] — 2026-11-19
+
+### Added
+- **Self-Hosted Scalability & High Availability (Fase 28 — #100, PR #164)**:
+  - Optional Redis Sentinel failover client (`REDIS_SENTINEL_ADDRS`, `REDIS_SENTINEL_MASTER`); DB/credentials still read from `REDIS_URL`.
+  - Reference HA stack `deploy/ha/docker-compose.ha.yml` (Postgres primary + streaming replica, Redis master/replica + 3 Sentinels, 2x api, 2x worker).
+  - Helm chart `deploy/helm/kinetiq` with HPA, PodDisruptionBudgets, pod anti-affinity, and `existingSecret` credentials.
+- **Self-Hosted Observability & Backup Automation (Fase 31 — #103, PR #162)**:
+  - Monitoring stack `deploy/monitoring/docker-compose.monitoring.yml` (Prometheus, Alertmanager, Grafana, node/postgres/redis exporters) with alert rules and `kinetiq_degraded_mode` gauge.
+  - Scheduled backups (`deploy/backup/docker-compose.backup.yml`), `scripts/backup-postgres.sh` / `scripts/restore-postgres.sh` with SHA-256 checksums, S3/R2/GCS upload, and retention.
+  - DR & incident runbook `docs/runbooks/SELF_HOSTED_DR_AND_INCIDENT_RUNBOOK.md`.
+- **Safe In-Place Upgrade Runner (#145, PR #166)**:
+  - `kinetiq upgrade [--dry-run] [--skip-health]`: pre-migration `pg_dump` + `.env` snapshot, `/healthz` + `/readyz` verification, automatic down-migration rollback with `pg_restore` guidance.
+
+---
+
 ## [v0.5.0] — 2026-11-19
 
 ### Added
