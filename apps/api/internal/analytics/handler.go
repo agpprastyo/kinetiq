@@ -365,20 +365,9 @@ func (h *Handler) ListUsers(c *fiber.Ctx) error {
 	}
 
 	search := strings.TrimSpace(c.Query("search"))
-	limit := 50
-	if l := c.Query("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
-			limit = parsed
-		}
-	}
-	offset := 0
-	if o := c.Query("offset"); o != "" {
-		if parsed, err := strconv.Atoi(o); err == nil && parsed >= 0 {
-			offset = parsed
-		}
-	}
+	params := response.ParseOffsetParams(c, true)
 
-	users, err := h.analyticsService.ListUsers(c.UserContext(), projectID, search, limit, offset)
+	users, total, err := h.analyticsService.ListUsers(c.UserContext(), projectID, search, params.Limit, params.Offset)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.ErrorContext(c.UserContext(), "failed to list analytics users", slog.String("error", err.Error()))
@@ -386,7 +375,7 @@ func (h *Handler) ListUsers(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
 	}
 
-	return response.Success(c, fiber.StatusOK, users)
+	return response.Success(c, fiber.StatusOK, response.Paginated(users, params, total))
 }
 
 func (h *Handler) GetUserTimeline(c *fiber.Ctx) error {
@@ -400,21 +389,22 @@ func (h *Handler) GetUserTimeline(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Missing distinctId parameter")
 	}
 
-	limit := 100
-	if l := c.Query("limit"); l != "" {
-		if parsed, err := strconv.Atoi(l); err == nil && parsed > 0 {
-			limit = parsed
-		}
+	params, err := response.ParseCursorParams(c, timelineDefaultLimit, timelineMaxLimit)
+	if err != nil {
+		return response.InvalidCursor(c)
 	}
 
 	var before *time.Time
-	if b := c.Query("before"); b != "" {
-		if parsed, err := time.Parse(time.RFC3339, b); err == nil {
-			before = &parsed
+	if params.Cursor == nil {
+		if b := c.Query("before"); b != "" {
+			if parsed, perr := time.Parse(time.RFC3339, b); perr == nil {
+				slog.Warn("deprecated query param 'before'; use 'cursor'", slog.String("path", c.Path()))
+				before = &parsed
+			}
 		}
 	}
 
-	timeline, err := h.analyticsService.GetUserTimeline(c.UserContext(), projectID, distinctID, limit, before)
+	timeline, hasMore, err := h.analyticsService.GetUserTimeline(c.UserContext(), projectID, distinctID, params.Limit, params.Cursor, before)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.ErrorContext(c.UserContext(), "failed to get user timeline", slog.String("error", err.Error()))
@@ -422,7 +412,11 @@ func (h *Handler) GetUserTimeline(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
 	}
 
-	return response.Success(c, fiber.StatusOK, timeline)
+	var last *response.Cursor
+	if n := len(timeline); n > 0 {
+		last = &response.Cursor{T: timeline[n-1].OccurredAt, ID: timeline[n-1].EventID}
+	}
+	return response.Success(c, fiber.StatusOK, response.CursorPaginated(timeline, params.Limit, last, hasMore))
 }
 
 // GetSessions godoc

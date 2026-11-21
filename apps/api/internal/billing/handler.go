@@ -65,16 +65,13 @@ func (h *Handler) ListTransactions(c *fiber.Ctx) error {
 	}
 
 	orgID := c.Query("organization_id")
-	txs, err := h.paymentService.ListTransactions(ctx, userID, orgID)
+	params := response.ParseOffsetParams(c, false)
+	txs, total, err := h.paymentService.ListTransactions(ctx, userID, orgID, params.Limit, params.Offset)
 	if err != nil {
 		return response.Error(c, fiber.StatusInternalServerError, "FETCH_FAILED", "Failed to retrieve transactions")
 	}
 
-	if txs == nil {
-		txs = []Transaction{}
-	}
-
-	return response.Success(c, fiber.StatusOK, txs)
+	return response.Success(c, fiber.StatusOK, response.Paginated(txs, params, total))
 }
 
 // GetQuota returns current event quota and usage breakdown for a given project

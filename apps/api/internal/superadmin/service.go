@@ -14,12 +14,12 @@ var (
 
 type Service interface {
 	GetOverview(ctx context.Context) (*PlatformOverview, error)
-	ListTenants(ctx context.Context, limit, offset int) ([]TenantDetail, error)
+	ListTenants(ctx context.Context, limit, offset int) ([]TenantDetail, int64, error)
 	OverrideTenantQuota(ctx context.Context, actorID, actorEmail, orgID string, quota int64, plan, ip, ua string) error
 	SetProjectStatus(ctx context.Context, actorID, actorEmail, projectID, status, reason, ip, ua string) error
 	GetFinancials(ctx context.Context, limit int) (*FinancialSummary, error)
 	ReconcileTransaction(ctx context.Context, actorID, actorEmail, orderID, status, ip, ua string) error
-	ListAuditLogs(ctx context.Context, limit, offset int) ([]AuditLogEntry, error)
+	ListAuditLogs(ctx context.Context, limit, offset int) ([]AuditLogEntry, int64, error)
 }
 
 type service struct {
@@ -36,7 +36,7 @@ func (s *service) GetOverview(ctx context.Context) (*PlatformOverview, error) {
 	return s.repo.GetOverview(ctx)
 }
 
-func (s *service) ListTenants(ctx context.Context, limit, offset int) ([]TenantDetail, error) {
+func (s *service) ListTenants(ctx context.Context, limit, offset int) ([]TenantDetail, int64, error) {
 	return s.repo.ListTenants(ctx, limit, offset)
 }
 
@@ -138,6 +138,6 @@ func (s *service) ReconcileTransaction(ctx context.Context, actorID, actorEmail,
 	return nil
 }
 
-func (s *service) ListAuditLogs(ctx context.Context, limit, offset int) ([]AuditLogEntry, error) {
+func (s *service) ListAuditLogs(ctx context.Context, limit, offset int) ([]AuditLogEntry, int64, error) {
 	return s.repo.ListAuditLogs(ctx, limit, offset)
 }

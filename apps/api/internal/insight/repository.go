@@ -48,7 +48,7 @@ func (r *pgRepository) List(ctx context.Context, projectID uuid.UUID) ([]Project
 		SELECT id, project_id, title, chart_type, event_name, aggregation, property_key, created_at, updated_at
 		FROM project_insights
 		WHERE project_id = $1
-		ORDER BY created_at ASC;
+		ORDER BY created_at ASC, id ASC;
 	`
 	rows, err := r.pool.Query(ctx, query, projectID)
 	if err != nil {

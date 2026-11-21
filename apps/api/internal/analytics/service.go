@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	db "kinetiq/db/sqlc"
+	"kinetiq/internal/response"
 )
 
 type AnalyticsService struct {
@@ -372,117 +373,104 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 	}, nil
 }
 
-func (s *AnalyticsService) ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]UserExplorerItem, error) {
+func (s *AnalyticsService) ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]UserExplorerItem, int64, error) {
 	if limit <= 0 {
-		limit = 50
+		limit = response.DefaultPageLimit
 	}
-	if limit > 100 {
-		limit = 100
+	if limit > response.MaxPageLimit {
+		limit = response.MaxPageLimit
 	}
 	if offset < 0 {
 		offset = 0
 	}
 
-	var query string
-	var rows pgx.Rows
-	var err error
-
+	pattern := "%"
 	if search != "" {
-		query = `
-			SELECT distinct_id,
-			       COUNT(*) AS total_events,
-			       MIN(occurred_at) AS first_seen,
-			       MAX(occurred_at) AS last_active
-			FROM events
-			WHERE project_id = $1
-			  AND distinct_id IS NOT NULL
-			  AND distinct_id ILIKE $2
-			GROUP BY distinct_id
-			ORDER BY last_active DESC
-			LIMIT $3 OFFSET $4;
-		`
-		rows, err = s.pool.Query(ctx, query, projectID, "%"+search+"%", limit, offset)
-	} else {
-		query = `
-			SELECT distinct_id,
-			       COUNT(*) AS total_events,
-			       MIN(occurred_at) AS first_seen,
-			       MAX(occurred_at) AS last_active
-			FROM events
-			WHERE project_id = $1
-			  AND distinct_id IS NOT NULL
-			GROUP BY distinct_id
-			ORDER BY last_active DESC
-			LIMIT $2 OFFSET $3;
-		`
-		rows, err = s.pool.Query(ctx, query, projectID, limit, offset)
+		pattern = "%" + search + "%"
 	}
 
+	var total int64
+	if err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(DISTINCT distinct_id)
+		FROM events
+		WHERE project_id = $1
+		  AND distinct_id IS NOT NULL
+		  AND ($2 = '%' OR distinct_id ILIKE $2)
+	`, projectID, pattern).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("failed to count users: %w", err)
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		SELECT distinct_id,
+		       COUNT(*) AS total_events,
+		       MIN(occurred_at) AS first_seen,
+		       MAX(occurred_at) AS last_active
+		FROM events
+		WHERE project_id = $1
+		  AND distinct_id IS NOT NULL
+		  AND ($2 = '%' OR distinct_id ILIKE $2)
+		GROUP BY distinct_id
+		ORDER BY last_active DESC, distinct_id DESC
+		LIMIT $3 OFFSET $4;
+	`, projectID, pattern, limit, offset)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query users: %w", err)
+		return nil, 0, fmt.Errorf("failed to query users: %w", err)
 	}
 	defer rows.Close()
 
-	var users []UserExplorerItem
+	users := make([]UserExplorerItem, 0)
 	for rows.Next() {
 		var u UserExplorerItem
 		if err := rows.Scan(&u.DistinctID, &u.TotalEvents, &u.FirstSeen, &u.LastActive); err != nil {
-			return nil, fmt.Errorf("failed to scan user item: %w", err)
+			return nil, 0, fmt.Errorf("failed to scan user item: %w", err)
 		}
 		users = append(users, u)
 	}
-	return users, nil
+	return users, total, nil
 }
 
-func (s *AnalyticsService) GetUserTimeline(ctx context.Context, projectID uuid.UUID, distinctID string, limit int, before *time.Time) ([]UserTimelineItem, error) {
+// GetUserTimeline pages newest-first by keyset (occurred_at, event_id). The bool reports whether more rows exist.
+// A legacy `before` timestamp is honoured only when cursor is nil.
+func (s *AnalyticsService) GetUserTimeline(ctx context.Context, projectID uuid.UUID, distinctID string, limit int, cursor *response.Cursor, before *time.Time) ([]UserTimelineItem, bool, error) {
 	if limit <= 0 {
-		limit = 100
+		limit = timelineDefaultLimit
 	}
-	if limit > 200 {
-		limit = 200
+	if limit > timelineMaxLimit {
+		limit = timelineMaxLimit
 	}
 
-	var query string
 	var rows pgx.Rows
 	var err error
-
-	if before != nil && !before.IsZero() {
-		query = `
-			SELECT event_id, event_name, occurred_at, properties
-			FROM events
-			WHERE project_id = $1
-			  AND distinct_id = $2
-			  AND occurred_at < $3
-			ORDER BY occurred_at DESC
-			LIMIT $4;
-		`
-		rows, err = s.pool.Query(ctx, query, projectID, distinctID, *before, limit)
-	} else {
-		query = `
-			SELECT event_id, event_name, occurred_at, properties
-			FROM events
-			WHERE project_id = $1
-			  AND distinct_id = $2
-			ORDER BY occurred_at DESC
-			LIMIT $3;
-		`
-		rows, err = s.pool.Query(ctx, query, projectID, distinctID, limit)
+	const sel = `SELECT event_id, event_name, occurred_at, properties FROM events WHERE project_id = $1 AND distinct_id = $2`
+	switch {
+	case cursor != nil:
+		rows, err = s.pool.Query(ctx, sel+` AND (occurred_at, event_id) < ($3, $4) ORDER BY occurred_at DESC, event_id DESC LIMIT $5`,
+			projectID, distinctID, cursor.T, cursor.ID, limit+1)
+	case before != nil && !before.IsZero():
+		rows, err = s.pool.Query(ctx, sel+` AND occurred_at < $3 ORDER BY occurred_at DESC, event_id DESC LIMIT $4`,
+			projectID, distinctID, *before, limit+1)
+	default:
+		rows, err = s.pool.Query(ctx, sel+` ORDER BY occurred_at DESC, event_id DESC LIMIT $3`,
+			projectID, distinctID, limit+1)
 	}
-
 	if err != nil {
-		return nil, fmt.Errorf("failed to query user timeline: %w", err)
+		return nil, false, fmt.Errorf("failed to query user timeline: %w", err)
 	}
 	defer rows.Close()
 
-	var timeline []UserTimelineItem
+	timeline := make([]UserTimelineItem, 0, limit+1)
 	for rows.Next() {
 		var item UserTimelineItem
 		if err := rows.Scan(&item.EventID, &item.EventName, &item.OccurredAt, &item.Properties); err != nil {
-			return nil, fmt.Errorf("failed to scan timeline item: %w", err)
+			return nil, false, fmt.Errorf("failed to scan timeline item: %w", err)
 		}
 		timeline = append(timeline, item)
 	}
-	return timeline, nil
+	hasMore := len(timeline) > limit
+	if hasMore {
+		timeline = timeline[:limit]
+	}
+	return timeline, hasMore, nil
 }
 
 func (s *AnalyticsService) GetDeviceBreakdown(ctx context.Context, projectID uuid.UUID, from, to time.Time) ([]DeviceBreakdownItem, error) {

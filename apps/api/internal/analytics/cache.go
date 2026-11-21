@@ -13,6 +13,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"kinetiq/internal/observability"
+	"kinetiq/internal/response"
 )
 
 type CachedAnalyticsService struct {
@@ -205,12 +206,12 @@ func (c *CachedAnalyticsService) GetRetention(ctx context.Context, projectID uui
 	return resp, nil
 }
 
-func (c *CachedAnalyticsService) ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]UserExplorerItem, error) {
+func (c *CachedAnalyticsService) ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]UserExplorerItem, int64, error) {
 	return c.underlying.ListUsers(ctx, projectID, search, limit, offset)
 }
 
-func (c *CachedAnalyticsService) GetUserTimeline(ctx context.Context, projectID uuid.UUID, distinctID string, limit int, before *time.Time) ([]UserTimelineItem, error) {
-	return c.underlying.GetUserTimeline(ctx, projectID, distinctID, limit, before)
+func (c *CachedAnalyticsService) GetUserTimeline(ctx context.Context, projectID uuid.UUID, distinctID string, limit int, cursor *response.Cursor, before *time.Time) ([]UserTimelineItem, bool, error) {
+	return c.underlying.GetUserTimeline(ctx, projectID, distinctID, limit, cursor, before)
 }
 
 func (c *CachedAnalyticsService) GetDeviceBreakdown(ctx context.Context, projectID uuid.UUID, from, to time.Time) ([]DeviceBreakdownItem, error) {

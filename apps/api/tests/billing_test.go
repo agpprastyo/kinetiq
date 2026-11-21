@@ -232,11 +232,16 @@ func TestBillingAndQuotaEnforcement(t *testing.T) {
 		}
 
 		var txList struct {
-			Data []billing.Transaction `json:"data"`
+			Data struct {
+				Items      []billing.Transaction `json:"items"`
+				Pagination struct {
+					Total int64 `json:"total"`
+				} `json:"pagination"`
+			} `json:"data"`
 		}
 		_ = json.NewDecoder(txResp.Body).Decode(&txList)
 
-		if len(txList.Data) == 0 {
+		if len(txList.Data.Items) == 0 || txList.Data.Pagination.Total == 0 {
 			t.Errorf("expected at least 1 recorded transaction, got 0")
 		}
 	})

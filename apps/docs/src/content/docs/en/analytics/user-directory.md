@@ -35,15 +35,15 @@ From this view you can:
 ### 1. List Project Users
 
 ```http
-GET /api/v1/projects/:projectID/analytics/users?search=&limit=50&offset=0
+GET /api/v1/projects/:projectID/analytics/users?search=&page=1&limit=20
 ```
 
-Returns paginated unique users (`distinct_id`) with aggregate event counts and activity timestamps.
+Returns unique users (`distinct_id`) with aggregate event counts and activity timestamps as `{ items, pagination }` (offset pagination, see [Pagination](/api-reference/pagination/)).
 
 ### 2. Get User Activity Timeline
 
 ```http
-GET /api/v1/projects/:projectID/analytics/users/:distinctId/timeline?limit=50&offset=0
+GET /api/v1/projects/:projectID/analytics/users/:distinctId/timeline?limit=50&cursor=
 ```
 
-Returns chronological events recorded for the specified `distinctId` inside `:projectID`.
+Returns events (newest first) for `distinctId` inside `:projectID` as `{ items, pagination }` using cursor pagination (`next_cursor`, `has_more`).

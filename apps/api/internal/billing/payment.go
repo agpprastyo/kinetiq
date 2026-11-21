@@ -179,41 +179,38 @@ func (s *PaymentService) CreateCheckout(ctx context.Context, userID string, req 
 	}, nil
 }
 
-// ListTransactions retrieves recent transactions for an organization or user
-func (s *PaymentService) ListTransactions(ctx context.Context, userID string, orgID string) ([]Transaction, error) {
+// ListTransactions retrieves a page of transactions for an organization or user, plus the scoped total.
+func (s *PaymentService) ListTransactions(ctx context.Context, userID string, orgID string, limit, offset int) ([]Transaction, int64, error) {
 	if s.pool == nil {
-		return []Transaction{}, nil
+		return []Transaction{}, 0, nil
 	}
 
 	var rows []Transaction
-	var query string
-	var args []interface{}
-
+	where := "user_id = $1"
+	args := []interface{}{userID}
 	if orgID != "" {
-		query = `
-			SELECT id, organization_id, user_id, order_id, provider, plan,
-			       amount, currency, status, payment_url, metadata, created_at, updated_at
-			FROM payment_transactions
-			WHERE organization_id = $1 OR user_id = $2
-			ORDER BY created_at DESC
-			LIMIT 50
-		`
-		args = []interface{}{orgID, userID}
-	} else {
-		query = `
-			SELECT id, organization_id, user_id, order_id, provider, plan,
-			       amount, currency, status, payment_url, metadata, created_at, updated_at
-			FROM payment_transactions
-			WHERE user_id = $1
-			ORDER BY created_at DESC
-			LIMIT 50
-		`
-		args = []interface{}{userID}
+		where = "organization_id = $2 OR user_id = $1"
+		args = append(args, orgID)
 	}
+
+	var total int64
+	if err := s.pool.QueryRow(ctx, "SELECT COUNT(*) FROM payment_transactions WHERE "+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	query := fmt.Sprintf(`
+		SELECT id, organization_id, user_id, order_id, provider, plan,
+		       amount, currency, status, payment_url, metadata, created_at, updated_at
+		FROM payment_transactions
+		WHERE %s
+		ORDER BY created_at DESC, id DESC
+		LIMIT $%d OFFSET $%d
+	`, where, len(args)+1, len(args)+2)
+	args = append(args, limit, offset)
 
 	pgxRows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer pgxRows.Close()
 
@@ -230,7 +227,7 @@ func (s *PaymentService) ListTransactions(ctx context.Context, userID string, or
 		rows = append(rows, tx)
 	}
 
-	return rows, nil
+	return rows, total, nil
 }
 
 // ProcessMidtransWebhook processes and verifies asynchronous Midtrans IPN notifications

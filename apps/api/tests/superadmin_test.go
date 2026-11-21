@@ -252,22 +252,24 @@ func TestSuperadminMissionControl(t *testing.T) {
 
 		var auditBody struct {
 			Data struct {
-				Logs  []superadmin.AuditLogEntry `json:"logs"`
-				Count int                        `json:"count"`
+				Items      []superadmin.AuditLogEntry `json:"items"`
+				Pagination struct {
+					Total int64 `json:"total"`
+				} `json:"pagination"`
 			} `json:"data"`
 		}
 		if err := json.NewDecoder(auditResp.Body).Decode(&auditBody); err != nil {
 			t.Fatalf("failed to decode audit logs: %v", err)
 		}
 
-		if auditBody.Data.Count == 0 || len(auditBody.Data.Logs) == 0 {
-			t.Errorf("expected audit logs count > 0 after performing admin actions, got %d", auditBody.Data.Count)
+		if auditBody.Data.Pagination.Total == 0 || len(auditBody.Data.Items) == 0 {
+			t.Errorf("expected audit logs total > 0 after performing admin actions, got %d", auditBody.Data.Pagination.Total)
 		}
 
 		// Verify action presence
 		hasQuotaAudit := false
 		hasPauseAudit := false
-		for _, log := range auditBody.Data.Logs {
+		for _, log := range auditBody.Data.Items {
 			if log.Action == "TENANT_QUOTA_OVERRIDE" {
 				hasQuotaAudit = true
 			}

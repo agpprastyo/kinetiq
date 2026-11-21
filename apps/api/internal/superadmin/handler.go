@@ -35,13 +35,13 @@ func (h *Handler) GetOverview(c *fiber.Ctx) error {
 	return response.Success(c, fiber.StatusOK, overview)
 }
 
-// ListTenants returns all registered workspaces with quotas and usage metrics
+// ListTenants returns registered workspaces with quotas and usage metrics as {items, pagination}.
+// Legacy ?offset is still accepted (deprecated) when ?page is absent.
 func (h *Handler) ListTenants(c *fiber.Ctx) error {
 	ctx := c.UserContext()
-	limit, _ := strconv.Atoi(c.Query("limit", "50"))
-	offset, _ := strconv.Atoi(c.Query("offset", "0"))
+	params := response.ParseOffsetParams(c, true)
 
-	tenants, err := h.service.ListTenants(ctx, limit, offset)
+	tenants, total, err := h.service.ListTenants(ctx, params.Limit, params.Offset)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.ErrorContext(ctx, "failed to list tenants", slog.String("error", err.Error()))
@@ -49,12 +49,7 @@ func (h *Handler) ListTenants(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "TENANTS_FETCH_FAILED", "Failed to retrieve platform tenants")
 	}
 
-	return response.Success(c, fiber.StatusOK, fiber.Map{
-		"tenants": tenants,
-		"count":   len(tenants),
-		"offset":  offset,
-		"limit":   limit,
-	})
+	return response.Success(c, fiber.StatusOK, response.Paginated(tenants, params, total))
 }
 
 // OverrideQuota allows superadmin to manually adjust tenant limits and tier
@@ -179,13 +174,13 @@ func (h *Handler) ReconcileTransaction(c *fiber.Ctx) error {
 	})
 }
 
-// ListAuditLogs returns superadmin action audit trails
+// ListAuditLogs returns superadmin action audit trails as {items, pagination}.
+// Legacy ?offset is still accepted (deprecated) when ?page is absent.
 func (h *Handler) ListAuditLogs(c *fiber.Ctx) error {
 	ctx := c.UserContext()
-	limit, _ := strconv.Atoi(c.Query("limit", "50"))
-	offset, _ := strconv.Atoi(c.Query("offset", "0"))
+	params := response.ParseOffsetParams(c, true)
 
-	logs, err := h.service.ListAuditLogs(ctx, limit, offset)
+	logs, total, err := h.service.ListAuditLogs(ctx, params.Limit, params.Offset)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.ErrorContext(ctx, "failed to list audit logs", slog.String("error", err.Error()))
@@ -193,10 +188,5 @@ func (h *Handler) ListAuditLogs(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "AUDIT_LOGS_FETCH_FAILED", "Failed to retrieve platform audit logs")
 	}
 
-	return response.Success(c, fiber.StatusOK, fiber.Map{
-		"logs":   logs,
-		"count":  len(logs),
-		"offset": offset,
-		"limit":  limit,
-	})
+	return response.Success(c, fiber.StatusOK, response.Paginated(logs, params, total))
 }

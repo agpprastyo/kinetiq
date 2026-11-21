@@ -72,6 +72,8 @@
   let loadingDLQ = $state(false);
   let dlqItems = $state<DeadLetterItem[]>([]);
   let dlqSummary = $state<DLQSummary | null>(null);
+  let dlqNextCursor = $state<string | null>(null);
+  let loadingMoreDLQ = $state(false);
   let replayingId = $state<number | null>(null);
   let replayingAll = $state(false);
   let purgingAll = $state(false);
@@ -126,8 +128,8 @@
   async function loadTenants() {
     loadingTenants = true;
     try {
-      const res = await superadminApi.listTenants(100, 0);
-      tenants = res.tenants || [];
+      const res = await superadminApi.listTenants(100, 1);
+      tenants = res.items || [];
     } catch (e: any) {
       setFeedback("error", e.message || "Failed to load tenants");
     } finally {
@@ -149,9 +151,10 @@
   async function loadDLQ() {
     loadingDLQ = true;
     try {
-      const res = await dlqApi.listDeadLetters(50, 0);
+      const res = await dlqApi.listDeadLetters(50);
       dlqItems = res.items || [];
       dlqSummary = res.summary || null;
+      dlqNextCursor = res.pagination?.next_cursor ?? null;
     } catch (e: any) {
       setFeedback("error", e.message || "Failed to load DLQ records");
     } finally {
@@ -159,11 +162,26 @@
     }
   }
 
+  async function loadMoreDLQ() {
+    if (!dlqNextCursor || loadingMoreDLQ) return;
+    loadingMoreDLQ = true;
+    try {
+      const res = await dlqApi.listDeadLetters(50, dlqNextCursor);
+      dlqItems = [...dlqItems, ...(res.items || [])];
+      dlqSummary = res.summary || dlqSummary;
+      dlqNextCursor = res.pagination?.next_cursor ?? null;
+    } catch (e: any) {
+      setFeedback("error", e.message || "Failed to load more DLQ records");
+    } finally {
+      loadingMoreDLQ = false;
+    }
+  }
+
   async function loadAuditLogs() {
     loadingAudit = true;
     try {
-      const res = await superadminApi.listAuditLogs(100, 0);
-      auditLogs = res.logs || [];
+      const res = await superadminApi.listAuditLogs(100, 1);
+      auditLogs = res.items || [];
     } catch (e: any) {
       setFeedback("error", e.message || "Failed to load audit logs");
     } finally {
@@ -578,6 +596,9 @@
       {replayingId}
       {replayingAll}
       {purgingAll}
+      hasMore={dlqNextCursor !== null}
+      loadingMore={loadingMoreDLQ}
+      onLoadMore={loadMoreDLQ}
       onReplay={handleReplayDLQ}
       onReplayAll={handleReplayAllDLQ}
       onPurgeAll={handlePurgeAllDLQ}

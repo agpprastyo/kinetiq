@@ -208,6 +208,38 @@ export function toSafeUserMessage(err: unknown, fallback = "Unable to complete y
   return fallback;
 }
 
+export interface OffsetPagination {
+  page: number;
+  limit: number;
+  total: number;
+  total_pages: number;
+}
+
+export interface OffsetPage<T> {
+  items: T[];
+  pagination: OffsetPagination;
+}
+
+export interface CursorPagination {
+  limit: number;
+  next_cursor: string | null;
+  has_more: boolean;
+}
+
+export interface CursorPage<T> {
+  items: T[];
+  pagination: CursorPagination;
+}
+
+/** Accepts the {items, pagination} envelope or a legacy bare array. */
+export function itemsOf<T>(data: OffsetPage<T> | CursorPage<T> | T[] | null | undefined): T[] {
+  if (Array.isArray(data)) return data;
+  return data?.items ?? [];
+}
+
+// ponytail: CRUD lists fetch one max-size page (100) and expose items only; add page controls when a list can exceed 100.
+const MAX_PAGE = 100;
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
   const headers = new Headers(options.headers || {});
@@ -251,7 +283,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   getProjects: (signal?: AbortSignal) =>
-    request<Project[]>("/projects", { signal }),
+    request<OffsetPage<Project> | Project[]>(`/projects?limit=${MAX_PAGE}`, { signal }).then(itemsOf),
 
   getProject: (id: string, signal?: AbortSignal) =>
     request<Project>(`/projects/${id}`, { signal }),
@@ -284,7 +316,7 @@ export const api = {
     }),
 
   listApiKeys: (projectId: string, signal?: AbortSignal) =>
-    request<ProjectApiKey[]>(`/projects/${projectId}/keys`, { signal }),
+    request<OffsetPage<ProjectApiKey> | ProjectApiKey[]>(`/projects/${projectId}/keys?limit=${MAX_PAGE}`, { signal }).then(itemsOf),
 
   createApiKey: (projectId: string, name: string, environment: "live" | "test" = "live") =>
     request<CreateApiKeyResponse>(`/projects/${projectId}/keys`, {
@@ -395,7 +427,7 @@ export const api = {
   },
 
   listAlertRules: (projectId: string, signal?: AbortSignal) =>
-    request<AlertRule[]>(`/projects/${projectId}/alerts`, { signal }),
+    request<OffsetPage<AlertRule> | AlertRule[]>(`/projects/${projectId}/alerts?limit=${MAX_PAGE}`, { signal }).then(itemsOf),
 
   createAlertRule: (projectId: string, payload: CreateAlertRulePayload) =>
     request<AlertRule>(`/projects/${projectId}/alerts`, {
@@ -436,7 +468,7 @@ export const api = {
 
   // Phase 9: Custom Insight Widgets
   listInsights: (projectId: string, signal?: AbortSignal) =>
-    request<ProjectInsight[]>(`/projects/${projectId}/insights`, { signal }),
+    request<OffsetPage<ProjectInsight> | ProjectInsight[]>(`/projects/${projectId}/insights?limit=${MAX_PAGE}`, { signal }).then(itemsOf),
 
   createInsight: (projectId: string, payload: CreateInsightPayload) =>
     request<ProjectInsight>(`/projects/${projectId}/insights`, {
@@ -467,27 +499,30 @@ export const api = {
     projectId: string,
     search?: string,
     limit: number = 50,
-    offset: number = 0,
+    page: number = 1,
     signal?: AbortSignal
   ) => {
     const params = new URLSearchParams();
     if (search) params.set("search", search);
-    params.set("limit", limit.toString());
-    params.set("offset", offset.toString());
-    return request<UserExplorerItem[]>(`/projects/${projectId}/analytics/users?${params.toString()}`, { signal });
+    params.set("limit", Math.min(limit, MAX_PAGE).toString());
+    params.set("page", page.toString());
+    return request<OffsetPage<UserExplorerItem> | UserExplorerItem[]>(
+      `/projects/${projectId}/analytics/users?${params.toString()}`,
+      { signal }
+    ).then(itemsOf);
   },
 
   getUserTimeline: (
     projectId: string,
     distinctId: string,
     limit: number = 100,
-    before?: string,
+    cursor?: string | null,
     signal?: AbortSignal
   ) => {
     const params = new URLSearchParams();
     params.set("limit", limit.toString());
-    if (before) params.set("before", before);
-    return request<UserTimelineItem[]>(
+    if (cursor) params.set("cursor", cursor);
+    return request<CursorPage<UserTimelineItem>>(
       `/projects/${projectId}/analytics/users/${encodeURIComponent(distinctId)}/timeline?${params.toString()}`,
       { signal }
     );
@@ -612,7 +647,11 @@ export const billingApi = {
 
   listTransactions: (organizationId?: string, signal?: AbortSignal) => {
     const query = organizationId ? `?organization_id=${encodeURIComponent(organizationId)}` : "";
-    return request<PaymentTransaction[]>(`/billing/transactions${query}`, { signal });
+    const sep = query ? "&" : "?";
+    return request<OffsetPage<PaymentTransaction> | PaymentTransaction[]>(
+      `/billing/transactions${query}${sep}limit=${MAX_PAGE}`,
+      { signal }
+    ).then(itemsOf);
   },
 
   getProjectQuota: (projectId: string, signal?: AbortSignal) =>
@@ -638,14 +677,16 @@ export interface DLQSummary {
   replayed_items: number;
 }
 
-export interface DLQResponse {
-  items: DeadLetterItem[];
+export interface DLQResponse extends CursorPage<DeadLetterItem> {
   summary: DLQSummary;
 }
 
 export const dlqApi = {
-  listDeadLetters: (limit = 50, offset = 0, signal?: AbortSignal) =>
-    request<DLQResponse>(`/ops/dlq?limit=${limit}&offset=${offset}`, { signal }),
+  listDeadLetters: (limit = 50, cursor?: string | null, signal?: AbortSignal) =>
+    request<DLQResponse>(
+      `/ops/dlq?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      { signal }
+    ),
 
   replayDeadLetter: (id: number) =>
     request<{ replayed: boolean; id: number }>(`/ops/dlq/replay/${id}`, {
@@ -876,11 +917,8 @@ export const superadminApi = {
   getOverview: (signal?: AbortSignal) =>
     request<PlatformOverview>("/ops/overview", { signal }),
 
-  listTenants: (limit = 50, offset = 0, signal?: AbortSignal) =>
-    request<{ tenants: TenantDetail[]; count: number; offset: number; limit: number }>(
-      `/ops/tenants?limit=${limit}&offset=${offset}`,
-      { signal }
-    ),
+  listTenants: (limit = 50, page = 1, signal?: AbortSignal) =>
+    request<OffsetPage<TenantDetail>>(`/ops/tenants?limit=${Math.min(limit, MAX_PAGE)}&page=${page}`, { signal }),
 
   overrideTenantQuota: (orgId: string, payload: { monthly_event_quota: number; plan: string }) =>
     request<{ updated: boolean; organization_id: string }>(`/ops/tenants/${orgId}/quota`, {
@@ -909,11 +947,8 @@ export const superadminApi = {
       }
     ),
 
-  listAuditLogs: (limit = 50, offset = 0, signal?: AbortSignal) =>
-    request<{ logs: AuditLogEntry[]; count: number; offset: number; limit: number }>(
-      `/ops/audit-logs?limit=${limit}&offset=${offset}`,
-      { signal }
-    ),
+  listAuditLogs: (limit = 50, page = 1, signal?: AbortSignal) =>
+    request<OffsetPage<AuditLogEntry>>(`/ops/audit-logs?limit=${Math.min(limit, MAX_PAGE)}&page=${page}`, { signal }),
 
   listStaff: async () => {
     const res = await fetch(`${AUTH_BASE_URL}/api/ops/staff`, {
@@ -1077,12 +1112,7 @@ export interface WorkspaceAuditLogItem {
   created_at: string;
 }
 
-export interface ListAuditLogsResponse {
-  items: WorkspaceAuditLogItem[];
-  total: number;
-  page: number;
-  limit: number;
-}
+export type ListAuditLogsResponse = OffsetPage<WorkspaceAuditLogItem>;
 
 export interface ProjectStorageSync {
   id?: string;

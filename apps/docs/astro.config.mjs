@@ -118,6 +118,7 @@ export default defineConfig({
           items: [
             { label: 'Ingestion API', translations: { en: 'Ingestion API' }, slug: 'api-reference/ingest' },
             { label: 'Analytics Query API', translations: { en: 'Analytics Query API' }, slug: 'api-reference/analytics' },
+            { label: 'Pagination', translations: { en: 'Pagination' }, slug: 'api-reference/pagination' },
             { label: 'Internal Session Introspect', translations: { en: 'Internal Session Introspect' }, slug: 'api-reference/internal-auth' },
           ],
         },

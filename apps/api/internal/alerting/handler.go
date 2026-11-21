@@ -68,7 +68,7 @@ func (h *Handler) ListRules(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to retrieve alert rules")
 	}
 
-	return response.Success(c, fiber.StatusOK, rules)
+	return response.Success(c, fiber.StatusOK, response.PaginateSlice(rules, response.ParseOffsetParams(c, false)))
 }
 
 // CreateRule registers a new alert notification rule

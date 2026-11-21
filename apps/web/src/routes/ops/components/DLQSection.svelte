@@ -9,6 +9,9 @@
     replayingId: number | null;
     replayingAll: boolean;
     purgingAll: boolean;
+    hasMore?: boolean;
+    loadingMore?: boolean;
+    onLoadMore?: () => void;
     onReplay: (id: number) => void;
     onReplayAll: () => void;
     onPurgeAll: () => void;
@@ -21,6 +24,9 @@
     replayingId,
     replayingAll,
     purgingAll,
+    hasMore = false,
+    loadingMore = false,
+    onLoadMore,
     onReplay,
     onReplayAll,
     onPurgeAll
@@ -106,4 +112,16 @@
       </table>
     </div>
   </div>
+
+  {#if hasMore && onLoadMore}
+    <div class="flex justify-center">
+      <button
+        onclick={onLoadMore}
+        disabled={loadingMore}
+        class="px-3 py-1.5 rounded-xl text-xs font-bold bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-zinc-700 cursor-pointer disabled:opacity-50"
+      >
+        {loadingMore ? "Loading..." : "Load more"}
+      </button>
+    </div>
+  {/if}
 </div>

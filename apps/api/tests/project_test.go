@@ -96,13 +96,23 @@ func TestProjectSeam(t *testing.T) {
 
 		var listResp1 struct {
 			Success bool `json:"success"`
-			Data    []struct {
-				ID   string `json:"id"`
-				Name string `json:"name"`
+			Data    struct {
+				Items []struct {
+					ID   string `json:"id"`
+					Name string `json:"name"`
+				} `json:"items"`
+				Pagination struct {
+					Page  int   `json:"page"`
+					Limit int   `json:"limit"`
+					Total int64 `json:"total"`
+				} `json:"pagination"`
 			} `json:"data"`
 		}
 		json.NewDecoder(respList1.Body).Decode(&listResp1)
-		user1Projects := listResp1.Data
+		if listResp1.Data.Pagination.Page != 1 || listResp1.Data.Pagination.Limit != 20 || listResp1.Data.Pagination.Total < 1 {
+			t.Errorf("unexpected pagination meta: %+v", listResp1.Data.Pagination)
+		}
+		user1Projects := listResp1.Data.Items
 		found := false
 		for _, p := range user1Projects {
 			if p.ID == createdProject.ID {
@@ -138,12 +148,14 @@ func TestProjectSeam(t *testing.T) {
 		reqList2.Header.Set("Cookie", user2Cookie)
 		respList2, _ := server.Test(reqList2)
 		var listResp2 struct {
-			Data []struct {
-				ID string `json:"id"`
+			Data struct {
+				Items []struct {
+					ID string `json:"id"`
+				} `json:"items"`
 			} `json:"data"`
 		}
 		json.NewDecoder(respList2.Body).Decode(&listResp2)
-		for _, p := range listResp2.Data {
+		for _, p := range listResp2.Data.Items {
 			if p.ID == createdProject.ID {
 				t.Errorf("leak! User 2 should not see User 1's project")
 			}
@@ -209,6 +221,20 @@ func TestProjectSeam(t *testing.T) {
 		listKeysResp, _ := server.Test(listKeysReq)
 		if listKeysResp.StatusCode != http.StatusOK {
 			t.Errorf("expected 200 OK listing API keys, got %d", listKeysResp.StatusCode)
+		}
+		var keysBody struct {
+			Data struct {
+				Items []struct {
+					ID string `json:"id"`
+				} `json:"items"`
+				Pagination struct {
+					Total int64 `json:"total"`
+				} `json:"pagination"`
+			} `json:"data"`
+		}
+		_ = json.NewDecoder(listKeysResp.Body).Decode(&keysBody)
+		if len(keysBody.Data.Items) < 2 || keysBody.Data.Pagination.Total < 2 {
+			t.Errorf("expected >=2 keys in paginated envelope, got %+v", keysBody.Data)
 		}
 
 		// 9. Revoke the newly created key
@@ -411,6 +437,21 @@ func TestProjectSeam(t *testing.T) {
 		}
 		if listResp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200 OK from list alert rules, got %d", listResp.StatusCode)
+		}
+		var rulesBody struct {
+			Data struct {
+				Items []struct {
+					ID string `json:"id"`
+				} `json:"items"`
+				Pagination struct {
+					Total      int64 `json:"total"`
+					TotalPages int   `json:"total_pages"`
+				} `json:"pagination"`
+			} `json:"data"`
+		}
+		_ = json.NewDecoder(listResp.Body).Decode(&rulesBody)
+		if len(rulesBody.Data.Items) != 1 || rulesBody.Data.Pagination.Total != 1 || rulesBody.Data.Pagination.TotalPages != 1 {
+			t.Errorf("expected 1 rule in paginated envelope, got %+v", rulesBody.Data)
 		}
 
 		// 4. Update alert rule

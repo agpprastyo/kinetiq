@@ -8,17 +8,19 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
+
+	"kinetiq/internal/response"
 )
 
 type Repository interface {
 	GetOverview(ctx context.Context) (*PlatformOverview, error)
-	ListTenants(ctx context.Context, limit, offset int) ([]TenantDetail, error)
+	ListTenants(ctx context.Context, limit, offset int) ([]TenantDetail, int64, error)
 	UpdateTenantQuota(ctx context.Context, orgID string, quota int64, plan string) error
 	SetProjectStatus(ctx context.Context, projectID string, status string) error
 	GetFinancialSummary(ctx context.Context, limit int) (*FinancialSummary, error)
 	ReconcileTransaction(ctx context.Context, orderID string, status string) error
 	RecordAuditLog(ctx context.Context, entry *AuditLogEntry) error
-	ListAuditLogs(ctx context.Context, limit, offset int) ([]AuditLogEntry, error)
+	ListAuditLogs(ctx context.Context, limit, offset int) ([]AuditLogEntry, int64, error)
 }
 
 type pgRepository struct {
@@ -83,12 +85,20 @@ func (r *pgRepository) GetOverview(ctx context.Context) (*PlatformOverview, erro
 	return overview, nil
 }
 
-func (r *pgRepository) ListTenants(ctx context.Context, limit, offset int) ([]TenantDetail, error) {
+func (r *pgRepository) ListTenants(ctx context.Context, limit, offset int) ([]TenantDetail, int64, error) {
 	if limit <= 0 {
-		limit = 50
+		limit = response.DefaultPageLimit
+	}
+	if limit > response.MaxPageLimit {
+		limit = response.MaxPageLimit
 	}
 	if offset < 0 {
 		offset = 0
+	}
+
+	var total int64
+	if err := r.pool.QueryRow(ctx, `SELECT COUNT(*) FROM "organization"`).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("failed to count tenants: %w", err)
 	}
 
 	query := `
@@ -125,13 +135,13 @@ func (r *pgRepository) ListTenants(ctx context.Context, limit, offset int) ([]Te
 		FROM "organization" o
 		LEFT JOIN "member" m ON m."organizationId" = o.id AND m.role = 'owner'
 		LEFT JOIN "user" u ON u.id = m."userId"
-		ORDER BY o."createdAt" DESC
+		ORDER BY o."createdAt" DESC, o.id DESC
 		LIMIT $1 OFFSET $2;
 	`
 
 	rows, err := r.pool.Query(ctx, query, limit, offset)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query tenants: %w", err)
+		return nil, 0, fmt.Errorf("failed to query tenants: %w", err)
 	}
 	defer rows.Close()
 
@@ -152,7 +162,7 @@ func (r *pgRepository) ListTenants(ctx context.Context, limit, offset int) ([]Te
 			&t.CurrentMonthUsage,
 		)
 		if err != nil {
-			return nil, fmt.Errorf("failed to scan tenant: %w", err)
+			return nil, 0, fmt.Errorf("failed to scan tenant: %w", err)
 		}
 
 		if t.MonthlyEventQuota > 0 {
@@ -165,10 +175,10 @@ func (r *pgRepository) ListTenants(ctx context.Context, limit, offset int) ([]Te
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
-	return tenants, nil
+	return tenants, total, nil
 }
 
 func (r *pgRepository) UpdateTenantQuota(ctx context.Context, orgID string, quota int64, plan string) error {
@@ -320,23 +330,31 @@ func (r *pgRepository) RecordAuditLog(ctx context.Context, entry *AuditLogEntry)
 	).Scan(&entry.ID, &entry.CreatedAt)
 }
 
-func (r *pgRepository) ListAuditLogs(ctx context.Context, limit, offset int) ([]AuditLogEntry, error) {
+func (r *pgRepository) ListAuditLogs(ctx context.Context, limit, offset int) ([]AuditLogEntry, int64, error) {
 	if limit <= 0 {
-		limit = 50
+		limit = response.DefaultPageLimit
+	}
+	if limit > response.MaxPageLimit {
+		limit = response.MaxPageLimit
 	}
 	if offset < 0 {
 		offset = 0
 	}
 
+	var total int64
+	if err := r.pool.QueryRow(ctx, `SELECT COUNT(*) FROM platform_audit_logs`).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("failed to count audit logs: %w", err)
+	}
+
 	query := `
 		SELECT id, actor_id, actor_email, action, target_type, target_id, details, ip_address, user_agent, created_at
 		FROM platform_audit_logs
-		ORDER BY created_at DESC
+		ORDER BY created_at DESC, id DESC
 		LIMIT $1 OFFSET $2;
 	`
 	rows, err := r.pool.Query(ctx, query, limit, offset)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query audit logs: %w", err)
+		return nil, 0, fmt.Errorf("failed to query audit logs: %w", err)
 	}
 	defer rows.Close()
 
@@ -357,7 +375,7 @@ func (r *pgRepository) ListAuditLogs(ctx context.Context, limit, offset int) ([]
 			&entry.CreatedAt,
 		)
 		if err != nil {
-			return nil, fmt.Errorf("failed to scan audit log: %w", err)
+			return nil, 0, fmt.Errorf("failed to scan audit log: %w", err)
 		}
 		if len(rawDetails) > 0 {
 			_ = json.Unmarshal(rawDetails, &entry.Details)
@@ -365,5 +383,5 @@ func (r *pgRepository) ListAuditLogs(ctx context.Context, limit, offset int) ([]
 		logs = append(logs, entry)
 	}
 
-	return logs, nil
+	return logs, total, nil
 }

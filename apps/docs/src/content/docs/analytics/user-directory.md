@@ -35,15 +35,15 @@ Dari halaman ini, Anda dapat:
 ### 1. Daftar Pengguna Proyek
 
 ```http
-GET /api/v1/projects/:projectID/analytics/users?search=&limit=50&offset=0
+GET /api/v1/projects/:projectID/analytics/users?search=&page=1&limit=20
 ```
 
-Mengembalikan daftar pengguna unik (`distinct_id`) beserta metrik agregat aktivitas pada proyek terkait.
+Mengembalikan pengguna unik (`distinct_id`) beserta metrik agregat aktivitas sebagai `{ items, pagination }` (paginasi offset, lihat [Paginasi](/api-reference/pagination/)).
 
 ### 2. Linimasa Aktivitas Pengguna
 
 ```http
-GET /api/v1/projects/:projectID/analytics/users/:distinctId/timeline?limit=50&offset=0
+GET /api/v1/projects/:projectID/analytics/users/:distinctId/timeline?limit=50&cursor=
 ```
 
-Mengembalikan daftar event terbaru hingga terlama untuk `distinctId` tertentu di dalam proyek `:projectID`.
+Mengembalikan event terbaru hingga terlama untuk `distinctId` di dalam proyek `:projectID` sebagai `{ items, pagination }` dengan paginasi cursor (`next_cursor`, `has_more`).

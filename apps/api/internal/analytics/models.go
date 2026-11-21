@@ -5,6 +5,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"kinetiq/internal/response"
+)
+
+const (
+	timelineDefaultLimit = 50
+	timelineMaxLimit     = 200
 )
 
 type SummaryResponse struct {
@@ -110,7 +117,7 @@ type Service interface {
 	ListEvents(ctx context.Context, projectID uuid.UUID, search string, limit int) ([]CatalogEvent, error)
 	ListProperties(ctx context.Context, projectID uuid.UUID, scope, eventName, search string, limit int) ([]CatalogProperty, error)
 	ListPropertyValues(ctx context.Context, projectID uuid.UUID, scope, property, eventName, search string, limit int) ([]PropertyValueItem, error)
-	ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]UserExplorerItem, error)
-	GetUserTimeline(ctx context.Context, projectID uuid.UUID, distinctID string, limit int, before *time.Time) ([]UserTimelineItem, error)
+	ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]UserExplorerItem, int64, error)
+	GetUserTimeline(ctx context.Context, projectID uuid.UUID, distinctID string, limit int, cursor *response.Cursor, before *time.Time) ([]UserTimelineItem, bool, error)
 	GetSessions(ctx context.Context, projectID uuid.UUID, from, to time.Time, timeout time.Duration, limit int) (*SessionsResponse, error)
 }
