@@ -28,6 +28,8 @@
   import PropertyBreakdown from "$lib/components/analytics/PropertyBreakdown.svelte";
   import DeviceAndGeoBreakdown from "$lib/components/analytics/DeviceAndGeoBreakdown.svelte";
   import SessionsCard from "$lib/components/analytics/SessionsCard.svelte";
+  import FilterPicker from "$lib/components/analytics/FilterPicker.svelte";
+  import type { QueryExtras } from "$lib/filters";
   import RetentionHeatmap from "$lib/components/analytics/RetentionHeatmap.svelte";
   import InsightWidgetGrid from "$lib/components/analytics/InsightWidgetGrid.svelte";
   import CreateInsightModal from "$lib/components/analytics/CreateInsightModal.svelte";
@@ -84,6 +86,7 @@
   let sessionsLoading = $state(false);
 
   let selectedRange = $state("24h");
+  let queryExtras = $state<QueryExtras>({});
   let funnelStep1 = $state("page_view");
   let funnelStep2 = $state("signup");
   let funnelStep3 = $state("");
@@ -201,9 +204,9 @@
       const [projData, keysData, sumData, topData, volData, quotaData] = await Promise.all([
         api.getProject(projectId, signal),
         api.listApiKeys(projectId, signal).catch(() => []),
-        api.getSummary(projectId, from, to, signal).catch(() => ({ total_events: 0, unique_distinct_ids: 0 })),
-        api.getTopEvents(projectId, from, to, 10, signal).catch(() => []),
-        api.getVolume(projectId, from, to, selectedRange === "1h" ? "minute" : "hour", signal).catch(() => ({ interval: "hour", points: [] })),
+        api.getSummary(projectId, from, to, signal, queryExtras).catch(() => ({ total_events: 0, unique_distinct_ids: 0 })),
+        api.getTopEvents(projectId, from, to, 10, signal, queryExtras).catch(() => []),
+        api.getVolume(projectId, from, to, selectedRange === "1h" ? "minute" : "hour", signal, queryExtras).catch(() => ({ interval: "hour", points: [] })),
         api.getProjectQuota(projectId, signal).catch(() => null),
       ]);
 
@@ -262,7 +265,7 @@
       funnelLoading = true;
       const { from, to } = getDateRange(selectedRange);
       try {
-        funnel = await api.getFunnel(projectId, from, to, steps, signal).catch(() => null);
+        funnel = await api.getFunnel(projectId, from, to, steps, signal, { filter: queryExtras.filter }).catch(() => null);
       } finally {
         if (!signal?.aborted) {
           funnelLoading = false;
@@ -279,7 +282,7 @@
     const { from, to } = getDateRange(selectedRange);
     try {
       breakdown = await api
-        .getPropertyBreakdown(projectId, evName, propName, from, to, 10, signal)
+        .getPropertyBreakdown(projectId, evName, propName, from, to, 10, signal, { filter: queryExtras.filter })
         .catch(() => []);
     } finally {
       if (!signal?.aborted) {
@@ -321,7 +324,7 @@
     retentionLoading = true;
     const { from, to } = getDateRange(selectedRange);
     try {
-      retention = await api.getRetention(projectId, from, to, "signup", "app_opened", "day", signal).catch(() => null);
+      retention = await api.getRetention(projectId, from, to, "signup", "app_opened", "day", signal, { filter: queryExtras.filter }).catch(() => null);
     } finally {
       if (!signal?.aborted) {
         retentionLoading = false;
@@ -523,6 +526,24 @@
     <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-between">
       <span>{error}</span>
       <Button variant="danger" size="sm" onclick={() => loadData(true)}>Try Again</Button>
+    </div>
+  {/if}
+
+  <FilterPicker
+    {projectId}
+    onApply={(extras) => {
+      queryExtras = extras;
+      loadData(true);
+    }}
+  />
+
+  {#if summary?.breakdown?.length}
+    <div class="flex flex-wrap gap-2 text-[11px]" aria-label="Breakdown">
+      {#each summary.breakdown as b}
+        <span class="px-2.5 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] font-mono">
+          {b.value}: <strong>{b.count.toLocaleString()}</strong>
+        </span>
+      {/each}
     </div>
   {/if}
 

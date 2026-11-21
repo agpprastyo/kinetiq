@@ -1,6 +1,7 @@
 package analytics
 
 import (
+	"errors"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -107,7 +108,12 @@ func (h *Handler) GetSummary(c *fiber.Ctx) error {
 		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
 	}
 
-	summary, err := h.analyticsService.GetSummary(c.UserContext(), projectID, from, to)
+	opts, optErr := parseQueryOptions(c)
+	if optErr != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", optErr.Error())
+	}
+
+	summary, err := h.analyticsService.GetSummary(c.UserContext(), projectID, from, to, opts)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.ErrorContext(c.UserContext(), "failed to get analytics summary", slog.String("error", err.Error()))
@@ -134,6 +140,11 @@ func (h *Handler) GetTopEvents(c *fiber.Ctx) error {
 		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
 	}
 
+	opts, optErr := parseQueryOptions(c)
+	if optErr != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", optErr.Error())
+	}
+
 	limit := 10
 	if limitStr := c.Query("limit"); limitStr != "" {
 		parsedLimit, err := strconv.Atoi(limitStr)
@@ -143,7 +154,7 @@ func (h *Handler) GetTopEvents(c *fiber.Ctx) error {
 		limit = parsedLimit
 	}
 
-	topEvents, err := h.analyticsService.GetTopEvents(c.UserContext(), projectID, from, to, limit)
+	topEvents, err := h.analyticsService.GetTopEvents(c.UserContext(), projectID, from, to, limit, opts)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.ErrorContext(c.UserContext(), "failed to get top events", slog.String("error", err.Error()))
@@ -170,12 +181,17 @@ func (h *Handler) GetVolume(c *fiber.Ctx) error {
 		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
 	}
 
+	opts, optErr := parseQueryOptions(c)
+	if optErr != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", optErr.Error())
+	}
+
 	interval := c.Query("interval", "hour")
 	if interval != "minute" && interval != "hour" && interval != "day" {
 		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Interval must be 'minute', 'hour', or 'day'")
 	}
 
-	volume, err := h.analyticsService.GetVolume(c.UserContext(), projectID, from, to, interval)
+	volume, err := h.analyticsService.GetVolume(c.UserContext(), projectID, from, to, interval, opts)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.ErrorContext(c.UserContext(), "failed to get volume", slog.String("error", err.Error()))
@@ -202,6 +218,11 @@ func (h *Handler) GetFunnel(c *fiber.Ctx) error {
 		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
 	}
 
+	opts, optErr := parseQueryOptions(c)
+	if optErr != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", optErr.Error())
+	}
+
 	stepsParam := c.Query("steps")
 	if stepsParam == "" {
 		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Query parameter 'steps' is required")
@@ -220,7 +241,7 @@ func (h *Handler) GetFunnel(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Funnel steps must contain between 2 and 5 comma-separated event names")
 	}
 
-	funnel, err := h.analyticsService.GetFunnel(c.UserContext(), projectID, from, to, steps)
+	funnel, err := h.analyticsService.GetFunnel(c.UserContext(), projectID, from, to, steps, opts)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.ErrorContext(c.UserContext(), "failed to compute funnel", slog.String("error", err.Error()))
@@ -235,6 +256,11 @@ func (h *Handler) GetPropertyBreakdown(c *fiber.Ctx) error {
 	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
 	if httpErr != nil {
 		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	opts, optErr := parseQueryOptions(c)
+	if optErr != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", optErr.Error())
 	}
 
 	eventName := c.Query("event_name")
@@ -254,7 +280,7 @@ func (h *Handler) GetPropertyBreakdown(c *fiber.Ctx) error {
 		}
 	}
 
-	items, err := h.analyticsService.GetPropertyBreakdown(c.UserContext(), projectID, eventName, property, from, to, limit)
+	items, err := h.analyticsService.GetPropertyBreakdown(c.UserContext(), projectID, eventName, property, from, to, limit, opts)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.ErrorContext(c.UserContext(), "failed to compute property breakdown", slog.String("error", err.Error()))
@@ -312,11 +338,16 @@ func (h *Handler) GetRetention(c *fiber.Ctx) error {
 		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
 	}
 
+	opts, optErr := parseQueryOptions(c)
+	if optErr != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", optErr.Error())
+	}
+
 	firstEvent := strings.TrimSpace(c.Query("first_event", "signup"))
 	returnEvent := strings.TrimSpace(c.Query("return_event", "app_opened"))
 	granularity := strings.TrimSpace(c.Query("granularity", "day"))
 
-	res, err := h.analyticsService.GetRetention(c.UserContext(), projectID, from, to, firstEvent, returnEvent, granularity)
+	res, err := h.analyticsService.GetRetention(c.UserContext(), projectID, from, to, firstEvent, returnEvent, granularity, opts)
 	if err != nil {
 		if h.logger != nil {
 			h.logger.ErrorContext(c.UserContext(), "failed to compute retention", slog.String("error", err.Error()))
@@ -436,4 +467,125 @@ func (h *Handler) GetSessions(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
 	}
 	return response.Success(c, fiber.StatusOK, res)
+}
+
+func parseQueryOptions(c *fiber.Ctx) (QueryOptions, error) {
+	return ParseQueryOptions(c.Query("filter"), c.Query("breakdown_by"), c.Query("breakdown_scope"), c.Query("breakdown_limit"))
+}
+
+func (h *Handler) catalogLimit(c *fiber.Ctx, def int) (int, error) {
+	v := c.Query("limit")
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || n > 500 {
+		return 0, errors.New("limit must be an integer between 1 and 500")
+	}
+	return n, nil
+}
+
+func (h *Handler) catalogScope(c *fiber.Ctx) (string, error) {
+	scope := c.Query("scope", "event")
+	if scope != "event" && scope != "person" {
+		return "", errors.New("scope must be 'event' or 'person'")
+	}
+	return scope, nil
+}
+
+func (h *Handler) catalogFail(c *fiber.Ctx, what string, err error) error {
+	if h.logger != nil {
+		h.logger.ErrorContext(c.UserContext(), "failed to "+what, slog.String("error", err.Error()))
+	}
+	return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+}
+
+// ListEvents godoc
+// @Summary Event catalog
+// @Description Event names for the project with count and last-seen
+// @Tags analytics
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Param search query string false "Case-insensitive name substring"
+// @Param limit query int false "Max results (1-500, default 100)"
+// @Router /api/v1/projects/{projectID}/catalog/events [get]
+func (h *Handler) ListEvents(c *fiber.Ctx) error {
+	projectID, httpErr := h.verifyProjectOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+	limit, err := h.catalogLimit(c, 100)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+	}
+	items, err := h.analyticsService.ListEvents(c.UserContext(), projectID, c.Query("search"), limit)
+	if err != nil {
+		return h.catalogFail(c, "list event catalog", err)
+	}
+	return response.Success(c, fiber.StatusOK, items)
+}
+
+// ListProperties godoc
+// @Summary Property catalog
+// @Description Event or person properties with inferred type
+// @Tags analytics
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Param scope query string false "event (default) or person"
+// @Param event_name query string false "Restrict event properties to one event"
+// @Param search query string false "Case-insensitive name substring"
+// @Param limit query int false "Max results (1-500, default 100)"
+// @Router /api/v1/projects/{projectID}/catalog/properties [get]
+func (h *Handler) ListProperties(c *fiber.Ctx) error {
+	projectID, httpErr := h.verifyProjectOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+	scope, err := h.catalogScope(c)
+	if err == nil {
+		var limit int
+		if limit, err = h.catalogLimit(c, 100); err == nil {
+			items, qerr := h.analyticsService.ListProperties(c.UserContext(), projectID, scope, c.Query("event_name"), c.Query("search"), limit)
+			if qerr != nil {
+				return h.catalogFail(c, "list property catalog", qerr)
+			}
+			return response.Success(c, fiber.StatusOK, items)
+		}
+	}
+	return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+}
+
+// ListPropertyValues godoc
+// @Summary Sample property values
+// @Description Most frequent values of a property
+// @Tags analytics
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Param property query string true "Property name"
+// @Param scope query string false "event (default) or person"
+// @Param event_name query string false "Restrict to one event"
+// @Param search query string false "Case-insensitive value substring"
+// @Param limit query int false "Max results (1-500, default 20)"
+// @Router /api/v1/projects/{projectID}/catalog/property-values [get]
+func (h *Handler) ListPropertyValues(c *fiber.Ctx) error {
+	projectID, httpErr := h.verifyProjectOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+	property := c.Query("property")
+	if err := ValidatePropertyName(property); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+	}
+	scope, err := h.catalogScope(c)
+	if err == nil {
+		var limit int
+		if limit, err = h.catalogLimit(c, 20); err == nil {
+			items, qerr := h.analyticsService.ListPropertyValues(c.UserContext(), projectID, scope, property, c.Query("event_name"), c.Query("search"), limit)
+			if qerr != nil {
+				return h.catalogFail(c, "list property values", qerr)
+			}
+			return response.Success(c, fiber.StatusOK, items)
+		}
+	}
+	return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
 }

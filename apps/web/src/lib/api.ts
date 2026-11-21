@@ -1,3 +1,4 @@
+import { extrasToQuery, type QueryExtras } from "./filters";
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1";
 
 export interface Project {
@@ -86,6 +87,25 @@ export interface CreateProjectResponse {
 export interface SummaryData {
   total_events: number;
   unique_distinct_ids: number;
+  breakdown?: { value: string; count: number }[];
+}
+
+export interface CatalogEvent {
+  event_name: string;
+  count: number;
+  last_seen: string;
+}
+
+export interface CatalogProperty {
+  name: string;
+  scope: "event" | "person";
+  type: string;
+  count: number;
+}
+
+export interface CatalogValue {
+  value: string;
+  count: number;
 }
 
 export interface TopEventItem {
@@ -306,27 +326,27 @@ export const api = {
     return res.json();
   },
 
-  getSummary: (projectId: string, from: string, to: string, signal?: AbortSignal) =>
+  getSummary: (projectId: string, from: string, to: string, signal?: AbortSignal, extra?: QueryExtras) =>
     request<SummaryData>(
-      `/projects/${projectId}/analytics/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+      `/projects/${projectId}/analytics/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${extrasToQuery(extra)}`,
       { signal }
     ),
 
-  getTopEvents: (projectId: string, from: string, to: string, limit: number = 10, signal?: AbortSignal) =>
+  getTopEvents: (projectId: string, from: string, to: string, limit: number = 10, signal?: AbortSignal, extra?: QueryExtras) =>
     request<TopEventsResponse | TopEventItem[]>(
-      `/projects/${projectId}/analytics/top-events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}`,
+      `/projects/${projectId}/analytics/top-events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}${extrasToQuery(extra)}`,
       { signal }
     ),
 
-  getVolume: (projectId: string, from: string, to: string, interval: string = "hour", signal?: AbortSignal) =>
+  getVolume: (projectId: string, from: string, to: string, interval: string = "hour", signal?: AbortSignal, extra?: QueryExtras) =>
     request<VolumeData>(
-      `/projects/${projectId}/analytics/volume?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&interval=${interval}`,
+      `/projects/${projectId}/analytics/volume?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&interval=${interval}${extrasToQuery(extra)}`,
       { signal }
     ),
 
-  getFunnel: (projectId: string, from: string, to: string, steps: string[], signal?: AbortSignal) =>
+  getFunnel: (projectId: string, from: string, to: string, steps: string[], signal?: AbortSignal, extra?: QueryExtras) =>
     request<FunnelData>(
-      `/projects/${projectId}/analytics/funnel?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&steps=${encodeURIComponent(steps.join(","))}`,
+      `/projects/${projectId}/analytics/funnel?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&steps=${encodeURIComponent(steps.join(","))}${extrasToQuery(extra)}`,
       { signal }
     ),
 
@@ -337,10 +357,11 @@ export const api = {
     from: string,
     to: string,
     limit: number = 10,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    extra?: QueryExtras
   ) =>
     request<BreakdownItem[]>(
-      `/projects/${projectId}/analytics/breakdown?event_name=${encodeURIComponent(eventName)}&property=${encodeURIComponent(property)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}`,
+      `/projects/${projectId}/analytics/breakdown?event_name=${encodeURIComponent(eventName)}&property=${encodeURIComponent(property)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}${extrasToQuery(extra)}`,
       { signal }
     ),
 
@@ -351,10 +372,11 @@ export const api = {
     firstEvent: string = "signup",
     returnEvent: string = "app_opened",
     granularity: "day" | "week" = "day",
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    extra?: QueryExtras
   ) =>
     request<RetentionData>(
-      `/projects/${projectId}/analytics/retention?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&first_event=${encodeURIComponent(firstEvent)}&return_event=${encodeURIComponent(returnEvent)}&granularity=${granularity}`,
+      `/projects/${projectId}/analytics/retention?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&first_event=${encodeURIComponent(firstEvent)}&return_event=${encodeURIComponent(returnEvent)}&granularity=${granularity}${extrasToQuery(extra)}`,
       { signal }
     ),
 
@@ -512,6 +534,21 @@ export const api = {
   getSessions: (projectId: string, from: string, to: string, limit: number = 50, signal?: AbortSignal) =>
     request<SessionsResponse>(
       `/projects/${projectId}/analytics/sessions?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}`,
+      { signal }
+    ),
+
+  listCatalogEvents: (projectId: string, search = "", signal?: AbortSignal) =>
+    request<CatalogEvent[]>(`/projects/${projectId}/catalog/events?search=${encodeURIComponent(search)}`, { signal }),
+
+  listCatalogProperties: (projectId: string, scope: "event" | "person" = "event", search = "", signal?: AbortSignal) =>
+    request<CatalogProperty[]>(
+      `/projects/${projectId}/catalog/properties?scope=${scope}&search=${encodeURIComponent(search)}`,
+      { signal }
+    ),
+
+  listCatalogValues: (projectId: string, property: string, scope: "event" | "person" = "event", search = "", signal?: AbortSignal) =>
+    request<CatalogValue[]>(
+      `/projects/${projectId}/catalog/property-values?property=${encodeURIComponent(property)}&scope=${scope}&search=${encodeURIComponent(search)}`,
       { signal }
     ),
 };

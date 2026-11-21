@@ -76,7 +76,7 @@ func personCount(t *testing.T, pool *pgxpool.Pool, pid uuid.UUID) (persons, mapp
 func uniqueUsers(t *testing.T, c *app.Container, q *db.Queries, pid uuid.UUID, at time.Time) int64 {
 	t.Helper()
 	svc := analytics.NewAnalyticsService(c.DBPool, q, nil)
-	s, err := svc.GetSummary(context.Background(), pid, at.Add(-time.Hour), at.Add(time.Hour))
+	s, err := svc.GetSummary(context.Background(), pid, at.Add(-time.Hour), at.Add(time.Hour), analytics.QueryOptions{})
 	if err != nil {
 		t.Fatalf("summary: %v", err)
 	}

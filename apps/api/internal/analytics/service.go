@@ -29,7 +29,10 @@ func NewAnalyticsService(pool *pgxpool.Pool, queries *db.Queries, logger *slog.L
 	}
 }
 
-func (s *AnalyticsService) GetSummary(ctx context.Context, projectID uuid.UUID, from, to time.Time) (*SummaryResponse, error) {
+func (s *AnalyticsService) GetSummary(ctx context.Context, projectID uuid.UUID, from, to time.Time, opts QueryOptions) (*SummaryResponse, error) {
+	if opts.Active() {
+		return s.getSummaryFiltered(ctx, projectID, from, to, opts)
+	}
 	row, err := s.queries.GetAnalyticsSummary(ctx, db.GetAnalyticsSummaryParams{
 		ProjectID:    pgtype.UUID{Bytes: projectID, Valid: true},
 		OccurredAt:   pgtype.Timestamptz{Time: from, Valid: true},
@@ -47,12 +50,15 @@ func (s *AnalyticsService) GetSummary(ctx context.Context, projectID uuid.UUID, 
 	}, nil
 }
 
-func (s *AnalyticsService) GetTopEvents(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int) (*TopEventsResponse, error) {
+func (s *AnalyticsService) GetTopEvents(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int, opts QueryOptions) (*TopEventsResponse, error) {
 	if limit <= 0 {
 		limit = 10
 	}
 	if limit > 50 {
 		limit = 50
+	}
+	if opts.Filter != nil {
+		return s.getTopEventsFiltered(ctx, projectID, from, to, limit, opts)
 	}
 
 	rows, err := s.queries.GetTopEvents(ctx, db.GetTopEventsParams{
@@ -78,9 +84,12 @@ func (s *AnalyticsService) GetTopEvents(ctx context.Context, projectID uuid.UUID
 	}, nil
 }
 
-func (s *AnalyticsService) GetVolume(ctx context.Context, projectID uuid.UUID, from, to time.Time, interval string) (*VolumeResponse, error) {
+func (s *AnalyticsService) GetVolume(ctx context.Context, projectID uuid.UUID, from, to time.Time, interval string, opts QueryOptions) (*VolumeResponse, error) {
 	points := make([]VolumePoint, 0)
 
+	if opts.Active() {
+		return s.getVolumeFiltered(ctx, projectID, from, to, interval, opts)
+	}
 	if interval == "day" {
 		rows, err := s.queries.GetDailyVolume(ctx, db.GetDailyVolumeParams{
 			ProjectID:    pgtype.UUID{Bytes: projectID, Valid: true},
@@ -135,22 +144,28 @@ func (s *AnalyticsService) GetVolume(ctx context.Context, projectID uuid.UUID, f
 	}, nil
 }
 
-func (s *AnalyticsService) GetFunnel(ctx context.Context, projectID uuid.UUID, from, to time.Time, steps []string) (*FunnelResponse, error) {
-	rows, err := s.queries.GetEventsForFunnel(ctx, db.GetEventsForFunnelParams{
-		ProjectID:    pgtype.UUID{Bytes: projectID, Valid: true},
-		OccurredAt:   pgtype.Timestamptz{Time: from, Valid: true},
-		OccurredAt_2: pgtype.Timestamptz{Time: to, Valid: true},
-		Column4:      steps,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("failed to query events for funnel: %w", err)
-	}
-
+func (s *AnalyticsService) GetFunnel(ctx context.Context, projectID uuid.UUID, from, to time.Time, steps []string, opts QueryOptions) (*FunnelResponse, error) {
 	// Group chronologically sorted events per resolved person
 	userEvents := make(map[string][]string)
-	for _, r := range rows {
-		if r.PersonKey != "" {
-			userEvents[r.PersonKey] = append(userEvents[r.PersonKey], r.EventName)
+	if opts.Filter != nil {
+		var err error
+		if userEvents, err = s.funnelEventsFiltered(ctx, projectID, from, to, steps, opts.Filter); err != nil {
+			return nil, err
+		}
+	} else {
+		rows, err := s.queries.GetEventsForFunnel(ctx, db.GetEventsForFunnelParams{
+			ProjectID:    pgtype.UUID{Bytes: projectID, Valid: true},
+			OccurredAt:   pgtype.Timestamptz{Time: from, Valid: true},
+			OccurredAt_2: pgtype.Timestamptz{Time: to, Valid: true},
+			Column4:      steps,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to query events for funnel: %w", err)
+		}
+		for _, r := range rows {
+			if r.PersonKey != "" {
+				userEvents[r.PersonKey] = append(userEvents[r.PersonKey], r.EventName)
+			}
 		}
 	}
 
@@ -199,41 +214,17 @@ func (s *AnalyticsService) GetFunnel(ctx context.Context, projectID uuid.UUID, f
 	}, nil
 }
 
-func (s *AnalyticsService) GetPropertyBreakdown(ctx context.Context, projectID uuid.UUID, eventName, property string, from, to time.Time, limit int) ([]PropertyBreakdownItem, error) {
+func (s *AnalyticsService) GetPropertyBreakdown(ctx context.Context, projectID uuid.UUID, eventName, property string, from, to time.Time, limit int, opts QueryOptions) ([]PropertyBreakdownItem, error) {
 	if limit <= 0 {
 		limit = 20
 	}
 	if limit > 50 {
 		limit = 50
 	}
-
-	rows, err := s.queries.GetPropertyBreakdown(ctx, db.GetPropertyBreakdownParams{
-		ProjectID:    pgtype.UUID{Bytes: projectID, Valid: true},
-		EventName:    eventName,
-		OccurredAt:   pgtype.Timestamptz{Time: from, Valid: true},
-		OccurredAt_2: pgtype.Timestamptz{Time: to, Valid: true},
-		Limit:        int32(limit),
-		PropertyKey:  property,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("failed to query property breakdown: %w", err)
-	}
-
-	items := make([]PropertyBreakdownItem, len(rows))
-	for i, r := range rows {
-		val := "unknown"
-		if r.PropertyValue != nil {
-			val = fmt.Sprintf("%v", r.PropertyValue)
-		}
-		items[i] = PropertyBreakdownItem{
-			Value: val,
-			Count: r.Count,
-		}
-	}
-	return items, nil
+	return s.breakdownCounts(ctx, projectID, from, to, eventName, opts.Filter, QueryOptions{BreakdownBy: property, BreakdownScope: opts.BreakdownScope, BreakdownLimit: limit})
 }
 
-func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID, from, to time.Time, firstEvent, returnEvent, granularity string) (*RetentionResponse, error) {
+func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID, from, to time.Time, firstEvent, returnEvent, granularity string, opts QueryOptions) (*RetentionResponse, error) {
 	if granularity != "week" {
 		granularity = "day"
 	}
@@ -251,17 +242,27 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 		maxPeriods = 5
 	}
 
+	cohortFilter, cohortArgs, err := retentionFilter(opts.Filter, 4)
+	if err != nil {
+		return nil, err
+	}
+	periodFilter, periodArgs, err := retentionFilter(opts.Filter, 6)
+	if err != nil {
+		return nil, err
+	}
+
 	// 1. Query initial cohorts and total users
 	cohortQuery := fmt.Sprintf(`
 		WITH initial_cohort AS (
 			SELECT 
 				person_key,
 				date_trunc('%s', MIN(occurred_at))::date AS cohort_date
-			FROM resolved_events
+			FROM resolved_events e
 			WHERE project_id = $1 
 			  AND event_name = $2
 			  AND occurred_at >= $3 
 			  AND occurred_at <= $4
+			  AND %s
 			GROUP BY person_key
 		)
 		SELECT 
@@ -270,9 +271,9 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 		FROM initial_cohort
 		GROUP BY cohort_date
 		ORDER BY cohort_date ASC;
-	`, dateTrunc)
+	`, dateTrunc, cohortFilter)
 
-	rows, err := s.pool.Query(ctx, cohortQuery, projectID, firstEvent, from, to)
+	rows, err := s.pool.Query(ctx, cohortQuery, append([]any{projectID, firstEvent, from, to}, cohortArgs...)...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query initial cohorts: %w", err)
 	}
@@ -313,11 +314,12 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 					SELECT 
 						person_key,
 						date_trunc('%s', MIN(occurred_at))::date AS cohort_date
-					FROM resolved_events
+					FROM resolved_events e
 					WHERE project_id = $1 
 					  AND event_name = $2
 					  AND occurred_at >= $3 
 					  AND occurred_at <= $4
+					  AND %s
 					GROUP BY person_key
 					HAVING date_trunc('%s', MIN(occurred_at))::date = $5
 				),
@@ -330,15 +332,16 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 					WHERE e.project_id = $1 
 					  AND e.event_name = $6
 					  AND e.occurred_at >= c.cohort_date
+					  AND %s
 				)
 				SELECT period, COUNT(DISTINCT person_key)
 				FROM activity
 				WHERE period > 0 AND period < %d
 				GROUP BY period
 				ORDER BY period ASC;
-			`, dateTrunc, dateTrunc, dateTrunc, map[string]int{"day": 86400, "week": 604800}[granularity], maxPeriods)
+			`, dateTrunc, periodFilter, dateTrunc, dateTrunc, map[string]int{"day": 86400, "week": 604800}[granularity], periodFilter, maxPeriods)
 
-			pRows, err := s.pool.Query(ctx, periodQuery, projectID, firstEvent, from, to, m.date, returnEvent)
+			pRows, err := s.pool.Query(ctx, periodQuery, append([]any{projectID, firstEvent, from, to, m.date, returnEvent}, periodArgs...)...)
 			if err == nil {
 				for pRows.Next() {
 					var pIdx int
