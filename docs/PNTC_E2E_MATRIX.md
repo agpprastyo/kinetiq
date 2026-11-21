@@ -373,7 +373,7 @@ Matriks ini mencakup **14 Domain Arsitektur** dengan total **200 Skenario Penguj
 | :--- | :---: | :--- | :--- | :--- |
 | `INT-P01` | **P** | Query weekly performance digest valid | `GET /api/v1/projects/:id/intelligence/digest` | HTTP `200 OK`, `WeeklyDigestReport` dengan `total_events`, `unique_users`, `top_events`, `conversion_rate` |
 | `INT-P02` | **P** | Check traffic anomaly untuk event valid | `GET /api/v1/projects/:id/intelligence/anomaly?event_name=checkout` | HTTP `200 OK`, `AnomalyResult` dengan `current_hourly`, `baseline_hourly`, `drop_percentage`, `is_anomaly` (boolean) |
-| `INT-P03` | **P** | Trigger manual batch digest dispatch ke outbox | `POST /api/v1/intelligence/dispatch-digests` | HTTP `200 OK`, `dispatched_count >= 0`, outbox rows inserted |
+| `INT-P03` | **P** | Trigger manual batch digest dispatch ke outbox | `POST /api/v1/ops/intelligence/dispatch-digests` (staff ops) | HTTP `200 OK`, `dispatched_count >= 0`, outbox rows inserted |
 | `INT-N01` | **N** | Akses weekly digest tanpa auth session | `GET /api/v1/projects/:id/intelligence/digest` (No session) | HTTP `401 Unauthorized`, `UNAUTHORIZED` |
 | `INT-N02` | **N** | Akses weekly digest untuk project orang lain | `GET /api/v1/projects/:foreignId/intelligence/digest` (User B token) | HTTP `404 Not Found` (Isolation) |
 | `INT-N03` | **N** | Check anomaly tanpa parameter `event_name` | `GET /api/v1/projects/:id/intelligence/anomaly` | HTTP `400 Bad Request`, `MISSING_EVENT_NAME` |

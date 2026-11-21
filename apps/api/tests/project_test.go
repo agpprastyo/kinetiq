@@ -10,15 +10,13 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-
-	"kinetiq/internal/app"
 )
 
 func TestProjectSeam(t *testing.T) {
 	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
 	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
-	server := app.Setup()
+	server := setupTestServer()
 
 	t.Run("unauthenticated request returns 401", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/projects", nil)

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"log/slog"
 
 	"github.com/caarlos0/env/v11"
@@ -53,8 +54,23 @@ func Load() (*Config, error) {
 	if err := env.Parse(cfg); err != nil {
 		return nil, err
 	}
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
 
 	return cfg, nil
+}
+
+// Validate refuses insecure default secrets when running in production.
+func (c *Config) Validate() error {
+	if c.AppEnv != "production" {
+		return nil
+	}
+	switch c.AuthInternalSecret {
+	case "", "test-internal-secret":
+		return errors.New("AUTH_INTERNAL_SECRET must be set to a non-default value in production")
+	}
+	return nil
 }
 
 // LogSafeConfig prints non-sensitive configuration keys for diagnostics on startup

@@ -28,7 +28,7 @@ func TestBillingAndQuotaEnforcement(t *testing.T) {
 	os.Setenv("MIDTRANS_SERVER_KEY", "dummy-midtrans-server-key")
 	os.Setenv("STRIPE_WEBHOOK_SECRET", "dummy-stripe-wh-secret")
 
-	server := app.Setup()
+	server := setupTestServer()
 	userCookie := "user1_session_cookie"
 
 	// 1. Create a test project

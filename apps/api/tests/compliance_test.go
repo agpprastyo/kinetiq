@@ -23,7 +23,7 @@ func TestWorkspaceAudit_RecordAndQuery(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create container: %v", err)
 	}
-	server := app.SetupWithContainer(container)
+	server := app.SetupWithContainer(withFakeAuth(container))
 
 	t.Run("creating project and API key records audit logs", func(t *testing.T) {
 		// 1. Create a project

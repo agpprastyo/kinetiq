@@ -374,10 +374,6 @@
     }
   }
 
-  async function handleTriggerDigestDispatch() {
-    await api.triggerDispatchDigests();
-    await loadDigest();
-  }
 
   function handleRangeChange(rangeId: string) {
     selectedRange = rangeId;
@@ -1029,7 +1025,6 @@
     <WeeklyDigestCard
       digest={weeklyDigest}
       loading={digestLoading}
-      onTriggerDispatch={handleTriggerDigestDispatch}
     />
   </div>
 

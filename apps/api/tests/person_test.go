@@ -287,7 +287,7 @@ func TestPersonIdentity(t *testing.T) {
 
 func TestPersonHTTP(t *testing.T) {
 	c, _, q := personTestEnv(t)
-	server := app.SetupWithContainer(c)
+	server := app.SetupWithContainer(withFakeAuth(c))
 	_ = q
 
 	projBody, _ := json.Marshal(map[string]string{"name": "Person HTTP " + uuid.NewString()[:8]})

@@ -158,7 +158,6 @@ func SetupWithContainer(c *Container) *fiber.App {
 	if c.IntelligenceHandler != nil {
 		protected.Get("/projects/:projectID/intelligence/digest", c.IntelligenceHandler.GetWeeklyDigest)
 		protected.Get("/projects/:projectID/intelligence/anomaly", c.IntelligenceHandler.CheckAnomaly)
-		protected.Post("/intelligence/dispatch-digests", c.IntelligenceHandler.TriggerDigestDispatch)
 	}
 
 	// Alert rules endpoints
@@ -216,6 +215,10 @@ func SetupWithContainer(c *Container) *fiber.App {
 		opsGroup.Post("/dlq/replay-all", auth.RequirePlatformStaff("ops"), c.DLQHandler.ReplayAllMessages)
 		opsGroup.Delete("/dlq/:id", auth.RequirePlatformStaff("ops"), c.DLQHandler.PurgeMessage)
 		opsGroup.Delete("/dlq", auth.RequirePlatformStaff("ops"), c.DLQHandler.PurgeAllMessages)
+	}
+
+	if c.IntelligenceHandler != nil {
+		opsGroup.Post("/intelligence/dispatch-digests", auth.RequirePlatformStaff("ops"), c.IntelligenceHandler.TriggerDigestDispatch)
 	}
 
 	if c.MailerHandler != nil {

@@ -14,7 +14,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"kinetiq/internal/app"
 	"kinetiq/internal/config"
 	"kinetiq/internal/dlq"
 )
@@ -23,7 +22,7 @@ func TestDLQEndpointsAndReplay(t *testing.T) {
 	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
 	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
-	server := app.Setup()
+	server := setupTestServer()
 	userCookie := "admin_session_cookie"
 
 	// 1. Create a test project

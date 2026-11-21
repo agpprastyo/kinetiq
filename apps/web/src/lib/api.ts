@@ -462,11 +462,6 @@ export const api = {
   checkAnomaly: (projectId: string, eventName: string, signal?: AbortSignal) =>
     request<AnomalyResult>(`/projects/${projectId}/intelligence/anomaly?event_name=${encodeURIComponent(eventName)}`, { signal }),
 
-  triggerDispatchDigests: () =>
-    request<{ dispatched_count: number; message: string }>("/intelligence/dispatch-digests", {
-      method: "POST",
-    }),
-
   // Phase 15: User Explorer & Activity Timeline
   listAnalyticsUsers: (
     projectId: string,

@@ -31,7 +31,7 @@ func TestDataLifecycle_Retention_GDPR_Importer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create container: %v", err)
 	}
-	server := app.SetupWithContainer(container)
+	server := app.SetupWithContainer(withFakeAuth(container))
 	queries := db.New(container.DBPool)
 
 	// Setup a test user and project
@@ -438,7 +438,7 @@ func TestRetentionCompliance_CrossTenantIDOR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create container: %v", err)
 	}
-	server := app.SetupWithContainer(container)
+	server := app.SetupWithContainer(withFakeAuth(container))
 	queries := db.New(container.DBPool)
 
 	// Tenant B (user-2-id) owns the victim project; Tenant A (user-1-id, role "owner") is the attacker.

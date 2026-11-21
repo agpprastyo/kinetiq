@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"kinetiq/internal/app"
 	"kinetiq/internal/config"
 	"kinetiq/internal/superadmin"
 )
@@ -22,7 +21,7 @@ func TestSuperadminMissionControl(t *testing.T) {
 	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
 	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
-	server := app.Setup()
+	server := setupTestServer()
 	adminCookie := "admin_session_cookie"
 	regularUserCookie := "user1_session_cookie"
 

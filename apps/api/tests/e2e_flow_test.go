@@ -26,7 +26,7 @@ func TestEndToEndGoldenFlowAndEdgeCases(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create container: %v", err)
 	}
-	server := app.SetupWithContainer(container)
+	server := app.SetupWithContainer(withFakeAuth(container))
 
 	userCookie := "user1_session_cookie"
 

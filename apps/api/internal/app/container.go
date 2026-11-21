@@ -146,7 +146,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	baseAnalyticsService := analytics.NewAnalyticsService(dbRouter.Reader(), queries, logger)
 	cachedAnalyticsService := analytics.NewCachedAnalyticsService(baseAnalyticsService, rdb, logger)
 	analyticsHandler := analytics.NewHandler(cachedAnalyticsService, projectService, logger)
-	liveHandler := live.NewHandler(rdb, logger)
+	liveHandler := live.NewHandler(rdb, projectService, logger)
 	exportHandler := export.NewHandler(dbRouter.Reader(), projectService, logger)
 
 	dlqService := dlq.NewService(dbRouter.Writer(), rdb, logger)
