@@ -122,8 +122,8 @@ func (c *CachedAnalyticsService) GetVolume(ctx context.Context, projectID uuid.U
 	return resp, nil
 }
 
-func (c *CachedAnalyticsService) GetFunnel(ctx context.Context, projectID uuid.UUID, from, to time.Time, steps []string, opts QueryOptions) (*FunnelResponse, error) {
-	key := c.cacheKey(projectID, "funnel", fmt.Sprintf("from=%s&to=%s&steps=%v", from.UTC().Format(time.RFC3339), to.UTC().Format(time.RFC3339), steps)+"&opts="+opts.CacheKey())
+func (c *CachedAnalyticsService) GetFunnel(ctx context.Context, projectID uuid.UUID, from, to time.Time, p FunnelParams, opts QueryOptions) (*FunnelResponse, error) {
+	key := c.cacheKey(projectID, "funnel", fmt.Sprintf("from=%s&to=%s&", from.UTC().Format(time.RFC3339), to.UTC().Format(time.RFC3339))+p.CacheKey()+"&opts="+opts.CacheKey())
 
 	if c.redis != nil {
 		if val, err := c.redis.Get(ctx, key).Result(); err == nil {
@@ -136,7 +136,7 @@ func (c *CachedAnalyticsService) GetFunnel(ctx context.Context, projectID uuid.U
 	}
 	observability.DefaultMetrics.CacheMiss()
 
-	resp, err := c.underlying.GetFunnel(ctx, projectID, from, to, steps, opts)
+	resp, err := c.underlying.GetFunnel(ctx, projectID, from, to, p, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -284,4 +284,9 @@ func (c *CachedAnalyticsService) ListProperties(ctx context.Context, projectID u
 
 func (c *CachedAnalyticsService) ListPropertyValues(ctx context.Context, projectID uuid.UUID, scope, property, eventName, search string, limit int) ([]PropertyValueItem, error) {
 	return c.underlying.ListPropertyValues(ctx, projectID, scope, property, eventName, search, limit)
+}
+
+// GetFunnelDropoff is not cached: paginated person lists are drill-downs, not dashboard tiles.
+func (c *CachedAnalyticsService) GetFunnelDropoff(ctx context.Context, projectID uuid.UUID, from, to time.Time, p FunnelParams, step, limit, offset int, opts QueryOptions) (*FunnelDropoffResponse, error) {
+	return c.underlying.GetFunnelDropoff(ctx, projectID, from, to, p, step, limit, offset, opts)
 }

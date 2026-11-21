@@ -126,6 +126,7 @@ func SetupWithContainer(c *Container) *fiber.App {
 	protected.Get("/projects/:projectID/analytics/top-events", c.AnalyticsHandler.GetTopEvents)
 	protected.Get("/projects/:projectID/analytics/volume", c.AnalyticsHandler.GetVolume)
 	protected.Get("/projects/:projectID/analytics/funnel", c.AnalyticsHandler.GetFunnel)
+	protected.Get("/projects/:projectID/analytics/funnel/dropoff", c.AnalyticsHandler.GetFunnelDropoff)
 	protected.Get("/projects/:projectID/analytics/breakdown", c.AnalyticsHandler.GetPropertyBreakdown)
 	protected.Get("/projects/:projectID/analytics/breakdown/devices", c.AnalyticsHandler.GetDeviceBreakdown)
 	protected.Get("/projects/:projectID/analytics/breakdown/geo", c.AnalyticsHandler.GetGeoBreakdown)

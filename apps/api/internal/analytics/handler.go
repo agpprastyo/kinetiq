@@ -204,52 +204,93 @@ func (h *Handler) GetVolume(c *fiber.Ctx) error {
 
 // GetFunnel godoc
 // @Summary Funnel analytics
-// @Description Multi-step conversion rates and step counts
+// @Description Per-step person counts, conversion rate and median time-to-convert, computed in SQL
 // @Tags analytics
 // @Produce json
 // @Param projectID path string true "Project UUID"
 // @Param from query string true "Start timestamp RFC3339"
 // @Param to query string true "End timestamp RFC3339"
-// @Param steps query string true "Comma-separated event names (2-3 steps)"
+// @Param steps query string true "Comma-separated event names (2-5 steps)"
+// @Param window query string false "Conversion window from step 1, e.g. 30m, 12h, 7d (1s-90d, default 14d)"
+// @Param order query string false "ordered (default) or strict (no other events between steps)"
+// @Param filter query string false "Filter DSL JSON"
+// @Param breakdown_by query string false "Property to break down by (step-1 event value)"
 // @Router /api/v1/projects/{projectID}/analytics/funnel [get]
 func (h *Handler) GetFunnel(c *fiber.Ctx) error {
-	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
+	projectID, from, to, p, opts, httpErr := h.parseFunnelRequest(c)
 	if httpErr != nil {
 		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
 	}
-
-	opts, optErr := parseQueryOptions(c)
-	if optErr != nil {
-		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", optErr.Error())
-	}
-
-	stepsParam := c.Query("steps")
-	if stepsParam == "" {
-		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Query parameter 'steps' is required")
-	}
-
-	rawSteps := strings.Split(stepsParam, ",")
-	steps := make([]string, 0, len(rawSteps))
-	for _, s := range rawSteps {
-		trimmed := strings.TrimSpace(s)
-		if trimmed != "" {
-			steps = append(steps, trimmed)
-		}
-	}
-
-	if len(steps) < 2 || len(steps) > 5 {
-		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Funnel steps must contain between 2 and 5 comma-separated event names")
-	}
-
-	funnel, err := h.analyticsService.GetFunnel(c.UserContext(), projectID, from, to, steps, opts)
+	funnel, err := h.analyticsService.GetFunnel(c.UserContext(), projectID, from, to, p, opts)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.ErrorContext(c.UserContext(), "failed to compute funnel", slog.String("error", err.Error()))
-		}
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return h.catalogFail(c, "compute funnel", err)
 	}
-
 	return c.Status(fiber.StatusOK).JSON(funnel)
+}
+
+// GetFunnelDropoff godoc
+// @Summary Funnel drop-off users
+// @Description Persons who reached `step` but not the next step, paginated by person key
+// @Tags analytics
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Param from query string true "Start timestamp RFC3339"
+// @Param to query string true "End timestamp RFC3339"
+// @Param steps query string true "Comma-separated event names (2-5 steps)"
+// @Param step query int true "1-based step the users stopped at (1..len(steps)-1)"
+// @Param window query string false "Conversion window (default 14d)"
+// @Param order query string false "ordered or strict"
+// @Param limit query int false "Page size (1-200, default 50)"
+// @Param offset query int false "Offset (default 0)"
+// @Router /api/v1/projects/{projectID}/analytics/funnel/dropoff [get]
+func (h *Handler) GetFunnelDropoff(c *fiber.Ctx) error {
+	projectID, from, to, p, opts, httpErr := h.parseFunnelRequest(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+	step, err := strconv.Atoi(c.Query("step"))
+	if err != nil || step < 1 || step >= len(p.Steps) {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "step must be an integer between 1 and "+strconv.Itoa(len(p.Steps)-1))
+	}
+	limit, offset := DefaultDropoffPageSz, 0
+	if v := c.Query("limit"); v != "" {
+		if limit, err = strconv.Atoi(v); err != nil || limit < 1 || limit > MaxDropoffPageSize {
+			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "limit must be an integer between 1 and 200")
+		}
+	}
+	if v := c.Query("offset"); v != "" {
+		if offset, err = strconv.Atoi(v); err != nil || offset < 0 {
+			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "offset must be a non-negative integer")
+		}
+	}
+	opts.BreakdownBy = ""
+	res, err := h.analyticsService.GetFunnelDropoff(c.UserContext(), projectID, from, to, p, step, limit, offset, opts)
+	if err != nil {
+		return h.catalogFail(c, "list funnel drop-off", err)
+	}
+	return response.Success(c, fiber.StatusOK, res)
+}
+
+func (h *Handler) parseFunnelRequest(c *fiber.Ctx) (uuid.UUID, time.Time, time.Time, FunnelParams, QueryOptions, *httpError) {
+	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
+	if httpErr != nil {
+		return uuid.Nil, from, to, FunnelParams{}, QueryOptions{}, httpErr
+	}
+	bad := func(msg string) *httpError {
+		return &httpError{Status: fiber.StatusBadRequest, Code: "VALIDATION_ERROR", Message: msg}
+	}
+	opts, err := parseQueryOptions(c)
+	if err != nil {
+		return uuid.Nil, from, to, FunnelParams{}, opts, bad(err.Error())
+	}
+	if c.Query("steps") == "" {
+		return uuid.Nil, from, to, FunnelParams{}, opts, bad("Query parameter 'steps' is required")
+	}
+	p, err := ParseFunnelParams(c.Query("steps"), c.Query("window"), c.Query("order"))
+	if err != nil {
+		return uuid.Nil, from, to, p, opts, bad(err.Error())
+	}
+	return projectID, from, to, p, opts, nil
 }
 
 func (h *Handler) GetPropertyBreakdown(c *fiber.Ctx) error {

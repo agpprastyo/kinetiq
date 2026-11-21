@@ -100,30 +100,6 @@ func (s *AnalyticsService) getVolumeFiltered(ctx context.Context, projectID uuid
 	return resp, nil
 }
 
-func (s *AnalyticsService) funnelEventsFiltered(ctx context.Context, projectID uuid.UUID, from, to time.Time, steps []string, f *Filter) (map[string][]string, error) {
-	where, args, err := buildWhere("e", projectID, from, to, f)
-	if err != nil {
-		return nil, err
-	}
-	args = append(args, steps)
-	rows, err := s.pool.Query(ctx, fmt.Sprintf(`SELECT e.person_key, e.event_name FROM resolved_events e
-		WHERE %s AND e.person_key IS NOT NULL AND e.event_name = ANY($%d::text[])
-		ORDER BY e.person_key, e.occurred_at ASC, e.id ASC`, where, len(args)), args...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query filtered funnel events: %w", err)
-	}
-	defer rows.Close()
-	out := map[string][]string{}
-	for rows.Next() {
-		var k, name string
-		if err := rows.Scan(&k, &name); err != nil {
-			return nil, err
-		}
-		out[k] = append(out[k], name)
-	}
-	return out, rows.Err()
-}
-
 // breakdownCounts returns top-N values of opts.BreakdownBy plus an "other" remainder bucket.
 func (s *AnalyticsService) breakdownCounts(ctx context.Context, projectID uuid.UUID, from, to time.Time, eventName string, f *Filter, opts QueryOptions) ([]PropertyBreakdownItem, error) {
 	where, args, err := buildWhere("e", projectID, from, to, f)

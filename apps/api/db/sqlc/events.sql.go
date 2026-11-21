@@ -93,61 +93,6 @@ func (q *Queries) GetDailyVolume(ctx context.Context, arg GetDailyVolumeParams) 
 	return items, nil
 }
 
-const getEventsForFunnel = `-- name: GetEventsForFunnel :many
-SELECT person_key::text AS person_key, event_name, occurred_at, id
-FROM resolved_events
-WHERE project_id = $1
-  AND occurred_at >= $2
-  AND occurred_at < $3
-  AND person_key IS NOT NULL
-  AND event_name = ANY($4::text[])
-ORDER BY person_key, occurred_at ASC, id ASC
-`
-
-type GetEventsForFunnelParams struct {
-	ProjectID    pgtype.UUID
-	OccurredAt   pgtype.Timestamptz
-	OccurredAt_2 pgtype.Timestamptz
-	Column4      []string
-}
-
-type GetEventsForFunnelRow struct {
-	PersonKey  string
-	EventName  string
-	OccurredAt pgtype.Timestamptz
-	ID         pgtype.UUID
-}
-
-func (q *Queries) GetEventsForFunnel(ctx context.Context, arg GetEventsForFunnelParams) ([]GetEventsForFunnelRow, error) {
-	rows, err := q.db.Query(ctx, getEventsForFunnel,
-		arg.ProjectID,
-		arg.OccurredAt,
-		arg.OccurredAt_2,
-		arg.Column4,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetEventsForFunnelRow
-	for rows.Next() {
-		var i GetEventsForFunnelRow
-		if err := rows.Scan(
-			&i.PersonKey,
-			&i.EventName,
-			&i.OccurredAt,
-			&i.ID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getHourlyVolume = `-- name: GetHourlyVolume :many
 SELECT 
     date_trunc('hour', occurred_at)::timestamptz AS bucket,

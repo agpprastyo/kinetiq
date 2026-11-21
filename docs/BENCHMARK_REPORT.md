@@ -100,3 +100,17 @@ Result:                  Stable concurrent throughput with zero dropped events.
 1. **Queue Buffer Resilience**: Redis Stream (`events:stream`) decouples ingestion ingestion acknowledgment (p95 `4.61ms`) from database writes. Ingestion remains fast and responsive regardless of database load.
 2. **Cache-Aside Layer**: The Redis analytics cache reduces database query frequency by serving warm queries in `1.25ms` (p50), allowing the primary database to handle cold aggregations with a modest p95 of `13.98ms`.
 3. **Worker Processing**: The consumer worker effectively drains batches of events into PostgreSQL with negligible lag under 10 concurrent VUs.
+
+## Funnel v2 (SQL) — seeded dataset
+
+Postgres 16 (docker, default config), 1,000,000 events / 100,000 persons, 3-step funnel
+(`signup,activate,purchase`), 7d window, no filter. `EXPLAIN ANALYZE` execution time of the full
+funnel pipeline (step chains + best-chain-per-person + aggregate):
+
+| order   | time    |
+|---------|---------|
+| ordered | ~0.8 s  |
+| strict  | ~1.7 s  |
+
+All computation is SQL-side; Go only receives one row of aggregates (or one page of drop-off users).
+Known ceiling: a person with k step-1 events costs O(k²) pairs.

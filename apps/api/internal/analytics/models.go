@@ -42,19 +42,6 @@ type VolumeResponse struct {
 	Series   []VolumeSeries `json:"series,omitempty"`
 }
 
-type FunnelStepResult struct {
-	Step           int     `json:"step"`
-	EventName      string  `json:"event_name"`
-	Count          int64   `json:"count"`
-	ConversionRate float64 `json:"conversion_rate"`
-}
-
-type FunnelResponse struct {
-	From  string             `json:"from"`
-	To    string             `json:"to"`
-	Steps []FunnelStepResult `json:"steps"`
-}
-
 type PropertyBreakdownItem struct {
 	Value string `json:"value"`
 	Count int64  `json:"count"`
@@ -109,7 +96,8 @@ type Service interface {
 	GetSummary(ctx context.Context, projectID uuid.UUID, from, to time.Time, opts QueryOptions) (*SummaryResponse, error)
 	GetTopEvents(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int, opts QueryOptions) (*TopEventsResponse, error)
 	GetVolume(ctx context.Context, projectID uuid.UUID, from, to time.Time, interval string, opts QueryOptions) (*VolumeResponse, error)
-	GetFunnel(ctx context.Context, projectID uuid.UUID, from, to time.Time, steps []string, opts QueryOptions) (*FunnelResponse, error)
+	GetFunnel(ctx context.Context, projectID uuid.UUID, from, to time.Time, p FunnelParams, opts QueryOptions) (*FunnelResponse, error)
+	GetFunnelDropoff(ctx context.Context, projectID uuid.UUID, from, to time.Time, p FunnelParams, step, limit, offset int, opts QueryOptions) (*FunnelDropoffResponse, error)
 	GetPropertyBreakdown(ctx context.Context, projectID uuid.UUID, eventName, property string, from, to time.Time, limit int, opts QueryOptions) ([]PropertyBreakdownItem, error)
 	GetDeviceBreakdown(ctx context.Context, projectID uuid.UUID, from, to time.Time) ([]DeviceBreakdownItem, error)
 	GetGeoBreakdown(ctx context.Context, projectID uuid.UUID, from, to time.Time, limit int) ([]GeoBreakdownItem, error)

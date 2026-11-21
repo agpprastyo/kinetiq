@@ -71,16 +71,6 @@ WHERE project_id = $1
 GROUP BY bucket
 ORDER BY bucket ASC;
 
--- name: GetEventsForFunnel :many
-SELECT person_key::text AS person_key, event_name, occurred_at, id
-FROM resolved_events
-WHERE project_id = $1
-  AND occurred_at >= $2
-  AND occurred_at < $3
-  AND person_key IS NOT NULL
-  AND event_name = ANY($4::text[])
-ORDER BY person_key, occurred_at ASC, id ASC;
-
 -- name: GetPropertyBreakdown :many
 SELECT 
     COALESCE(properties ->> @property_key::text, 'unknown') AS property_value,

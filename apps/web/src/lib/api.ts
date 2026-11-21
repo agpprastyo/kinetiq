@@ -1,4 +1,5 @@
 import { extrasToQuery, type QueryExtras } from "./filters";
+import { funnelOptionsToQuery, type FunnelOptions } from "./funnel";
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1";
 
 export interface Project {
@@ -132,10 +133,31 @@ export interface FunnelStep {
   event_name: string;
   count: number;
   conversion_rate: number;
+  median_time_to_convert_seconds?: number | null;
 }
 
 export interface FunnelData {
   steps: FunnelStep[];
+  window_seconds?: number;
+  order?: string;
+  breakdown?: { value: string; steps: FunnelStep[] }[];
+}
+
+export interface FunnelDropoffUser {
+  person_key: string;
+  distinct_id: string;
+  entered_at: string;
+  reached_at: string;
+}
+
+export interface FunnelDropoffData {
+  step: number;
+  event_name: string;
+  next_event_name: string;
+  total: number;
+  limit: number;
+  offset: number;
+  items: FunnelDropoffUser[];
 }
 
 export interface BreakdownItem {
@@ -376,9 +398,26 @@ export const api = {
       { signal }
     ),
 
-  getFunnel: (projectId: string, from: string, to: string, steps: string[], signal?: AbortSignal, extra?: QueryExtras) =>
+  getFunnel: (projectId: string, from: string, to: string, steps: string[], signal?: AbortSignal, extra?: QueryExtras, opts?: FunnelOptions) =>
     request<FunnelData>(
-      `/projects/${projectId}/analytics/funnel?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&steps=${encodeURIComponent(steps.join(","))}${extrasToQuery(extra)}`,
+      `/projects/${projectId}/analytics/funnel?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&steps=${encodeURIComponent(steps.join(","))}${extrasToQuery(extra)}${funnelOptionsToQuery(opts)}`,
+      { signal }
+    ),
+
+  getFunnelDropoff: (
+    projectId: string,
+    from: string,
+    to: string,
+    steps: string[],
+    step: number,
+    offset: number,
+    limit: number,
+    signal?: AbortSignal,
+    extra?: QueryExtras,
+    opts?: FunnelOptions
+  ) =>
+    request<FunnelDropoffData>(
+      `/projects/${projectId}/analytics/funnel/dropoff?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&steps=${encodeURIComponent(steps.join(","))}&step=${step}&offset=${offset}&limit=${limit}${extrasToQuery({ filter: extra?.filter })}${funnelOptionsToQuery(opts)}`,
       { signal }
     ),
 

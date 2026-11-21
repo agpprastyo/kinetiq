@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, untrack } from "svelte";
+  import type { FunnelOrder } from "$lib/funnel";
   import { page } from "$app/state";
   import { authClient } from "$lib/auth-client";
   import {
@@ -92,6 +93,9 @@
   let funnelStep3 = $state("");
   let funnelStep4 = $state("");
   let funnelStep5 = $state("");
+  let funnelWindow = $state("14d");
+  let funnelOrder = $state<FunnelOrder>("ordered");
+  let funnelSteps: string[] = [];
 
   let breakdownEvent = $state("page_view");
   let breakdownProp = $state("browser");
@@ -265,7 +269,10 @@
       funnelLoading = true;
       const { from, to } = getDateRange(selectedRange);
       try {
-        funnel = await api.getFunnel(projectId, from, to, steps, signal, { filter: queryExtras.filter }).catch(() => null);
+        funnelSteps = steps;
+        funnel = await api
+          .getFunnel(projectId, from, to, steps, signal, { filter: queryExtras.filter }, { window: funnelWindow, order: funnelOrder })
+          .catch(() => null);
       } finally {
         if (!signal?.aborted) {
           funnelLoading = false;
@@ -274,6 +281,13 @@
     } else {
       funnel = null;
     }
+  }
+
+  function loadFunnelDropoff(step: number, offset: number, limit: number) {
+    const { from, to } = getDateRange(selectedRange);
+    return api
+      .getFunnelDropoff(projectId, from, to, funnelSteps, step, offset, limit, undefined, { filter: queryExtras.filter }, { window: funnelWindow, order: funnelOrder })
+      .catch(() => null);
   }
 
   async function loadBreakdown(evName: string, propName: string, signal?: AbortSignal) {
@@ -998,6 +1012,9 @@
       bind:step3={funnelStep3}
       bind:step4={funnelStep4}
       bind:step5={funnelStep5}
+      bind:windowSize={funnelWindow}
+      bind:order={funnelOrder}
+      loadDropoff={loadFunnelDropoff}
       availableEvents={topEvents.map((t) => t.event_name)}
       onCalculate={(steps) => loadFunnel(steps)}
     />
