@@ -1,5 +1,7 @@
 import { KinetiqConfig, IngestEvent } from './types';
 import { StorageEngine, MemoryStorage, LocalStorageAdapter, IndexedDBStorage } from './storage';
+import { SessionManager, DEFAULT_SESSION_TIMEOUT_MS } from './session';
+import { startAutocapture } from './autocapture';
 
 function createEventId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -36,6 +38,10 @@ export class KinetiqClient {
   private visibilityHandler: (() => void) | null = null;
   private pagehideHandler: (() => void) | null = null;
   private useMemoryQueue = false;
+  private autocapture: boolean;
+  private optedOut: boolean;
+  private session: SessionManager | null = null;
+  private stopAutocapture: (() => void) | null = null;
 
   constructor(config: KinetiqConfig) {
     this.apiKey = config.apiKey;
@@ -46,6 +52,14 @@ export class KinetiqClient {
     this.storageKey = config.storageKey || 'kinetiq_telemetry_events';
     this.autoSyncOnOnline = config.autoSyncOnOnline !== false;
     this.flushOnPageHide = config.flushOnPageHide !== false;
+    this.autocapture = config.autocapture !== false && isBrowser();
+    const dnt = isBrowser() && config.respectDoNotTrack !== false && ['1', 'yes'].includes(String(window.navigator?.doNotTrack));
+    this.optedOut = config.optedOut === true || dnt;
+    if (this.autocapture) {
+      let store: Storage | undefined;
+      try { store = window.localStorage; } catch {}
+      this.session = new SessionManager(config.sessionTimeoutMs || DEFAULT_SESSION_TIMEOUT_MS, store);
+    }
 
     const preferred = config.storage;
     if (preferred === undefined) {
@@ -89,6 +103,27 @@ export class KinetiqClient {
         window.addEventListener('pagehide', this.pagehideHandler);
       }
     }
+
+    if (!this.optedOut) this.startAutocapture();
+  }
+
+  private startAutocapture(): void {
+    if (!this.autocapture || this.stopAutocapture) return;
+    this.stopAutocapture = startAutocapture({ window, document }, (name, props) => {
+      this.track(name, props);
+      if (name === '$pageleave' && this.useMemoryQueue) this.flushKeepAlive();
+    });
+  }
+
+  public optOut(): void {
+    this.optedOut = true;
+    this.stopAutocapture?.();
+    this.stopAutocapture = null;
+  }
+
+  public optIn(): void {
+    this.optedOut = false;
+    this.startAutocapture();
   }
 
   public identify(userId: string, traits?: Record<string, unknown>): void {
@@ -99,7 +134,11 @@ export class KinetiqClient {
   }
 
   public track(eventName: string, properties?: Record<string, unknown>, userId?: string): void {
+    if (this.optedOut) return;
     const now = new Date().toISOString();
+    if (this.session && properties?.$session_id === undefined) {
+      properties = { ...properties, $session_id: this.session.touch() };
+    }
     const resolvedUser =
       userId ||
       (typeof properties?.distinct_id === 'string' ? properties.distinct_id : undefined) ||
@@ -274,6 +313,8 @@ export class KinetiqClient {
   }
 
   public destroy(): void {
+    this.stopAutocapture?.();
+    this.stopAutocapture = null;
     if (this.flushTimer) {
       clearInterval(this.flushTimer);
       this.flushTimer = null;

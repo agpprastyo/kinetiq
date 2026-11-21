@@ -16,6 +16,7 @@
     type CreateInsightPayload,
     type WeeklyDigestReport,
     type DeviceBreakdownItem,
+    type SessionsResponse,
     type GeoBreakdownItem,
   } from "$lib/api";
   import Button from "$lib/components/ui/Button.svelte";
@@ -26,6 +27,7 @@
   import FunnelVisualizer from "$lib/components/analytics/FunnelVisualizer.svelte";
   import PropertyBreakdown from "$lib/components/analytics/PropertyBreakdown.svelte";
   import DeviceAndGeoBreakdown from "$lib/components/analytics/DeviceAndGeoBreakdown.svelte";
+  import SessionsCard from "$lib/components/analytics/SessionsCard.svelte";
   import RetentionHeatmap from "$lib/components/analytics/RetentionHeatmap.svelte";
   import InsightWidgetGrid from "$lib/components/analytics/InsightWidgetGrid.svelte";
   import CreateInsightModal from "$lib/components/analytics/CreateInsightModal.svelte";
@@ -78,6 +80,8 @@
   let devices = $state<DeviceBreakdownItem[]>([]);
   let geo = $state<GeoBreakdownItem[]>([]);
   let deviceGeoLoading = $state(false);
+  let sessions = $state<SessionsResponse | null>(null);
+  let sessionsLoading = $state(false);
 
   let selectedRange = $state("24h");
   let funnelStep1 = $state("page_view");
@@ -228,6 +232,7 @@
         loadFunnel(undefined, signal),
         loadBreakdown(breakdownEvent, breakdownProp, signal),
         loadDeviceAndGeo(signal),
+        loadSessions(signal),
         loadRetention(signal),
         loadInsights(signal),
         loadDigest(signal),
@@ -296,6 +301,18 @@
     } finally {
       if (!signal?.aborted) {
         deviceGeoLoading = false;
+      }
+    }
+  }
+
+  async function loadSessions(signal?: AbortSignal) {
+    sessionsLoading = true;
+    const { from, to } = getDateRange(selectedRange);
+    try {
+      sessions = await api.getSessions(projectId, from, to, 50, signal).catch(() => null);
+    } finally {
+      if (!signal?.aborted) {
+        sessionsLoading = false;
       }
     }
   }
@@ -943,6 +960,9 @@
       onDeleteInsight={handleDeleteInsight}
     />
   </div>
+
+  <!-- Web Analytics: Sessions, Entry Pages, Referrers -->
+  <SessionsCard {sessions} loading={sessionsLoading} />
 
   <!-- Ingestion Intelligence: Client Fingerprinting & Device / Geo Breakdowns -->
   <DeviceAndGeoBreakdown

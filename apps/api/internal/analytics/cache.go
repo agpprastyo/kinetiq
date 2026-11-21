@@ -268,3 +268,7 @@ func (c *CachedAnalyticsService) GetGeoBreakdown(ctx context.Context, projectID 
 
 	return resp, nil
 }
+
+func (c *CachedAnalyticsService) GetSessions(ctx context.Context, projectID uuid.UUID, from, to time.Time, timeout time.Duration, limit int) (*SessionsResponse, error) {
+	return c.underlying.GetSessions(ctx, projectID, from, to, timeout, limit)
+}

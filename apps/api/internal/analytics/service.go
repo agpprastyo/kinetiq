@@ -548,3 +548,33 @@ func (s *AnalyticsService) GetGeoBreakdown(ctx context.Context, projectID uuid.U
 	}
 	return items, nil
 }
+
+// GetSessions derives sessions on read from raw events (no session table).
+// ponytail: scans all events in range; add a materialized sessions table if ranges get heavy.
+func (s *AnalyticsService) GetSessions(ctx context.Context, projectID uuid.UUID, from, to time.Time, timeout time.Duration, limit int) (*SessionsResponse, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT COALESCE(distinct_id, ''), event_name, occurred_at, properties
+		FROM events
+		WHERE project_id = $1
+		  AND occurred_at >= $2
+		  AND occurred_at < $3
+		ORDER BY occurred_at ASC;
+	`, projectID, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query session events: %w", err)
+	}
+	defer rows.Close()
+
+	var events []SessionEvent
+	for rows.Next() {
+		var e SessionEvent
+		if err := rows.Scan(&e.DistinctID, &e.EventName, &e.OccurredAt, &e.Properties); err != nil {
+			return nil, fmt.Errorf("failed to scan session event: %w", err)
+		}
+		events = append(events, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read session events: %w", err)
+	}
+	return SummarizeSessions(DeriveSessions(events, timeout), limit), nil
+}

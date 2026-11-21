@@ -393,3 +393,47 @@ func (h *Handler) GetUserTimeline(c *fiber.Ctx) error {
 
 	return response.Success(c, fiber.StatusOK, timeline)
 }
+
+// GetSessions godoc
+// @Summary Sessions
+// @Description Sessions derived from events (30-min inactivity timeout by default)
+// @Tags analytics
+// @Produce json
+// @Param projectID path string true "Project UUID"
+// @Param from query string true "Start timestamp RFC3339"
+// @Param to query string true "End timestamp RFC3339"
+// @Param timeout_minutes query int false "Inactivity timeout in minutes (1-1440, default 30)"
+// @Param limit query int false "Max sessions listed (1-200, default 50)"
+// @Router /api/v1/projects/{projectID}/analytics/sessions [get]
+func (h *Handler) GetSessions(c *fiber.Ctx) error {
+	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
+	if httpErr != nil {
+		return response.Error(c, httpErr.Status, httpErr.Code, httpErr.Message)
+	}
+
+	timeout := DefaultSessionTimeout
+	if v := c.Query("timeout_minutes"); v != "" {
+		m, err := strconv.Atoi(v)
+		if err != nil || m < 1 || m > 1440 {
+			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "timeout_minutes must be an integer between 1 and 1440")
+		}
+		timeout = time.Duration(m) * time.Minute
+	}
+	limit := 50
+	if v := c.Query("limit"); v != "" {
+		l, err := strconv.Atoi(v)
+		if err != nil || l < 1 || l > 200 {
+			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "limit must be an integer between 1 and 200")
+		}
+		limit = l
+	}
+
+	res, err := h.analyticsService.GetSessions(c.UserContext(), projectID, from, to, timeout, limit)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to get sessions", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+	return response.Success(c, fiber.StatusOK, res)
+}

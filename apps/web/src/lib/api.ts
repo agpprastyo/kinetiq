@@ -508,7 +508,25 @@ export const api = {
       `/projects/${projectId}/analytics/breakdown/geo?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}`,
       { signal }
     ),
+
+  getSessions: (projectId: string, from: string, to: string, limit: number = 50, signal?: AbortSignal) =>
+    request<SessionsResponse>(
+      `/projects/${projectId}/analytics/sessions?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=${limit}`,
+      { signal }
+    ),
 };
+
+export interface SessionCount {
+  value: string;
+  count: number;
+}
+
+export interface SessionsResponse {
+  total_sessions: number;
+  avg_duration_seconds: number;
+  top_entry_pages: SessionCount[];
+  top_referring_domains: SessionCount[];
+}
 
 export interface CheckoutRequest {
   plan: "growth" | "enterprise" | string;
