@@ -25,6 +25,7 @@ import (
 	"kinetiq/internal/live"
 	"kinetiq/internal/mailer"
 	"kinetiq/internal/observability"
+	"kinetiq/internal/person"
 	"kinetiq/internal/project"
 	"kinetiq/internal/retention"
 	"kinetiq/internal/superadmin"
@@ -45,6 +46,7 @@ type Container struct {
 	ProjectHandler      *project.Handler
 	IngestionService    ingestion.Service
 	IngestionHandler    *ingestion.Handler
+	PersonHandler       *person.Handler
 	AnalyticsService    analytics.Service
 	AnalyticsHandler    *analytics.Handler
 	LiveHandler         *live.Handler
@@ -139,6 +141,8 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	ingestionService := ingestion.NewIngestionService(rdb, logger)
 	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, quotaEnforcer, logger, cfg.IngestionMaxBatchSize)
 
+	personHandler := person.NewHandler(person.NewService(dbRouter.Writer()), keyValidator)
+
 	baseAnalyticsService := analytics.NewAnalyticsService(dbRouter.Reader(), queries, logger)
 	cachedAnalyticsService := analytics.NewCachedAnalyticsService(baseAnalyticsService, rdb, logger)
 	analyticsHandler := analytics.NewHandler(cachedAnalyticsService, projectService, logger)
@@ -186,6 +190,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		ProjectHandler:      projectHandler,
 		IngestionService:    ingestionService,
 		IngestionHandler:    ingestionHandler,
+		PersonHandler:       personHandler,
 		AnalyticsService:    cachedAnalyticsService,
 		AnalyticsHandler:    analyticsHandler,
 		LiveHandler:         liveHandler,

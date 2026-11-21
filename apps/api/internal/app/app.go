@@ -99,6 +99,8 @@ func SetupWithContainer(c *Container) *fiber.App {
 
 	// Public ingestion endpoint authenticated by Project API Key
 	api.Post("/ingest", c.IngestionHandler.IngestEvents)
+	api.Post("/identify", c.PersonHandler.Identify)
+	api.Post("/alias", c.PersonHandler.Alias)
 
 	// Public billing webhooks (Midtrans IPN & Stripe)
 	if c.BillingHandler != nil {

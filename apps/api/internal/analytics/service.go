@@ -146,12 +146,11 @@ func (s *AnalyticsService) GetFunnel(ctx context.Context, projectID uuid.UUID, f
 		return nil, fmt.Errorf("failed to query events for funnel: %w", err)
 	}
 
-	// Group chronologically sorted events per distinct_id
+	// Group chronologically sorted events per resolved person
 	userEvents := make(map[string][]string)
 	for _, r := range rows {
-		if r.DistinctID.Valid && r.DistinctID.String != "" {
-			dID := r.DistinctID.String
-			userEvents[dID] = append(userEvents[dID], r.EventName)
+		if r.PersonKey != "" {
+			userEvents[r.PersonKey] = append(userEvents[r.PersonKey], r.EventName)
 		}
 	}
 
@@ -256,18 +255,18 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 	cohortQuery := fmt.Sprintf(`
 		WITH initial_cohort AS (
 			SELECT 
-				distinct_id,
+				person_key,
 				date_trunc('%s', MIN(occurred_at))::date AS cohort_date
-			FROM events
+			FROM resolved_events
 			WHERE project_id = $1 
 			  AND event_name = $2
 			  AND occurred_at >= $3 
 			  AND occurred_at <= $4
-			GROUP BY distinct_id
+			GROUP BY person_key
 		)
 		SELECT 
 			cohort_date,
-			COUNT(DISTINCT distinct_id) AS total_users
+			COUNT(DISTINCT person_key) AS total_users
 		FROM initial_cohort
 		GROUP BY cohort_date
 		ORDER BY cohort_date ASC;
@@ -312,27 +311,27 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 			periodQuery := fmt.Sprintf(`
 				WITH initial_cohort AS (
 					SELECT 
-						distinct_id,
+						person_key,
 						date_trunc('%s', MIN(occurred_at))::date AS cohort_date
-					FROM events
+					FROM resolved_events
 					WHERE project_id = $1 
 					  AND event_name = $2
 					  AND occurred_at >= $3 
 					  AND occurred_at <= $4
-					GROUP BY distinct_id
+					GROUP BY person_key
 					HAVING date_trunc('%s', MIN(occurred_at))::date = $5
 				),
 				activity AS (
 					SELECT 
-						e.distinct_id,
+						e.person_key,
 						FLOOR(EXTRACT(EPOCH FROM (date_trunc('%s', e.occurred_at) - c.cohort_date)) / %d)::int AS period
-					FROM events e
-					JOIN initial_cohort c ON c.distinct_id = e.distinct_id
+					FROM resolved_events e
+					JOIN initial_cohort c ON c.person_key = e.person_key
 					WHERE e.project_id = $1 
 					  AND e.event_name = $6
 					  AND e.occurred_at >= c.cohort_date
 				)
-				SELECT period, COUNT(DISTINCT distinct_id)
+				SELECT period, COUNT(DISTINCT person_key)
 				FROM activity
 				WHERE period > 0 AND period < %d
 				GROUP BY period

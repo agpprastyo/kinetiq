@@ -25,8 +25,8 @@ func (q *Queries) CountEventsByProject(ctx context.Context, projectID pgtype.UUI
 const getAnalyticsSummary = `-- name: GetAnalyticsSummary :one
 SELECT 
     COUNT(*)::bigint AS total_events,
-    COUNT(DISTINCT distinct_id)::bigint AS unique_distinct_ids
-FROM events
+    COUNT(DISTINCT person_key)::bigint AS unique_distinct_ids
+FROM resolved_events
 WHERE project_id = $1
   AND occurred_at >= $2
   AND occurred_at < $3
@@ -94,14 +94,14 @@ func (q *Queries) GetDailyVolume(ctx context.Context, arg GetDailyVolumeParams) 
 }
 
 const getEventsForFunnel = `-- name: GetEventsForFunnel :many
-SELECT distinct_id, event_name, occurred_at, id
-FROM events
+SELECT person_key::text AS person_key, event_name, occurred_at, id
+FROM resolved_events
 WHERE project_id = $1
   AND occurred_at >= $2
   AND occurred_at < $3
-  AND distinct_id IS NOT NULL
+  AND person_key IS NOT NULL
   AND event_name = ANY($4::text[])
-ORDER BY distinct_id, occurred_at ASC, id ASC
+ORDER BY person_key, occurred_at ASC, id ASC
 `
 
 type GetEventsForFunnelParams struct {
@@ -112,7 +112,7 @@ type GetEventsForFunnelParams struct {
 }
 
 type GetEventsForFunnelRow struct {
-	DistinctID pgtype.Text
+	PersonKey  string
 	EventName  string
 	OccurredAt pgtype.Timestamptz
 	ID         pgtype.UUID
@@ -133,7 +133,7 @@ func (q *Queries) GetEventsForFunnel(ctx context.Context, arg GetEventsForFunnel
 	for rows.Next() {
 		var i GetEventsForFunnelRow
 		if err := rows.Scan(
-			&i.DistinctID,
+			&i.PersonKey,
 			&i.EventName,
 			&i.OccurredAt,
 			&i.ID,
