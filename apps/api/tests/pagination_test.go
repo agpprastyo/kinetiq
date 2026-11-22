@@ -59,7 +59,7 @@ func TestTimelineCursorDuplicateTimestampsAndIDOR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("container: %v", err)
 	}
-	server := app.SetupWithContainer(container)
+	server := app.SetupWithContainer(withFakeAuth(container))
 	queries := db.New(container.DBPool)
 
 	projectID := uuid.New()
@@ -144,7 +144,7 @@ func TestDLQCursorStableUnderMutation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("container: %v", err)
 	}
-	server := app.SetupWithContainer(container)
+	server := app.SetupWithContainer(withFakeAuth(container))
 	pool := container.DBPool
 
 	_, _ = pool.Exec(ctx, `DELETE FROM event_dead_letters`)

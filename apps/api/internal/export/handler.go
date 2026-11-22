@@ -16,6 +16,7 @@ import (
 
 	"kinetiq/internal/project"
 	"kinetiq/internal/response"
+	"kinetiq/internal/webhook"
 )
 
 type Handler struct {
@@ -204,6 +205,10 @@ func (h *Handler) PutStorageSync(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Invalid request body")
 	}
 
+	if err := validateEndpointURL(req.EndpointURL); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "UNSAFE_ENDPOINT_URL", err.Error())
+	}
+
 	if req.Provider == "" {
 		req.Provider = "s3"
 	}
@@ -289,6 +294,10 @@ func (h *Handler) TestStorageSync(c *fiber.Ctx) error {
 	var req UpdateStorageSyncRequest
 	_ = c.BodyParser(&req)
 
+	if err := validateEndpointURL(req.EndpointURL); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "UNSAFE_ENDPOINT_URL", err.Error())
+	}
+
 	secret := req.SecretAccessKey
 	if secret == "" || secret == "********" {
 		_ = h.pool.QueryRow(c.UserContext(), `SELECT secret_access_key FROM project_storage_sync WHERE project_id = $1`, projectID).Scan(&secret)
@@ -316,4 +325,16 @@ func (h *Handler) TestStorageSync(c *fiber.Ctx) error {
 		"success": true,
 		"message": "Connection to cloud storage bucket verified successfully",
 	})
+}
+
+// validateEndpointURL blocks SSRF via custom S3 endpoints (empty = AWS default).
+func validateEndpointURL(endpoint string) error {
+	endpoint = strings.TrimSpace(endpoint)
+	if endpoint == "" {
+		return nil
+	}
+	if err := webhook.IsSafeTargetURL(endpoint); err != nil {
+		return fmt.Errorf("endpoint_url rejected: %w", err)
+	}
+	return nil
 }

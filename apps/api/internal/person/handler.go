@@ -3,19 +3,22 @@ package person
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
 	"kinetiq/internal/auth"
+	"kinetiq/internal/ingestion"
 	"kinetiq/internal/response"
 )
 
 type Handler struct {
 	svc     *Service
 	keyAuth auth.APIKeyValidator
+	limiter ingestion.Limiter
 }
+
+func (h *Handler) SetLimiter(l ingestion.Limiter) { h.limiter = l }
 
 func NewHandler(svc *Service, keyAuth auth.APIKeyValidator) *Handler {
 	return &Handler{svc: svc, keyAuth: keyAuth}
@@ -65,13 +68,9 @@ func (h *Handler) Alias(c *fiber.Ctx) error {
 
 func (h *Handler) run(c *fiber.Ctx, body any, fn func(context.Context, uuid.UUID) (*Person, error)) error {
 	ctx := c.UserContext()
-	hdr := c.Get("Authorization")
-	if !strings.HasPrefix(hdr, "Bearer ") {
-		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Missing or invalid Bearer API key")
-	}
-	pid, err := h.keyAuth.ValidateKey(ctx, strings.TrimSpace(strings.TrimPrefix(hdr, "Bearer ")))
-	if err != nil {
-		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Invalid API key")
+	pid, ok, err := ingestion.AuthenticateKey(c, h.keyAuth, h.limiter)
+	if !ok {
+		return err
 	}
 	if err := c.BodyParser(body); err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "INVALID_BODY", "Invalid JSON payload")

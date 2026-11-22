@@ -19,3 +19,19 @@ func TestValidateRejectsDefaultSecretsInProduction(t *testing.T) {
 		}
 	}
 }
+
+func TestAllowedWebOriginsParsesCommaList(t *testing.T) {
+	got := (&Config{WebOrigin: " https://a.example.com, https://b.example.com ,"}).AllowedWebOrigins()
+	if len(got) != 2 || got[0] != "https://a.example.com" || got[1] != "https://b.example.com" {
+		t.Fatalf("unexpected origins: %v", got)
+	}
+}
+
+func TestValidateRejectsWildcardWebOrigin(t *testing.T) {
+	if err := (&Config{AppEnv: "development", WebOrigin: "*"}).Validate(); err == nil {
+		t.Fatal("wildcard WEB_ORIGIN must be rejected")
+	}
+	if err := (&Config{AppEnv: "development", WebOrigin: "https://app.example.com"}).Validate(); err != nil {
+		t.Fatal(err)
+	}
+}

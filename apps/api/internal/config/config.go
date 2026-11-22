@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"log/slog"
+	"strings"
 
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
@@ -28,7 +29,13 @@ type Config struct {
 	AuthInternalSecret string `env:"AUTH_INTERNAL_SECRET" envDefault:"test-internal-secret"`
 
 	PublicAppURL string `env:"PUBLIC_APP_URL" envDefault:"http://localhost:5173"`
-	WebOrigin    string `env:"WEB_ORIGIN" envDefault:"http://localhost:5173"`
+	// WebOrigin is a comma-separated list of dashboard origins allowed (with credentials) by CORS.
+	WebOrigin string `env:"WEB_ORIGIN" envDefault:"http://localhost:5173"`
+
+	// TrustedProxies lists proxy IPs/CIDRs whose ProxyHeader is honoured for client IP.
+	// Empty (default) = never trust forwarded headers; c.IP() is the socket peer.
+	TrustedProxies []string `env:"TRUSTED_PROXIES" envSeparator:","`
+	ProxyHeader    string   `env:"PROXY_HEADER" envDefault:"X-Forwarded-For"`
 
 	IngestionMaxBodyBytes     int64 `env:"INGESTION_MAX_BODY_BYTES" envDefault:"262144"`
 	IngestionMaxBatchSize     int   `env:"INGESTION_MAX_BATCH_SIZE" envDefault:"100"`
@@ -61,8 +68,24 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
-// Validate refuses insecure default secrets when running in production.
+// AllowedWebOrigins returns the parsed WEB_ORIGIN list.
+func (c *Config) AllowedWebOrigins() []string {
+	var out []string
+	for _, o := range strings.Split(c.WebOrigin, ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// Validate refuses wildcard credentialed CORS origins and, in production, default secrets.
 func (c *Config) Validate() error {
+	for _, o := range c.AllowedWebOrigins() {
+		if strings.Contains(o, "*") {
+			return errors.New("WEB_ORIGIN must list explicit origins; wildcards are not allowed with credentials")
+		}
+	}
 	if c.AppEnv != "production" {
 		return nil
 	}

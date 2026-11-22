@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -10,8 +11,62 @@ import (
 
 	_ "kinetiq/docs/swagger"
 	"kinetiq/internal/auth"
+	"kinetiq/internal/config"
 	"kinetiq/internal/observability"
 )
+
+const corsHeaders = "Origin, Content-Type, Accept, Authorization, Cookie, X-Request-ID, traceparent"
+
+// publicIngestPaths are authenticated by project API key (Bearer), never by cookie,
+// so they accept any origin without credentials (browser SDK on customer sites).
+// Decision: per-project allowed_origins is advisory metadata, not enforced here,
+// because an Origin header is trivially forged by non-browser clients.
+var publicIngestPaths = map[string]bool{
+	"/api/v1/ingest":   true,
+	"/api/v1/identify": true,
+	"/api/v1/alias":    true,
+}
+
+// newFiberConfig derives client IP strictly from the configured trusted proxies:
+// c.IP() ignores forwarded headers unless the socket peer is in TRUSTED_PROXIES.
+func newFiberConfig(cfg *config.Config) fiber.Config {
+	fc := fiber.Config{}
+	if cfg == nil {
+		return fc
+	}
+	fc.EnableTrustedProxyCheck = true
+	fc.TrustedProxies = cfg.TrustedProxies
+	fc.ProxyHeader = cfg.ProxyHeader
+	fc.EnableIPValidation = true
+	return fc
+}
+
+// registerCORS: public ingestion = any origin, no credentials; everything else =
+// credentialed CORS restricted to WEB_ORIGIN.
+func registerCORS(app *fiber.App, cfg *config.Config) {
+	origins := []string{"http://localhost:5173", "http://127.0.0.1:5173"}
+	if cfg != nil {
+		origins = cfg.AllowedWebOrigins()
+	}
+	app.Use(cors.New(cors.Config{
+		Next:         func(c *fiber.Ctx) bool { return !publicIngestPaths[c.Path()] },
+		AllowOrigins: "*",
+		AllowHeaders: corsHeaders,
+		AllowMethods: "POST, OPTIONS",
+	}))
+	dashboard := cors.Config{
+		Next:             func(c *fiber.Ctx) bool { return publicIngestPaths[c.Path()] },
+		AllowHeaders:     corsHeaders,
+		AllowCredentials: true,
+		AllowMethods:     "GET, POST, HEAD, PUT, DELETE, PATCH, OPTIONS",
+	}
+	if len(origins) > 0 {
+		dashboard.AllowOrigins = strings.Join(origins, ",")
+	} else {
+		dashboard.AllowOriginsFunc = func(string) bool { return false }
+	}
+	app.Use(cors.New(dashboard))
+}
 
 // @title Kinetiq Analytics API
 // @version 1.0
@@ -20,15 +75,8 @@ import (
 // @BasePath /
 func SetupWithContainer(c *Container) *fiber.App {
 	observability.InitLogger()
-	app := fiber.New()
-
-	// CORS configuration for web dashboard
-	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "http://localhost:5173, http://127.0.0.1:5173",
-		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, Cookie, X-Request-ID, traceparent",
-		AllowCredentials: true,
-		AllowMethods:     "GET, POST, HEAD, PUT, DELETE, PATCH, OPTIONS",
-	}))
+	app := fiber.New(newFiberConfig(c.Config))
+	registerCORS(app, c.Config)
 
 	// Global tracing middleware (Request ID & W3C traceparent)
 	app.Use(observability.TraceMiddleware())

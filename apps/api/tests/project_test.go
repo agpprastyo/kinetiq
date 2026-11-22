@@ -454,6 +454,36 @@ func TestProjectSeam(t *testing.T) {
 			t.Errorf("expected 1 rule in paginated envelope, got %+v", rulesBody.Data)
 		}
 
+		// 3b. SSRF: metadata / internal webhook targets rejected on create and update
+		for _, bad := range []string{"http://169.254.169.254/latest/meta-data/", "http://127.0.0.1:6379/"} {
+			badPayload, _ := json.Marshal(map[string]interface{}{
+				"name": "ssrf", "event_name": "x", "condition": "spike_gt", "threshold_count": 1,
+				"channel_type": "webhook", "webhook_url": bad,
+			})
+			badReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects/"+projectID+"/alerts", bytes.NewReader(badPayload))
+			badReq.Header.Set("Content-Type", "application/json")
+			badReq.Header.Set("Cookie", userCookie)
+			badResp, err := server.Test(badReq)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if badResp.StatusCode != http.StatusBadRequest {
+				t.Errorf("create with %s: expected 400, got %d", bad, badResp.StatusCode)
+			}
+
+			upPayload, _ := json.Marshal(map[string]interface{}{"webhook_url": bad})
+			upReq := httptest.NewRequest(http.MethodPut, "/api/v1/projects/"+projectID+"/alerts/"+ruleID, bytes.NewReader(upPayload))
+			upReq.Header.Set("Content-Type", "application/json")
+			upReq.Header.Set("Cookie", userCookie)
+			upResp, err := server.Test(upReq)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if upResp.StatusCode != http.StatusBadRequest {
+				t.Errorf("update with %s: expected 400, got %d", bad, upResp.StatusCode)
+			}
+		}
+
 		// 4. Update alert rule
 		updatePayload, _ := json.Marshal(map[string]interface{}{
 			"name":            "Updated High Traffic Spike",

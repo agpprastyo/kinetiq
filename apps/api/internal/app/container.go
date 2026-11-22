@@ -27,6 +27,7 @@ import (
 	"kinetiq/internal/observability"
 	"kinetiq/internal/person"
 	"kinetiq/internal/project"
+	"kinetiq/internal/ratelimit"
 	"kinetiq/internal/retention"
 	"kinetiq/internal/superadmin"
 	"kinetiq/internal/validator"
@@ -142,6 +143,10 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, quotaEnforcer, logger, cfg.IngestionMaxBatchSize)
 
 	personHandler := person.NewHandler(person.NewService(dbRouter.Writer()), keyValidator)
+
+	limiter := ratelimit.New(rdb, ratelimit.ProjectLimitLookup(dbRouter.Writer(), rdb))
+	ingestionHandler.SetLimiter(limiter)
+	personHandler.SetLimiter(limiter)
 
 	baseAnalyticsService := analytics.NewAnalyticsService(dbRouter.Reader(), queries, logger)
 	cachedAnalyticsService := analytics.NewCachedAnalyticsService(baseAnalyticsService, rdb, logger)
