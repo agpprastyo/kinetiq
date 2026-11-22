@@ -21,6 +21,8 @@ Single event:
 }
 ```
 
+`occurred_at` is clamped to `[now - 90d, now + 1h]`; a value outside that window (or a zero time) is replaced by the server receive time so bad client clocks cannot pollute charts.
+
 Batch:
 
 ``` json

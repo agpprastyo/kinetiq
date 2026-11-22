@@ -129,3 +129,7 @@ secrets or sensitive data.
     tool; otherwise document forward-only policy.
 -   Test constraints, unique idempotency, and query plans for critical
     queries.
+
+## Note: `events` is not partitioned
+
+Migration `000010_phase5_dlq_and_partitioning` is historical naming only: it adds DLQ indexes and a BRIN index on `events(occurred_at)`. The `events` table is a plain table; retention is enforced by the worker's batched delete sweep. Native partitioning is out of scope until volume demands it. Migration `000025` adds `idx_alert_rules_project_id`.

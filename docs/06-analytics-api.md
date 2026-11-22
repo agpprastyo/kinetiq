@@ -8,6 +8,7 @@
     middleware.
 -   Every endpoint that accepts `project_id` verifies ownership.
 -   Date range semantics are `[from, to)` in UTC.
+-   Optional `tz` (IANA name, e.g. `Asia/Jakarta`; default `UTC`, invalid = 400) sets the zone for volume bucketing and retention cohorts. Day buckets start at local midnight; the bucket timestamp is that instant in UTC.
 -   Enforce maximum range (default 90 days).
 -   Use parameterized SQL via sqlc.
 -   Return stable response schemas and deterministic sorting.

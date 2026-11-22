@@ -1,3 +1,4 @@
+import { loginUrl } from "./redirect";
 import { extrasToQuery, type QueryExtras } from "./filters";
 import { funnelOptionsToQuery, type FunnelOptions } from "./funnel";
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1";
@@ -288,6 +289,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   let data: any = null;
   if (contentType.includes("application/json")) {
     data = await res.json().catch(() => null);
+  }
+
+  if (res.status === 401 && typeof window !== "undefined" && !location.pathname.startsWith("/login")) {
+    location.assign(loginUrl(location.pathname, location.search));
   }
 
   if (!res.ok) {

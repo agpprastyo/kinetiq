@@ -107,6 +107,8 @@
   let exporting = $state(false);
   let copied = $state(false);
   let error = $state("");
+  // Per-card failures, kept apart from "no data" so an outage never looks like an empty project.
+  let cardErrors = $state<{ summary?: string; top?: string; volume?: string }>({});
 
   let currentAbortController: AbortController | null = null;
   let lastLoadedKey = "";
@@ -202,20 +204,26 @@
       loading = true;
     }
     error = "";
+    const errs: typeof cardErrors = {};
+    const fail = <T,>(key: keyof typeof cardErrors, fallback: T) => (e: any): T => {
+      if (e?.name !== "AbortError") errs[key] = e?.message || "Failed to load.";
+      return fallback;
+    };
     const { from, to } = getDateRange(selectedRange);
 
     try {
       const [projData, keysData, sumData, topData, volData, quotaData] = await Promise.all([
         api.getProject(projectId, signal),
         api.listApiKeys(projectId, signal).catch(() => []),
-        api.getSummary(projectId, from, to, signal, queryExtras).catch(() => ({ total_events: 0, unique_distinct_ids: 0 })),
-        api.getTopEvents(projectId, from, to, 10, signal, queryExtras).catch(() => []),
-        api.getVolume(projectId, from, to, selectedRange === "1h" ? "minute" : "hour", signal, queryExtras).catch(() => ({ interval: "hour", points: [] })),
+        api.getSummary(projectId, from, to, signal, queryExtras).catch(fail("summary", { total_events: 0, unique_distinct_ids: 0 })),
+        api.getTopEvents(projectId, from, to, 10, signal, queryExtras).catch(fail("top", [])),
+        api.getVolume(projectId, from, to, selectedRange === "1h" ? "minute" : "hour", signal, queryExtras).catch(fail("volume", { interval: "hour", points: [] })),
         api.getProjectQuota(projectId, signal).catch(() => null),
       ]);
 
       if (signal.aborted) return;
 
+      cardErrors = errs;
       project = projData;
       apiKeys = keysData || [];
       summary = sumData;
@@ -532,6 +540,13 @@
     </div>
   </div>
 
+  {#if cardErrors.summary}
+    <div role="alert" class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-between">
+      <span>Summary unavailable: {cardErrors.summary}</span>
+      <Button variant="danger" size="sm" onclick={() => loadData(true)}>Retry</Button>
+    </div>
+  {/if}
+
   {#if error}
     <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-between">
       <span>{error}</span>
@@ -787,7 +802,14 @@
           </div>
         </div>
 
-        <VolumeChart points={volume ? volume.points : []} height={215} mode="bars" />
+        {#if cardErrors.volume}
+          <div role="alert" class="py-12 text-center text-xs text-rose-600 dark:text-rose-400 space-y-3">
+            <div>{cardErrors.volume}</div>
+            <Button variant="danger" size="sm" onclick={() => loadData(true)}>Retry</Button>
+          </div>
+        {:else}
+          <VolumeChart points={volume ? volume.points : []} height={215} mode="bars" />
+        {/if}
       </Card>
 
       <!-- 2. Most Frequent User Actions Table -->
@@ -804,7 +826,12 @@
           <Badge variant="neutral">{topEvents.length} actions</Badge>
         </div>
 
-        {#if topEvents.length === 0}
+        {#if cardErrors.top}
+          <div role="alert" class="py-12 text-center text-xs text-rose-600 dark:text-rose-400 space-y-3">
+            <div>{cardErrors.top}</div>
+            <Button variant="danger" size="sm" onclick={() => loadData(true)}>Retry</Button>
+          </div>
+        {:else if topEvents.length === 0}
           <div class="py-12 text-center text-xs text-[var(--text-muted)]">
             No user activity recorded in this time period yet. Send a test event from Project Settings to see your data here.
           </div>
@@ -984,23 +1011,38 @@
 
   <!-- Custom Insights & Saved Charts (Widget Builder) -->
   <div class="pt-2">
-    <InsightWidgetGrid
-      {insights}
-      loading={insightsLoading}
-      onAddInsight={() => { isCreateInsightOpen = true; }}
-      onDeleteInsight={handleDeleteInsight}
-    />
+    <svelte:boundary>
+      <InsightWidgetGrid
+        {insights}
+        loading={insightsLoading}
+        onAddInsight={() => { isCreateInsightOpen = true; }}
+        onDeleteInsight={handleDeleteInsight}
+      />
+      {#snippet failed(err, reset)}
+        <div role="alert" class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between"><span>This widget failed to render.</span><button class="underline font-semibold" onclick={reset}>Retry</button></div>
+      {/snippet}
+    </svelte:boundary>
   </div>
 
   <!-- Web Analytics: Sessions, Entry Pages, Referrers -->
-  <SessionsCard {sessions} loading={sessionsLoading} />
+  <svelte:boundary>
+    <SessionsCard {sessions} loading={sessionsLoading} />
+    {#snippet failed(err, reset)}
+      <div role="alert" class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between"><span>This widget failed to render.</span><button class="underline font-semibold" onclick={reset}>Retry</button></div>
+    {/snippet}
+  </svelte:boundary>
 
   <!-- Ingestion Intelligence: Client Fingerprinting & Device / Geo Breakdowns -->
-  <DeviceAndGeoBreakdown
-    {devices}
-    {geo}
-    loading={deviceGeoLoading}
-  />
+  <svelte:boundary>
+    <DeviceAndGeoBreakdown
+      {devices}
+      {geo}
+      loading={deviceGeoLoading}
+    />
+    {#snippet failed(err, reset)}
+      <div role="alert" class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between"><span>This widget failed to render.</span><button class="underline font-semibold" onclick={reset}>Retry</button></div>
+    {/snippet}
+  </svelte:boundary>
 
   <!-- Deep Exploration Row: Step-by-Step Conversion & Breakdown by Detail -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2">
@@ -1030,19 +1072,29 @@
 
   <!-- Enterprise Analytics: User Retention & Cohort Heatmap Matrix -->
   <div class="pt-2">
-    <RetentionHeatmap
-      data={retention}
-      loading={retentionLoading}
-      onRefresh={() => loadRetention()}
-    />
+    <svelte:boundary>
+      <RetentionHeatmap
+        data={retention}
+        loading={retentionLoading}
+        onRefresh={() => loadRetention()}
+      />
+      {#snippet failed(err, reset)}
+        <div role="alert" class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between"><span>This widget failed to render.</span><button class="underline font-semibold" onclick={reset}>Retry</button></div>
+      {/snippet}
+    </svelte:boundary>
   </div>
 
   <!-- Automated Intelligence: Weekly Email Digest Performance Summary -->
   <div class="pt-2">
-    <WeeklyDigestCard
-      digest={weeklyDigest}
-      loading={digestLoading}
-    />
+    <svelte:boundary>
+      <WeeklyDigestCard
+        digest={weeklyDigest}
+        loading={digestLoading}
+      />
+      {#snippet failed(err, reset)}
+        <div role="alert" class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between"><span>This widget failed to render.</span><button class="underline font-semibold" onclick={reset}>Retry</button></div>
+      {/snippet}
+    </svelte:boundary>
   </div>
 
   <CreateInsightModal

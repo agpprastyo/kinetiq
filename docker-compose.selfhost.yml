@@ -92,6 +92,9 @@ services:
     build:
       context: ./apps/web
       dockerfile: Dockerfile
+      args:
+        VITE_API_URL: "${PUBLIC_API_URL:-http://localhost:8080/api/v1}"
+        VITE_AUTH_URL: "${PUBLIC_AUTH_URL:-http://localhost:3001}"
     container_name: kinetiq-web
     restart: unless-stopped
     depends_on:

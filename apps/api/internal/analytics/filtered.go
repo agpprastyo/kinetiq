@@ -67,8 +67,11 @@ func (s *AnalyticsService) getVolumeFiltered(ctx context.Context, projectID uuid
 	if opts.BreakdownBy != "" {
 		value = breakdownExpr("e", opts, &args)
 	}
-	rows, err := s.pool.Query(ctx, fmt.Sprintf(`SELECT date_trunc('%s', e.occurred_at)::timestamptz AS bucket, %s AS value, COUNT(*)::bigint
-		FROM events e WHERE %s GROUP BY bucket, value ORDER BY bucket ASC`, trunc, value, where), args...)
+	// Buckets are cut on the wall clock of the requested zone, then mapped back to an instant.
+	args = append(args, opts.zone())
+	tzArg := len(args)
+	rows, err := s.pool.Query(ctx, fmt.Sprintf(`SELECT (date_trunc('%s', e.occurred_at AT TIME ZONE $%d::text) AT TIME ZONE $%d::text)::timestamptz AS bucket, %s AS value, COUNT(*)::bigint
+		FROM events e WHERE %s GROUP BY bucket, value ORDER BY bucket ASC`, trunc, tzArg, tzArg, value, where), args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query filtered volume: %w", err)
 	}

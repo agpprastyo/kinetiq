@@ -51,13 +51,17 @@ export interface QueryExtras {
   breakdownLimit?: number;
 }
 
+// Analytics buckets follow the viewer's wall clock (API defaults to UTC without it).
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export function extrasToQuery(extra?: QueryExtras): string {
-  if (!extra) return '';
   let q = '';
+  if (!extra) return TZ ? `&tz=${encodeURIComponent(TZ)}` : q;
   if (extra.filter) q += `&filter=${encodeURIComponent(extra.filter)}`;
   if (extra.breakdownBy) {
     q += `&breakdown_by=${encodeURIComponent(extra.breakdownBy)}`;
     if (extra.breakdownLimit) q += `&breakdown_limit=${extra.breakdownLimit}`;
   }
+  if (TZ) q += `&tz=${encodeURIComponent(TZ)}`;
   return q;
 }

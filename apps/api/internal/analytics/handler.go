@@ -173,7 +173,8 @@ func (h *Handler) GetTopEvents(c *fiber.Ctx) error {
 // @Param projectID path string true "Project UUID"
 // @Param from query string true "Start timestamp RFC3339"
 // @Param to query string true "End timestamp RFC3339"
-// @Param interval query string false "Bucket interval: hour or day"
+// @Param interval query string false "Bucket interval: minute, hour or day"
+// @Param tz query string false "IANA time zone for bucketing (default UTC)"
 // @Router /api/v1/projects/{projectID}/analytics/volume [get]
 func (h *Handler) GetVolume(c *fiber.Ctx) error {
 	projectID, from, to, httpErr := h.parseRangeAndVerifyOwnership(c)
@@ -505,7 +506,12 @@ func (h *Handler) GetSessions(c *fiber.Ctx) error {
 }
 
 func parseQueryOptions(c *fiber.Ctx) (QueryOptions, error) {
-	return ParseQueryOptions(c.Query("filter"), c.Query("breakdown_by"), c.Query("breakdown_scope"), c.Query("breakdown_limit"))
+	o, err := ParseQueryOptions(c.Query("filter"), c.Query("breakdown_by"), c.Query("breakdown_scope"), c.Query("breakdown_limit"))
+	if err != nil {
+		return o, err
+	}
+	o.TZ, err = ParseTZ(c.Query("tz"))
+	return o, err
 }
 
 func (h *Handler) catalogLimit(c *fiber.Ctx, def int) (int, error) {

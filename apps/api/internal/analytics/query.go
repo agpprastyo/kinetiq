@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"time"
@@ -17,6 +18,32 @@ type QueryOptions struct {
 	BreakdownBy    string  `json:"breakdown_by,omitempty"`
 	BreakdownScope string  `json:"breakdown_scope,omitempty"`
 	BreakdownLimit int     `json:"breakdown_limit,omitempty"`
+	// TZ is a validated IANA zone (see ParseTZ) used for day/hour/week bucketing. Empty = UTC.
+	TZ string `json:"tz,omitempty"`
+}
+
+var tzPattern = regexp.MustCompile(`^[A-Za-z0-9_+\-]+(/[A-Za-z0-9_+\-]+){0,2}$`)
+
+// ParseTZ validates an IANA zone name (empty = "UTC"). The strict pattern plus
+// time.LoadLocation make the value safe to embed in SQL as a literal.
+func ParseTZ(tz string) (string, error) {
+	if tz == "" {
+		return "UTC", nil
+	}
+	if !tzPattern.MatchString(tz) {
+		return "", errors.New("tz must be an IANA time zone such as 'Asia/Jakarta'")
+	}
+	if _, err := time.LoadLocation(tz); err != nil || tz == "Local" {
+		return "", errors.New("tz must be an IANA time zone such as 'Asia/Jakarta'")
+	}
+	return tz, nil
+}
+
+func (o QueryOptions) zone() string {
+	if o.TZ == "" {
+		return "UTC"
+	}
+	return o.TZ
 }
 
 func (o QueryOptions) Active() bool { return o.Filter != nil || o.BreakdownBy != "" }

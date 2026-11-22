@@ -86,63 +86,7 @@ func (s *AnalyticsService) GetTopEvents(ctx context.Context, projectID uuid.UUID
 }
 
 func (s *AnalyticsService) GetVolume(ctx context.Context, projectID uuid.UUID, from, to time.Time, interval string, opts QueryOptions) (*VolumeResponse, error) {
-	points := make([]VolumePoint, 0)
-
-	if opts.Active() {
-		return s.getVolumeFiltered(ctx, projectID, from, to, interval, opts)
-	}
-	if interval == "day" {
-		rows, err := s.queries.GetDailyVolume(ctx, db.GetDailyVolumeParams{
-			ProjectID:    pgtype.UUID{Bytes: projectID, Valid: true},
-			OccurredAt:   pgtype.Timestamptz{Time: from, Valid: true},
-			OccurredAt_2: pgtype.Timestamptz{Time: to, Valid: true},
-		})
-		if err != nil {
-			return nil, fmt.Errorf("failed to query daily volume: %w", err)
-		}
-		for _, r := range rows {
-			points = append(points, VolumePoint{
-				Timestamp: r.Bucket.Time.UTC().Format(time.RFC3339),
-				Count:     r.Count,
-			})
-		}
-	} else if interval == "minute" {
-		rows, err := s.queries.GetMinuteVolume(ctx, db.GetMinuteVolumeParams{
-			ProjectID:    pgtype.UUID{Bytes: projectID, Valid: true},
-			OccurredAt:   pgtype.Timestamptz{Time: from, Valid: true},
-			OccurredAt_2: pgtype.Timestamptz{Time: to, Valid: true},
-		})
-		if err != nil {
-			return nil, fmt.Errorf("failed to query minute volume: %w", err)
-		}
-		for _, r := range rows {
-			points = append(points, VolumePoint{
-				Timestamp: r.Bucket.Time.UTC().Format(time.RFC3339),
-				Count:     r.Count,
-			})
-		}
-	} else {
-		// default / hour
-		rows, err := s.queries.GetHourlyVolume(ctx, db.GetHourlyVolumeParams{
-			ProjectID:    pgtype.UUID{Bytes: projectID, Valid: true},
-			OccurredAt:   pgtype.Timestamptz{Time: from, Valid: true},
-			OccurredAt_2: pgtype.Timestamptz{Time: to, Valid: true},
-		})
-		if err != nil {
-			return nil, fmt.Errorf("failed to query hourly volume: %w", err)
-		}
-		for _, r := range rows {
-			points = append(points, VolumePoint{
-				Timestamp: r.Bucket.Time.UTC().Format(time.RFC3339),
-				Count:     r.Count,
-			})
-		}
-	}
-
-	return &VolumeResponse{
-		Interval: interval,
-		Points:   points,
-	}, nil
+	return s.getVolumeFiltered(ctx, projectID, from, to, interval, opts)
 }
 
 func (s *AnalyticsService) GetPropertyBreakdown(ctx context.Context, projectID uuid.UUID, eventName, property string, from, to time.Time, limit int, opts QueryOptions) ([]PropertyBreakdownItem, error) {
@@ -166,6 +110,8 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 		returnEvent = "app_opened"
 	}
 
+	// tz is validated by ParseTZ at the handler (strict pattern + LoadLocation), so inlining is safe.
+	tz := opts.zone()
 	dateTrunc := "day"
 	maxPeriods := 8
 	if granularity == "week" {
@@ -187,7 +133,7 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 		WITH initial_cohort AS (
 			SELECT 
 				person_key,
-				date_trunc('%s', MIN(occurred_at))::date AS cohort_date
+				date_trunc('%s', MIN(occurred_at) AT TIME ZONE '%s')::date AS cohort_date
 			FROM resolved_events e
 			WHERE project_id = $1 
 			  AND event_name = $2
@@ -202,7 +148,7 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 		FROM initial_cohort
 		GROUP BY cohort_date
 		ORDER BY cohort_date ASC;
-	`, dateTrunc, cohortFilter)
+	`, dateTrunc, tz, cohortFilter)
 
 	rows, err := s.pool.Query(ctx, cohortQuery, append([]any{projectID, firstEvent, from, to}, cohortArgs...)...)
 	if err != nil {
@@ -244,7 +190,7 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 				WITH initial_cohort AS (
 					SELECT 
 						person_key,
-						date_trunc('%s', MIN(occurred_at))::date AS cohort_date
+						date_trunc('%s', MIN(occurred_at) AT TIME ZONE '%s')::date AS cohort_date
 					FROM resolved_events e
 					WHERE project_id = $1 
 					  AND event_name = $2
@@ -252,17 +198,17 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 					  AND occurred_at <= $4
 					  AND %s
 					GROUP BY person_key
-					HAVING date_trunc('%s', MIN(occurred_at))::date = $5
+					HAVING date_trunc('%s', MIN(occurred_at) AT TIME ZONE '%s')::date = $5
 				),
 				activity AS (
 					SELECT 
 						e.person_key,
-						FLOOR(EXTRACT(EPOCH FROM (date_trunc('%s', e.occurred_at) - c.cohort_date)) / %d)::int AS period
+						FLOOR(EXTRACT(EPOCH FROM (date_trunc('%s', e.occurred_at AT TIME ZONE '%s') - c.cohort_date)) / %d)::int AS period
 					FROM resolved_events e
 					JOIN initial_cohort c ON c.person_key = e.person_key
 					WHERE e.project_id = $1 
 					  AND e.event_name = $6
-					  AND e.occurred_at >= c.cohort_date
+					  AND e.occurred_at >= (c.cohort_date::timestamp AT TIME ZONE '%s')
 					  AND %s
 				)
 				SELECT period, COUNT(DISTINCT person_key)
@@ -270,7 +216,7 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 				WHERE period > 0 AND period < %d
 				GROUP BY period
 				ORDER BY period ASC;
-			`, dateTrunc, periodFilter, dateTrunc, dateTrunc, map[string]int{"day": 86400, "week": 604800}[granularity], periodFilter, maxPeriods)
+			`, dateTrunc, tz, periodFilter, dateTrunc, tz, dateTrunc, tz, map[string]int{"day": 86400, "week": 604800}[granularity], tz, periodFilter, maxPeriods)
 
 			pRows, err := s.pool.Query(ctx, periodQuery, append([]any{projectID, firstEvent, from, to, m.date, returnEvent}, periodArgs...)...)
 			if err == nil {
