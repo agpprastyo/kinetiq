@@ -26,6 +26,13 @@ type Config struct {
 	DBMaxOpenConns         int    `env:"DB_MAX_OPEN_CONNS" envDefault:"25"`
 	DBMaxIdleConns         int    `env:"DB_MAX_IDLE_CONNS" envDefault:"10"`
 	DBSlowQueryThresholdMs int64  `env:"DB_SLOW_QUERY_THRESHOLD_MS" envDefault:"200"`
+	// DBStatementTimeout applies to the analytics/reader pool; must fire before AnalyticsQueryTimeout.
+	DBStatementTimeout    time.Duration `env:"DB_STATEMENT_TIMEOUT" envDefault:"15s"`
+	AnalyticsQueryTimeout time.Duration `env:"ANALYTICS_QUERY_TIMEOUT" envDefault:"20s"`
+
+	HTTPReadTimeout  time.Duration `env:"HTTP_READ_TIMEOUT" envDefault:"15s"`
+	HTTPWriteTimeout time.Duration `env:"HTTP_WRITE_TIMEOUT" envDefault:"60s"`
+	HTTPIdleTimeout  time.Duration `env:"HTTP_IDLE_TIMEOUT" envDefault:"120s"`
 
 	RedisURL string `env:"REDIS_URL" envDefault:"redis://localhost:6379/0"`
 	// Redis Sentinel (HA). When RedisSentinelAddrs is set, the client connects via

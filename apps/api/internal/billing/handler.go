@@ -80,7 +80,7 @@ func (h *Handler) GetQuota(c *fiber.Ctx) error {
 	projectIDStr := c.Params("projectID")
 	projectID, err := uuid.Parse(projectIDStr)
 	if err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "INVALID_PROJECT_ID", "Invalid project ID format")
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
 	}
 
 	// Verify project access

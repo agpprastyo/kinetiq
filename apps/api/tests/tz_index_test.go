@@ -64,14 +64,16 @@ func TestVolumeDayBucketsRespectTZ(t *testing.T) {
 			t.Fatal(err)
 		}
 		var body struct {
-			Points []struct {
-				Timestamp string `json:"timestamp"`
-			} `json:"points"`
+			Data struct {
+				Points []struct {
+					Timestamp string `json:"timestamp"`
+				} `json:"points"`
+			} `json:"data"`
 		}
 		raw, _ := io.ReadAll(resp.Body)
 		_ = json.Unmarshal(raw, &body)
 		var ts []string
-		for _, p := range body.Points {
+		for _, p := range body.Data.Points {
 			ts = append(ts, p.Timestamp)
 		}
 		return resp.StatusCode, ts

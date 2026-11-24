@@ -377,7 +377,7 @@ Matriks ini mencakup **14 Domain Arsitektur** dengan total **200 Skenario Penguj
 | `INT-N01` | **N** | Akses weekly digest tanpa auth session | `GET /api/v1/projects/:id/intelligence/digest` (No session) | HTTP `401 Unauthorized`, `UNAUTHORIZED` |
 | `INT-N02` | **N** | Akses weekly digest untuk project orang lain | `GET /api/v1/projects/:foreignId/intelligence/digest` (User B token) | HTTP `404 Not Found` (Isolation) |
 | `INT-N03` | **N** | Check anomaly tanpa parameter `event_name` | `GET /api/v1/projects/:id/intelligence/anomaly` | HTTP `400 Bad Request`, `MISSING_EVENT_NAME` |
-| `INT-N04` | **N** | Check anomaly dengan format project ID invalid | `GET /api/v1/projects/not-a-uuid/intelligence/anomaly?event_name=test` | HTTP `400 Bad Request`, `INVALID_PROJECT_ID` |
+| `INT-N04` | **N** | Check anomaly dengan format project ID invalid | `GET /api/v1/projects/not-a-uuid/intelligence/anomaly?event_name=test` | HTTP `404 Not Found`, `NOT_FOUND` |
 
 ---
 

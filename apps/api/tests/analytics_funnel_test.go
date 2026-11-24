@@ -123,11 +123,13 @@ func TestAnalyticsFunnelV2(t *testing.T) {
 		if code != http.StatusOK {
 			t.Fatalf("status %d: %s", code, raw)
 		}
-		var b funnelBody
-		if err := json.Unmarshal(raw, &b); err != nil {
+		var env struct {
+			Data funnelBody `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &env); err != nil {
 			t.Fatalf("decode: %v", err)
 		}
-		return b
+		return env.Data
 	}
 	counts := func(steps []step) []int64 {
 		out := make([]int64, len(steps))

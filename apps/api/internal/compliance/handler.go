@@ -112,7 +112,7 @@ func (h *Handler) DeleteUserData(c *fiber.Ctx) error {
 	projectIDStr := strings.TrimSpace(c.Params("projectID"))
 	projectID, err := uuid.Parse(projectIDStr)
 	if err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "INVALID_PROJECT_ID", "Invalid project ID")
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
 	}
 
 	distinctID := strings.TrimSpace(c.Params("distinctID"))

@@ -2,6 +2,8 @@ package ingestion
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -33,6 +35,7 @@ type Handler struct {
 	enricher    Enricher
 	logger      *slog.Logger
 	maxBatchLen int
+	maxPropLen  int64
 }
 
 func NewHandler(
@@ -42,6 +45,7 @@ func NewHandler(
 	quota billing.QuotaEnforcer,
 	logger *slog.Logger,
 	maxBatchLen int,
+	maxPropLen int64,
 ) *Handler {
 	return &Handler{
 		service:     service,
@@ -51,6 +55,7 @@ func NewHandler(
 		enricher:    NewEnricher(),
 		logger:      logger,
 		maxBatchLen: maxBatchLen,
+		maxPropLen:  maxPropLen,
 	}
 }
 
@@ -156,6 +161,17 @@ func (h *Handler) IngestEvents(c *fiber.Ctx) error {
 			}
 			observability.DefaultMetrics.IngestRequestRejected("validation_error")
 			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Validation failed on event", details...)
+		}
+	}
+
+	// 4b. Per-event properties size cap (measured before enrichment adds server-side keys)
+	if h.maxPropLen > 0 {
+		for idx, evt := range events {
+			if raw, _ := json.Marshal(evt.Properties); int64(len(raw)) > h.maxPropLen {
+				observability.DefaultMetrics.IngestRequestRejected("properties_too_large")
+				return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Validation failed on event",
+					response.ErrorDetail{Field: fmt.Sprintf("events[%d].properties", idx), Message: fmt.Sprintf("properties exceed %d bytes", h.maxPropLen)})
+			}
 		}
 	}
 

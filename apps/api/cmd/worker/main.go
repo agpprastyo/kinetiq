@@ -24,7 +24,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to initialize dependencies container: %v", err)
 	}
-	defer container.DBPool.Close()
+	defer container.DBRouter.Close()
 	defer container.RedisClient.Close()
 
 	workerCfg := worker.DefaultConfig()

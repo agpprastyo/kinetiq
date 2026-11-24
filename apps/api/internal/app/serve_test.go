@@ -80,7 +80,7 @@ func TestReadyzReturns503WhileDraining(t *testing.T) {
 	c := &Container{}
 	a := fiber.New()
 	registerReadiness(a, c)
-	for _, p := range []string{"/readyz", "/api/v1/readyz"} {
+	for _, p := range []string{"/readyz"} {
 		c.draining.Store(false)
 		c.BeginDrain()
 		resp, err := a.Test(httptest.NewRequest(http.MethodGet, p, nil))

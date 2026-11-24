@@ -2,6 +2,7 @@ package analytics
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"math"
@@ -415,32 +416,79 @@ func (s *AnalyticsService) GetGeoBreakdown(ctx context.Context, projectID uuid.U
 	return items, nil
 }
 
-// GetSessions derives sessions on read from raw events (no session table).
-// ponytail: scans all events in range; add a materialized sessions table if ranges get heavy.
+// GetSessions derives sessions on read from raw events (no session table), entirely in SQL so
+// Go memory is O(limit), not O(events). Events carrying a client `$session_id` are grouped by it;
+// the rest are split per distinct_id whenever the gap to the previous event exceeds timeout.
+// Attribution (referrer/UTM) is first-touch. Events with neither a session id nor a distinct_id are ignored.
+// ponytail: still scans the range server-side (bounded by statement_timeout); add a materialized sessions table if ranges get heavy.
 func (s *AnalyticsService) GetSessions(ctx context.Context, projectID uuid.UUID, from, to time.Time, timeout time.Duration, limit int) (*SessionsResponse, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT COALESCE(distinct_id, ''), event_name, occurred_at, properties
-		FROM events
-		WHERE project_id = $1
-		  AND occurred_at >= $2
-		  AND occurred_at < $3
-		ORDER BY occurred_at ASC;
-	`, projectID, from, to)
-	if err != nil {
-		return nil, fmt.Errorf("failed to query session events: %w", err)
+	if timeout <= 0 {
+		timeout = DefaultSessionTimeout
 	}
-	defer rows.Close()
-
-	var events []SessionEvent
-	for rows.Next() {
-		var e SessionEvent
-		if err := rows.Scan(&e.DistinctID, &e.EventName, &e.OccurredAt, &e.Properties); err != nil {
-			return nil, fmt.Errorf("failed to scan session event: %w", err)
+	const q = `
+WITH ev AS (
+	SELECT id, COALESCE(distinct_id, '') AS did, event_name, occurred_at,
+	       COALESCE(properties->>'$session_id', '') AS sid,
+	       COALESCE(properties->>'$pathname', '') AS path,
+	       COALESCE(properties->>'$referrer', '') AS referrer,
+	       COALESCE(properties->>'$referring_domain', '') AS ref_domain,
+	       COALESCE(properties->>'utm_source', '') AS utm_source,
+	       COALESCE(properties->>'utm_medium', '') AS utm_medium,
+	       COALESCE(properties->>'utm_campaign', '') AS utm_campaign,
+	       COALESCE(properties->>'utm_term', '') AS utm_term,
+	       COALESCE(properties->>'utm_content', '') AS utm_content
+	FROM events
+	WHERE project_id = $1 AND occurred_at >= $2 AND occurred_at < $3
+	  AND (COALESCE(properties->>'$session_id', '') <> '' OR COALESCE(distinct_id, '') <> '')
+), gapped AS (
+	SELECT *, CASE WHEN sid <> '' THEN 0
+	       WHEN lag(occurred_at) OVER w IS NULL OR occurred_at - lag(occurred_at) OVER w > make_interval(secs => $4) THEN 1
+	       ELSE 0 END AS is_new
+	FROM ev
+	WINDOW w AS (PARTITION BY did, (sid <> '') ORDER BY occurred_at, id)
+), keyed AS (
+	SELECT *, CASE WHEN sid <> '' THEN 'c:' || sid
+	       ELSE 'g:' || did || '#' || sum(is_new) OVER (PARTITION BY did, (sid <> '') ORDER BY occurred_at, id) END AS skey
+	FROM gapped
+), sess AS (
+	SELECT skey,
+	       CASE WHEN min(sid) <> '' THEN min(sid)
+	            ELSE left(encode(sha256(convert_to(min(did) || '|' || min(extract(epoch FROM occurred_at))::text, 'UTF8')), 'hex'), 16) END AS session_id,
+	       (array_agg(did ORDER BY occurred_at, id))[1] AS distinct_id,
+	       min(occurred_at) AS started_at, max(occurred_at) AS ended_at,
+	       floor(extract(epoch FROM max(occurred_at) - min(occurred_at)))::bigint AS duration_seconds,
+	       count(*)::int AS event_count,
+	       (count(*) FILTER (WHERE event_name = '$pageview'))::int AS pageviews,
+	       COALESCE((array_agg(path ORDER BY occurred_at, id) FILTER (WHERE path <> ''))[1], '') AS entry_page,
+	       COALESCE((array_agg(path ORDER BY occurred_at DESC, id DESC) FILTER (WHERE path <> ''))[1], '') AS exit_page,
+	       COALESCE((array_agg(referrer ORDER BY occurred_at, id) FILTER (WHERE referrer <> ''))[1], '') AS referrer,
+	       COALESCE((array_agg(ref_domain ORDER BY occurred_at, id) FILTER (WHERE ref_domain <> ''))[1], '') AS referring_domain,
+	       COALESCE((array_agg(utm_source ORDER BY occurred_at, id) FILTER (WHERE utm_source <> ''))[1], '') AS utm_source,
+	       COALESCE((array_agg(utm_medium ORDER BY occurred_at, id) FILTER (WHERE utm_medium <> ''))[1], '') AS utm_medium,
+	       COALESCE((array_agg(utm_campaign ORDER BY occurred_at, id) FILTER (WHERE utm_campaign <> ''))[1], '') AS utm_campaign,
+	       COALESCE((array_agg(utm_term ORDER BY occurred_at, id) FILTER (WHERE utm_term <> ''))[1], '') AS utm_term,
+	       COALESCE((array_agg(utm_content ORDER BY occurred_at, id) FILTER (WHERE utm_content <> ''))[1], '') AS utm_content
+	FROM keyed GROUP BY skey
+)
+SELECT count(*),
+       COALESCE(sum(duration_seconds) / NULLIF(count(*), 0), 0)::bigint,
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('value', v, 'count', c)) FROM (
+           SELECT entry_page AS v, count(*) AS c FROM sess WHERE entry_page <> '' GROUP BY 1 ORDER BY c DESC, v LIMIT 10) t), '[]'::jsonb),
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('value', v, 'count', c)) FROM (
+           SELECT referring_domain AS v, count(*) AS c FROM sess WHERE referring_domain <> '' GROUP BY 1 ORDER BY c DESC, v LIMIT 10) t), '[]'::jsonb),
+       COALESCE((SELECT jsonb_agg(to_jsonb(r) - 'skey') FROM (
+           SELECT * FROM sess ORDER BY started_at DESC, session_id LIMIT $5) r), '[]'::jsonb)
+FROM sess`
+	res := &SessionsResponse{}
+	var entries, refs, list []byte
+	if err := s.pool.QueryRow(ctx, q, projectID, from, to, timeout.Seconds(), limit).
+		Scan(&res.TotalSessions, &res.AvgDurationSeconds, &entries, &refs, &list); err != nil {
+		return nil, fmt.Errorf("failed to query sessions: %w", err)
+	}
+	for dst, src := range map[any][]byte{&res.TopEntryPages: entries, &res.TopReferringDomains: refs, &res.Sessions: list} {
+		if err := json.Unmarshal(src, dst); err != nil {
+			return nil, fmt.Errorf("failed to decode sessions: %w", err)
 		}
-		events = append(events, e)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("failed to read session events: %w", err)
-	}
-	return SummarizeSessions(DeriveSessions(events, timeout), limit), nil
+	return res, nil
 }

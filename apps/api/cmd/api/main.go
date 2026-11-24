@@ -16,6 +16,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to initialize dependencies container: %v", err)
 	}
+	defer container.DBRouter.Close()
+	defer container.RedisClient.Close()
 
 	port := container.Config.Port
 	fiberApp := app.SetupWithContainer(container)

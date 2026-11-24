@@ -128,7 +128,7 @@ func TestAnalyticsSeam(t *testing.T) {
 			TotalEvents       int64  `json:"total_events"`
 			UniqueDistinctIds int64  `json:"unique_distinct_ids"`
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		if err := decodeData(resp.Body, &body); err != nil {
 			t.Fatalf("failed to decode response: %v", err)
 		}
 
@@ -158,7 +158,7 @@ func TestAnalyticsSeam(t *testing.T) {
 				Count     int64  `json:"count"`
 			} `json:"items"`
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		if err := decodeData(resp.Body, &body); err != nil {
 			t.Fatalf("failed to decode response: %v", err)
 		}
 
@@ -190,7 +190,7 @@ func TestAnalyticsSeam(t *testing.T) {
 				Count     int64  `json:"count"`
 			} `json:"points"`
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		if err := decodeData(resp.Body, &body); err != nil {
 			t.Fatalf("failed to decode response: %v", err)
 		}
 
@@ -225,7 +225,7 @@ func TestAnalyticsSeam(t *testing.T) {
 				ConversionRate float64 `json:"conversion_rate"`
 			} `json:"steps"`
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		if err := decodeData(resp.Body, &body); err != nil {
 			t.Fatalf("failed to decode funnel response: %v", err)
 		}
 

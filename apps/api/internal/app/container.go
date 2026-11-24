@@ -99,19 +99,30 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		return nil, err
 	}
 
-	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	poolCfg, err := database.PoolConfig(cfg.DatabaseURL, cfg.DBMaxOpenConns, 0)
+	if err != nil {
+		return nil, err
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		return nil, err
 	}
 
-	// Optional read replica pool
+	// Reader pool (replica, or a second pool on the primary) carries statement_timeout so
+	// analytics/export queries are bounded server-side; writer pool stays unrestricted.
+	readerURL := cfg.DatabaseReadReplicaURL
+	if readerURL == "" {
+		readerURL = cfg.DatabaseURL
+	}
 	var readerPool *pgxpool.Pool
-	if cfg.DatabaseReadReplicaURL != "" {
-		readerPool, err = pgxpool.New(ctx, cfg.DatabaseReadReplicaURL)
-		if err != nil {
-			logger.Warn("failed to create read replica pool, falling back to primary", slog.String("error", err.Error()))
-			readerPool = nil
-		}
+	if readerCfg, rerr := database.PoolConfig(readerURL, cfg.DBMaxOpenConns, cfg.DBStatementTimeout); rerr == nil {
+		readerPool, err = pgxpool.NewWithConfig(ctx, readerCfg)
+	} else {
+		err = rerr
+	}
+	if err != nil {
+		logger.Warn("failed to create reader pool, falling back to primary", slog.String("error", err.Error()))
+		readerPool = nil
 	}
 
 	dbRouter := database.NewRouter(pool, readerPool, logger)
@@ -147,7 +158,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	billingHandler := billing.NewHandler(paymentService, quotaEnforcer, projectService, logger)
 
 	ingestionService := ingestion.NewIngestionService(rdb, logger)
-	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, quotaEnforcer, logger, cfg.IngestionMaxBatchSize)
+	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, quotaEnforcer, logger, cfg.IngestionMaxBatchSize, cfg.IngestionMaxPropertyBytes)
 
 	personHandler := person.NewHandler(person.NewService(dbRouter.Writer()), keyValidator)
 

@@ -1,6 +1,7 @@
 package analytics
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"kinetiq/internal/project"
 	"kinetiq/internal/response"
@@ -115,13 +117,10 @@ func (h *Handler) GetSummary(c *fiber.Ctx) error {
 
 	summary, err := h.analyticsService.GetSummary(c.UserContext(), projectID, from, to, opts)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.ErrorContext(c.UserContext(), "failed to get analytics summary", slog.String("error", err.Error()))
-		}
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return h.fail(c, "failed to get analytics summary", err)
 	}
 
-	return c.Status(fiber.StatusOK).JSON(summary)
+	return response.Success(c, fiber.StatusOK, summary)
 }
 
 // GetTopEvents godoc
@@ -156,13 +155,10 @@ func (h *Handler) GetTopEvents(c *fiber.Ctx) error {
 
 	topEvents, err := h.analyticsService.GetTopEvents(c.UserContext(), projectID, from, to, limit, opts)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.ErrorContext(c.UserContext(), "failed to get top events", slog.String("error", err.Error()))
-		}
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return h.fail(c, "failed to get top events", err)
 	}
 
-	return c.Status(fiber.StatusOK).JSON(topEvents)
+	return response.Success(c, fiber.StatusOK, topEvents)
 }
 
 // GetVolume godoc
@@ -194,13 +190,10 @@ func (h *Handler) GetVolume(c *fiber.Ctx) error {
 
 	volume, err := h.analyticsService.GetVolume(c.UserContext(), projectID, from, to, interval, opts)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.ErrorContext(c.UserContext(), "failed to get volume", slog.String("error", err.Error()))
-		}
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return h.fail(c, "failed to get volume", err)
 	}
 
-	return c.Status(fiber.StatusOK).JSON(volume)
+	return response.Success(c, fiber.StatusOK, volume)
 }
 
 // GetFunnel godoc
@@ -226,7 +219,7 @@ func (h *Handler) GetFunnel(c *fiber.Ctx) error {
 	if err != nil {
 		return h.catalogFail(c, "compute funnel", err)
 	}
-	return c.Status(fiber.StatusOK).JSON(funnel)
+	return response.Success(c, fiber.StatusOK, funnel)
 }
 
 // GetFunnelDropoff godoc
@@ -324,10 +317,7 @@ func (h *Handler) GetPropertyBreakdown(c *fiber.Ctx) error {
 
 	items, err := h.analyticsService.GetPropertyBreakdown(c.UserContext(), projectID, eventName, property, from, to, limit, opts)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.ErrorContext(c.UserContext(), "failed to compute property breakdown", slog.String("error", err.Error()))
-		}
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return h.fail(c, "failed to compute property breakdown", err)
 	}
 
 	return response.Success(c, fiber.StatusOK, items)
@@ -341,10 +331,7 @@ func (h *Handler) GetDeviceBreakdown(c *fiber.Ctx) error {
 
 	items, err := h.analyticsService.GetDeviceBreakdown(c.UserContext(), projectID, from, to)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.ErrorContext(c.UserContext(), "failed to compute device breakdown", slog.String("error", err.Error()))
-		}
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return h.fail(c, "failed to compute device breakdown", err)
 	}
 
 	return response.Success(c, fiber.StatusOK, items)
@@ -365,10 +352,7 @@ func (h *Handler) GetGeoBreakdown(c *fiber.Ctx) error {
 
 	items, err := h.analyticsService.GetGeoBreakdown(c.UserContext(), projectID, from, to, limit)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.ErrorContext(c.UserContext(), "failed to compute geo breakdown", slog.String("error", err.Error()))
-		}
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return h.fail(c, "failed to compute geo breakdown", err)
 	}
 
 	return response.Success(c, fiber.StatusOK, items)
@@ -391,10 +375,7 @@ func (h *Handler) GetRetention(c *fiber.Ctx) error {
 
 	res, err := h.analyticsService.GetRetention(c.UserContext(), projectID, from, to, firstEvent, returnEvent, granularity, opts)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.ErrorContext(c.UserContext(), "failed to compute retention", slog.String("error", err.Error()))
-		}
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return h.fail(c, "failed to compute retention", err)
 	}
 
 	return response.Success(c, fiber.StatusOK, res)
@@ -411,10 +392,7 @@ func (h *Handler) ListUsers(c *fiber.Ctx) error {
 
 	users, total, err := h.analyticsService.ListUsers(c.UserContext(), projectID, search, params.Limit, params.Offset)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.ErrorContext(c.UserContext(), "failed to list analytics users", slog.String("error", err.Error()))
-		}
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return h.fail(c, "failed to list analytics users", err)
 	}
 
 	return response.Success(c, fiber.StatusOK, response.Paginated(users, params, total))
@@ -448,10 +426,7 @@ func (h *Handler) GetUserTimeline(c *fiber.Ctx) error {
 
 	timeline, hasMore, err := h.analyticsService.GetUserTimeline(c.UserContext(), projectID, distinctID, params.Limit, params.Cursor, before)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.ErrorContext(c.UserContext(), "failed to get user timeline", slog.String("error", err.Error()))
-		}
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return h.fail(c, "failed to get user timeline", err)
 	}
 
 	var last *response.Cursor
@@ -497,10 +472,7 @@ func (h *Handler) GetSessions(c *fiber.Ctx) error {
 
 	res, err := h.analyticsService.GetSessions(c.UserContext(), projectID, from, to, timeout, limit)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.ErrorContext(c.UserContext(), "failed to get sessions", slog.String("error", err.Error()))
-		}
-		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+		return h.fail(c, "failed to get sessions", err)
 	}
 	return response.Success(c, fiber.StatusOK, res)
 }
@@ -535,10 +507,29 @@ func (h *Handler) catalogScope(c *fiber.Ctx) (string, error) {
 }
 
 func (h *Handler) catalogFail(c *fiber.Ctx, what string, err error) error {
+	return h.fail(c, "failed to "+what, err)
+}
+
+// fail maps query deadline/cancel-by-timeout to 504 QUERY_TIMEOUT, everything else to a logged 500.
+func (h *Handler) fail(c *fiber.Ctx, msg string, err error) error {
+	var pgErr *pgconn.PgError
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &pgErr) && pgErr.Code == "57014") {
+		return response.Error(c, fiber.StatusGatewayTimeout, "QUERY_TIMEOUT", "Query timed out; narrow the date range or filters")
+	}
 	if h.logger != nil {
-		h.logger.ErrorContext(c.UserContext(), "failed to "+what, slog.String("error", err.Error()))
+		h.logger.ErrorContext(c.UserContext(), msg, slog.String("error", err.Error()))
 	}
 	return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+}
+
+// QueryTimeout bounds the request context so slow analytics queries are cancelled.
+func QueryTimeout(d time.Duration) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		ctx, cancel := context.WithTimeout(c.UserContext(), d)
+		defer cancel()
+		c.SetUserContext(ctx)
+		return c.Next()
+	}
 }
 
 // ListEvents godoc

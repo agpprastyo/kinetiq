@@ -48,7 +48,7 @@ func (f *fakeLimiter) RecordBadKey(context.Context, string) { f.badKeys++ }
 
 func do(t *testing.T, keysOK bool, l *fakeLimiter) (int, string, string) {
 	t.Helper()
-	h := ingestion.NewHandler(fakeSvc{}, fakeKeys{keysOK}, validator.New(), nil, nil, 100)
+	h := ingestion.NewHandler(fakeSvc{}, fakeKeys{keysOK}, validator.New(), nil, nil, 100, 0)
 	h.SetLimiter(l)
 	app := fiber.New()
 	app.Post("/ingest", h.IngestEvents)

@@ -2,17 +2,22 @@ package app
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/swagger"
+	"github.com/valyala/fasthttp"
 
 	_ "kinetiq/docs/swagger"
+	"kinetiq/internal/analytics"
 	"kinetiq/internal/auth"
 	"kinetiq/internal/config"
 	"kinetiq/internal/observability"
+	"kinetiq/internal/response"
 )
 
 const corsHeaders = "Origin, Content-Type, Accept, Authorization, Cookie, X-Request-ID, traceparent"
@@ -68,6 +73,40 @@ func registerCORS(app *fiber.App, cfg *config.Config) {
 	app.Use(cors.New(dashboard))
 }
 
+var errCodes = map[int]string{
+	fiber.StatusNotFound:              "NOT_FOUND",
+	fiber.StatusMethodNotAllowed:      "METHOD_NOT_ALLOWED",
+	fiber.StatusRequestEntityTooLarge: "PAYLOAD_TOO_LARGE",
+	fiber.StatusRequestTimeout:        "REQUEST_TIMEOUT",
+}
+
+// errorHandler renders every framework/unhandled error in the standard envelope.
+func errorHandler(ctx *fiber.Ctx, err error) error {
+	var fe *fiber.Error
+	if !errors.As(err, &fe) {
+		return response.Error(ctx, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Internal server error")
+	}
+	if fe.Code >= fiber.StatusInternalServerError {
+		return response.Error(ctx, fe.Code, "INTERNAL_ERROR", "Internal server error")
+	}
+	code, ok := errCodes[fe.Code]
+	if !ok {
+		code = "BAD_REQUEST"
+	}
+	return response.Error(ctx, fe.Code, code, fe.Message)
+}
+
+// sseWriteTimeout lifts the server write deadline for long-lived SSE streams.
+const sseWriteTimeout = 24 * time.Hour
+
+func headerReceived(h *fasthttp.RequestHeader) fasthttp.RequestConfig {
+	uri := string(h.RequestURI())
+	if strings.HasSuffix(uri, "/live") || strings.Contains(uri, "/live?") {
+		return fasthttp.RequestConfig{WriteTimeout: sseWriteTimeout}
+	}
+	return fasthttp.RequestConfig{}
+}
+
 // @title Kinetiq Analytics API
 // @version 1.0
 // @description High-performance Real-Time Product Analytics API
@@ -75,7 +114,17 @@ func registerCORS(app *fiber.App, cfg *config.Config) {
 // @BasePath /
 func SetupWithContainer(c *Container) *fiber.App {
 	observability.InitLogger()
-	app := fiber.New(newFiberConfig(c.Config))
+	fc := newFiberConfig(c.Config)
+	fc.ErrorHandler = errorHandler
+	if c.Config != nil {
+		fc.BodyLimit = int(c.Config.IngestionMaxBodyBytes)
+		fc.ReadTimeout = c.Config.HTTPReadTimeout
+		fc.WriteTimeout = c.Config.HTTPWriteTimeout
+		fc.IdleTimeout = c.Config.HTTPIdleTimeout
+	}
+	app := fiber.New(fc)
+	app.Server().HeaderReceived = headerReceived
+	app.Use(recover.New())
 	registerCORS(app, c.Config)
 
 	// Global tracing middleware (Request ID & W3C traceparent)
@@ -100,12 +149,6 @@ func SetupWithContainer(c *Container) *fiber.App {
 	app.Get("/metrics", observability.MetricsHandler(token))
 
 	api := app.Group("/api/v1")
-	api.Get("/health", func(ctx *fiber.Ctx) error {
-		return ctx.JSON(fiber.Map{"status": "ok"})
-	})
-	api.Get("/healthz", func(ctx *fiber.Ctx) error {
-		return ctx.JSON(fiber.Map{"status": "alive"})
-	})
 	// Public ingestion endpoint authenticated by Project API Key
 	api.Post("/ingest", c.IngestionHandler.IngestEvents)
 	api.Post("/identify", c.PersonHandler.Identify)
@@ -130,22 +173,26 @@ func SetupWithContainer(c *Container) *fiber.App {
 	protected.Post("/projects/:projectID/keys", c.ProjectHandler.CreateAPIKey)
 	protected.Delete("/projects/:projectID/keys/:keyID", c.ProjectHandler.RevokeAPIKey)
 
-	// Analytics query endpoints
-	protected.Get("/projects/:projectID/analytics/summary", c.AnalyticsHandler.GetSummary)
-	protected.Get("/projects/:projectID/analytics/top-events", c.AnalyticsHandler.GetTopEvents)
-	protected.Get("/projects/:projectID/analytics/volume", c.AnalyticsHandler.GetVolume)
-	protected.Get("/projects/:projectID/analytics/funnel", c.AnalyticsHandler.GetFunnel)
-	protected.Get("/projects/:projectID/analytics/funnel/dropoff", c.AnalyticsHandler.GetFunnelDropoff)
-	protected.Get("/projects/:projectID/analytics/breakdown", c.AnalyticsHandler.GetPropertyBreakdown)
-	protected.Get("/projects/:projectID/analytics/breakdown/devices", c.AnalyticsHandler.GetDeviceBreakdown)
-	protected.Get("/projects/:projectID/analytics/breakdown/geo", c.AnalyticsHandler.GetGeoBreakdown)
-	protected.Get("/projects/:projectID/analytics/retention", c.AnalyticsHandler.GetRetention)
-	protected.Get("/projects/:projectID/analytics/sessions", c.AnalyticsHandler.GetSessions)
-	protected.Get("/projects/:projectID/catalog/events", c.AnalyticsHandler.ListEvents)
-	protected.Get("/projects/:projectID/catalog/properties", c.AnalyticsHandler.ListProperties)
-	protected.Get("/projects/:projectID/catalog/property-values", c.AnalyticsHandler.ListPropertyValues)
-	protected.Get("/projects/:projectID/analytics/users", c.AnalyticsHandler.ListUsers)
-	protected.Get("/projects/:projectID/analytics/users/:distinctId/timeline", c.AnalyticsHandler.GetUserTimeline)
+	// Analytics query endpoints (bounded by a per-request deadline -> 504 QUERY_TIMEOUT)
+	qt := analytics.QueryTimeout(20 * time.Second)
+	if c.Config != nil && c.Config.AnalyticsQueryTimeout > 0 {
+		qt = analytics.QueryTimeout(c.Config.AnalyticsQueryTimeout)
+	}
+	protected.Get("/projects/:projectID/analytics/summary", qt, c.AnalyticsHandler.GetSummary)
+	protected.Get("/projects/:projectID/analytics/top-events", qt, c.AnalyticsHandler.GetTopEvents)
+	protected.Get("/projects/:projectID/analytics/volume", qt, c.AnalyticsHandler.GetVolume)
+	protected.Get("/projects/:projectID/analytics/funnel", qt, c.AnalyticsHandler.GetFunnel)
+	protected.Get("/projects/:projectID/analytics/funnel/dropoff", qt, c.AnalyticsHandler.GetFunnelDropoff)
+	protected.Get("/projects/:projectID/analytics/breakdown", qt, c.AnalyticsHandler.GetPropertyBreakdown)
+	protected.Get("/projects/:projectID/analytics/breakdown/devices", qt, c.AnalyticsHandler.GetDeviceBreakdown)
+	protected.Get("/projects/:projectID/analytics/breakdown/geo", qt, c.AnalyticsHandler.GetGeoBreakdown)
+	protected.Get("/projects/:projectID/analytics/retention", qt, c.AnalyticsHandler.GetRetention)
+	protected.Get("/projects/:projectID/analytics/sessions", qt, c.AnalyticsHandler.GetSessions)
+	protected.Get("/projects/:projectID/catalog/events", qt, c.AnalyticsHandler.ListEvents)
+	protected.Get("/projects/:projectID/catalog/properties", qt, c.AnalyticsHandler.ListProperties)
+	protected.Get("/projects/:projectID/catalog/property-values", qt, c.AnalyticsHandler.ListPropertyValues)
+	protected.Get("/projects/:projectID/analytics/users", qt, c.AnalyticsHandler.ListUsers)
+	protected.Get("/projects/:projectID/analytics/users/:distinctId/timeline", qt, c.AnalyticsHandler.GetUserTimeline)
 
 	// Real-time live SSE stream
 	protected.Get("/projects/:projectID/live", c.LiveHandler.StreamLiveEvents)
@@ -263,7 +310,6 @@ func registerReadiness(app *fiber.App, c *Container) {
 		return ctx.JSON(fiber.Map{"status": "ready", "services": fiber.Map{"postgres": "connected", "redis": "connected"}})
 	}
 	app.Get("/readyz", ready)
-	app.Get("/api/v1/readyz", ready)
 }
 
 // Drainer is the shutdown hook surface of Container.
