@@ -13,6 +13,8 @@ export interface KinetiqConfig {
   storageKey?: string;
   autoSyncOnOnline?: boolean;
   flushOnPageHide?: boolean;
+  /** Abort a hung ingest request after this many ms and requeue. Default 10000. */
+  requestTimeoutMs?: number;
 
   /** Web autocapture of $pageview/$pageleave + $session_id. Default true in browsers. */
   autocapture?: boolean;

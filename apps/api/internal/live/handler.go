@@ -20,7 +20,11 @@ type Handler struct {
 	rdb            *redis.Client
 	projectService project.Service
 	logger         *slog.Logger
+	shutdown       <-chan struct{}
 }
+
+// SetShutdown makes open SSE streams close when done is closed (server shutdown).
+func (h *Handler) SetShutdown(done <-chan struct{}) { h.shutdown = done }
 
 func NewHandler(rdb *redis.Client, projectService project.Service, logger *slog.Logger) *Handler {
 	return &Handler{
@@ -79,6 +83,8 @@ func (h *Handler) StreamLiveEvents(c *fiber.Ctx) error {
 		for {
 			select {
 			case <-userCtx.Done():
+				return
+			case <-h.shutdown:
 				return
 			case msg, ok := <-ch:
 				if !ok {

@@ -191,6 +191,9 @@ func (w *ConsumerWorker) ProcessBatch(ctx context.Context) (int, error) {
 	messages := streams[0].Messages
 	processedCount := 0
 
+	// Finish (and ack) every message already read even if shutdown was requested;
+	// cmd/worker bounds the wait. Unfinished ones stay in the PEL and are recovered.
+	ctx = context.WithoutCancel(ctx)
 	for _, msg := range messages {
 		if err := w.processMessage(ctx, msg); err != nil {
 			if w.logger != nil {

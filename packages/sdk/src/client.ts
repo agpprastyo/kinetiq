@@ -32,6 +32,7 @@ export class KinetiqClient {
   private storageKey: string;
   private autoSyncOnOnline: boolean;
   private flushOnPageHide: boolean;
+  private requestTimeoutMs: number;
   private retryAttempt = 0;
   private baseRetryMs = 1000;
   private onlineHandler: (() => void) | null = null;
@@ -47,6 +48,7 @@ export class KinetiqClient {
     this.apiKey = config.apiKey;
     this.endpoint = (config.endpoint || 'http://localhost:8080').replace(/\/$/, '');
     this.maxBatchSize = config.maxBatchSize || 50;
+    this.requestTimeoutMs = config.requestTimeoutMs && config.requestTimeoutMs > 0 ? config.requestTimeoutMs : 10000;
     this.maxQueueSize = config.maxQueueSize && config.maxQueueSize > 0 ? config.maxQueueSize : 1000;
     this.currentUserId = config.defaultUserId;
     this.storageKey = config.storageKey || 'kinetiq_telemetry_events';
@@ -111,7 +113,7 @@ export class KinetiqClient {
     if (!this.autocapture || this.stopAutocapture) return;
     this.stopAutocapture = startAutocapture({ window, document }, (name, props) => {
       this.track(name, props);
-      if (name === '$pageleave' && this.useMemoryQueue) this.flushKeepAlive();
+      if (name === '$pageleave' && this.useMemoryQueue) void this.flushKeepAlive();
     });
   }
 
@@ -201,19 +203,9 @@ export class KinetiqClient {
       const batch = [...this.queue];
       this.queue = [];
 
-      const ingestUrl = this.endpoint.endsWith('/api/v1/ingest')
-        ? this.endpoint
-        : `${this.endpoint}/api/v1/ingest`;
 
       try {
-        const response = await fetch(ingestUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${this.apiKey}`,
-          },
-          body: JSON.stringify({ events: batch }),
-        });
+        const response = await this.post(batch);
 
         if (!response.ok) {
           const isRetryable = response.status === 429 || response.status >= 500;
@@ -234,19 +226,9 @@ export class KinetiqClient {
       const batch = await this.storage.dequeue(Math.min(count, this.maxBatchSize));
       if (batch.length === 0) return;
 
-      const ingestUrl = this.endpoint.endsWith('/api/v1/ingest')
-        ? this.endpoint
-        : `${this.endpoint}/api/v1/ingest`;
 
       try {
-        const response = await fetch(ingestUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${this.apiKey}`,
-          },
-          body: JSON.stringify({ events: batch }),
-        });
+        const response = await this.post(batch);
 
         if (response.ok) {
           this.retryAttempt = 0;
@@ -269,6 +251,29 @@ export class KinetiqClient {
     } catch {}
   }
 
+  // fetch with AbortController timeout so a hung request cannot block the queue.
+  private async post(batch: IngestEvent[], keepalive = false): Promise<Response> {
+    const ingestUrl = this.endpoint.endsWith('/api/v1/ingest')
+      ? this.endpoint
+      : `${this.endpoint}/api/v1/ingest`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.requestTimeoutMs);
+    try {
+      return await fetch(ingestUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${this.apiKey}`,
+        },
+        body: JSON.stringify({ events: batch }),
+        signal: controller.signal,
+        ...(keepalive ? { keepalive: true } : {}),
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private requeue(batch: IngestEvent[]): void {
     this.queue.unshift(...batch);
     if (this.queue.length > this.maxQueueSize) {
@@ -276,40 +281,28 @@ export class KinetiqClient {
     }
   }
 
-  public flushKeepAlive(): void {
-    if (!isBrowser()) return;
-    void (async () => {
+  // Unload path: fetch+keepalive carries the Authorization header (sendBeacon cannot),
+  // so the ingest API accepts the batch. Requeued on failure.
+  public async flushKeepAlive(): Promise<void> {
+    try {
+      let batch: IngestEvent[] = [];
+      if (this.useMemoryQueue) {
+        if (this.queue.length === 0) return;
+        batch = this.queue.splice(0, Math.min(this.queue.length, this.maxBatchSize));
+      } else {
+        const count = await this.storage.count();
+        if (count === 0) return;
+        batch = await this.storage.dequeue(Math.min(count, this.maxBatchSize));
+      }
+      if (batch.length === 0) return;
+      const requeue = async () => { if (this.useMemoryQueue) this.requeue(batch); else await this.storage.requeue(batch); };
       try {
-        let batch: IngestEvent[] = [];
-        if (this.useMemoryQueue) {
-          if (this.queue.length === 0) return;
-          batch = this.queue.splice(0, Math.min(this.queue.length, this.maxBatchSize));
-        } else {
-          const count = await this.storage.count();
-          if (count === 0) return;
-          batch = await this.storage.dequeue(Math.min(count, this.maxBatchSize));
-        }
-        if (batch.length === 0) return;
-        const ingestUrl = this.endpoint.endsWith('/api/v1/ingest')
-          ? this.endpoint
-          : `${this.endpoint}/api/v1/ingest`;
-        const body = JSON.stringify({ events: batch });
-        if (typeof navigator !== 'undefined' && typeof (navigator as any).sendBeacon === 'function') {
-          const blob = new Blob([body], { type: 'application/json' });
-          const sent = (navigator as any).sendBeacon(ingestUrl, blob);
-          if (!sent) {
-            try { await fetch(ingestUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${this.apiKey}` }, body, keepalive: true }); }
-            catch { if (this.useMemoryQueue) this.requeue(batch); else await this.storage.requeue(batch); }
-          }
-        } else {
-          try {
-            await fetch(ingestUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${this.apiKey}` }, body, keepalive: true });
-          } catch {
-            if (this.useMemoryQueue) this.requeue(batch); else await this.storage.requeue(batch);
-          }
-        }
-      } catch {}
-    })();
+        const response = await this.post(batch, true);
+        if (!response.ok && (response.status === 429 || response.status >= 500)) await requeue();
+      } catch {
+        await requeue();
+      }
+    } catch {}
   }
 
   public destroy(): void {

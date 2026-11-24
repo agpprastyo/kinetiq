@@ -91,34 +91,7 @@ func SetupWithContainer(c *Container) *fiber.App {
 		})
 	})
 
-	app.Get("/readyz", func(ctx *fiber.Ctx) error {
-		cctx, cancel := context.WithTimeout(ctx.UserContext(), 2*time.Second)
-		defer cancel()
-
-		// 1. Check PostgreSQL connection
-		if err := c.DBPool.Ping(cctx); err != nil {
-			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
-				"status": "unavailable",
-				"error":  "database unavailable: " + err.Error(),
-			})
-		}
-
-		// 2. Check Redis connection
-		if err := c.RedisClient.Ping(cctx).Err(); err != nil {
-			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
-				"status": "unavailable",
-				"error":  "redis unavailable: " + err.Error(),
-			})
-		}
-
-		return ctx.Status(fiber.StatusOK).JSON(fiber.Map{
-			"status": "ready",
-			"services": fiber.Map{
-				"postgres": "connected",
-				"redis":    "connected",
-			},
-		})
-	})
+	registerReadiness(app, c)
 
 	token := ""
 	if c.Config != nil {
@@ -133,18 +106,6 @@ func SetupWithContainer(c *Container) *fiber.App {
 	api.Get("/healthz", func(ctx *fiber.Ctx) error {
 		return ctx.JSON(fiber.Map{"status": "alive"})
 	})
-	api.Get("/readyz", func(ctx *fiber.Ctx) error {
-		cctx, cancel := context.WithTimeout(ctx.UserContext(), 2*time.Second)
-		defer cancel()
-		if err := c.DBPool.Ping(cctx); err != nil {
-			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "unavailable", "error": err.Error()})
-		}
-		if err := c.RedisClient.Ping(cctx).Err(); err != nil {
-			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "unavailable", "error": err.Error()})
-		}
-		return ctx.JSON(fiber.Map{"status": "ready"})
-	})
-
 	// Public ingestion endpoint authenticated by Project API Key
 	api.Post("/ingest", c.IngestionHandler.IngestEvents)
 	api.Post("/identify", c.PersonHandler.Identify)
@@ -283,4 +244,68 @@ func Setup() *fiber.App {
 		panic(err)
 	}
 	return SetupWithContainer(container)
+}
+
+// registerReadiness serves /readyz and /api/v1/readyz: 503 while draining, else DB+Redis ping.
+func registerReadiness(app *fiber.App, c *Container) {
+	ready := func(ctx *fiber.Ctx) error {
+		if c.Draining() {
+			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "draining"})
+		}
+		cctx, cancel := context.WithTimeout(ctx.UserContext(), 2*time.Second)
+		defer cancel()
+		if err := c.DBPool.Ping(cctx); err != nil {
+			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "unavailable", "error": "database unavailable: " + err.Error()})
+		}
+		if err := c.RedisClient.Ping(cctx).Err(); err != nil {
+			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "unavailable", "error": "redis unavailable: " + err.Error()})
+		}
+		return ctx.JSON(fiber.Map{"status": "ready", "services": fiber.Map{"postgres": "connected", "redis": "connected"}})
+	}
+	app.Get("/readyz", ready)
+	app.Get("/api/v1/readyz", ready)
+}
+
+// Drainer is the shutdown hook surface of Container.
+type Drainer interface {
+	BeginDrain()
+	StopStreams()
+}
+
+type ServeOptions struct {
+	DrainDelay time.Duration
+	Timeout    time.Duration
+}
+
+// Serve listens on addr until ctx is cancelled, then: readiness 503, wait DrainDelay,
+// close SSE streams, shut down within Timeout. Returns listen errors (bind failure)
+// so callers exit non-zero.
+func Serve(ctx context.Context, app *fiber.App, addr string, d Drainer, opt ServeOptions) error {
+	listenErr := make(chan error, 1)
+	go func() { listenErr <- app.Listen(addr) }()
+
+	select {
+	case err := <-listenErr:
+		return err
+	case <-ctx.Done():
+	}
+
+	d.BeginDrain()
+	select {
+	case <-time.After(opt.DrainDelay):
+	case err := <-listenErr:
+		return err
+	}
+	d.StopStreams()
+
+	timeout := opt.Timeout
+	if timeout <= 0 {
+		timeout = 20 * time.Second
+	}
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+	if err := app.ShutdownWithContext(sctx); err != nil {
+		return err
+	}
+	return <-listenErr
 }

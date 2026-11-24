@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
@@ -12,6 +13,13 @@ import (
 type Config struct {
 	AppEnv string `env:"APP_ENV" envDefault:"development"`
 	Port   string `env:"PORT" envDefault:"8080"`
+
+	// Shutdown: readiness flips to 503 on SIGTERM, then DrainDelay lets the load balancer
+	// deregister the pod, then in-flight work gets ShutdownTimeout. Keep the sum below the
+	// pod terminationGracePeriodSeconds (30s in Helm).
+	ShutdownDrainDelay time.Duration `env:"SHUTDOWN_DRAIN_DELAY" envDefault:"5s"`
+	ShutdownTimeout    time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"20s"`
+	WorkerHealthPort   string        `env:"WORKER_HEALTH_PORT" envDefault:"8081"`
 
 	DatabaseURL            string `env:"DATABASE_URL" envDefault:"postgres://kinetiq:kinetiq@localhost:5432/kinetiq?sslmode=disable"`
 	DatabaseReadReplicaURL string `env:"DATABASE_READ_REPLICA_URL" envDefault:""`

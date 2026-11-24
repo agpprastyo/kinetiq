@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"log/slog"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -76,6 +78,11 @@ type Container struct {
 	RetentionService    retention.Service
 	RetentionHandler    *retention.Handler
 	TracerShutdown      func(context.Context) error
+
+	draining   atomic.Bool
+	streamOnce sync.Once
+	streamCtx  context.Context
+	stopStream context.CancelFunc
 }
 
 func NewContainer(ctx context.Context) (*Container, error) {
@@ -180,7 +187,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	retentionService := retention.NewRetentionService(dbRouter.Writer(), logger)
 	retentionHandler := retention.NewHandler(retentionService, projectAccess, logger)
 
-	return &Container{
+	c := &Container{
 		TracerShutdown:      tracerShutdown,
 		Config:              cfg,
 		Logger:              logger,
@@ -223,5 +230,25 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		AuditHandler:        auditHandler,
 		RetentionService:    retentionService,
 		RetentionHandler:    retentionHandler,
-	}, nil
+	}
+	liveHandler.SetShutdown(c.StreamContext().Done())
+	return c, nil
+}
+
+// BeginDrain makes /readyz answer 503 so the load balancer stops routing here.
+func (c *Container) BeginDrain() { c.draining.Store(true) }
+
+// Draining reports whether shutdown has started.
+func (c *Container) Draining() bool { return c.draining.Load() }
+
+// StreamContext is cancelled by StopStreams; long-lived responses (SSE) watch it.
+func (c *Container) StreamContext() context.Context {
+	c.streamOnce.Do(func() { c.streamCtx, c.stopStream = context.WithCancel(context.Background()) })
+	return c.streamCtx
+}
+
+// StopStreams ends open SSE streams so server shutdown is not held by them.
+func (c *Container) StopStreams() {
+	c.StreamContext()
+	c.stopStream()
 }
