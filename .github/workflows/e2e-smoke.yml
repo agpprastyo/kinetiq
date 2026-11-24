@@ -2,7 +2,10 @@ name: E2E Smoke Test
 
 on:
   pull_request:
-    branches: [master, main]
+    branches: [master]
+
+permissions:
+  contents: read
 
 concurrency:
   group: e2e-smoke-${{ github.ref }}
