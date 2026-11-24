@@ -9,10 +9,10 @@ jobs:
   update-project-status:
     name: Sync Issue Status with PR
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       issues: write
       pull-requests: read
-      repository-projects: write
     steps:
       - name: Update Project Status on PR Event
         env:
@@ -37,8 +37,8 @@ jobs:
             exit 0
           fi
 
-          # Look for closes/fixes/resolves #<number> pattern
-          ISSUES=$(echo "$PR_BODY" | grep -ioE '(close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved) #[0-9]+' | grep -oE '[0-9]+' | sort -u || true)
+          # Look for refs/closes/fixes/resolves #<number> pattern
+          ISSUES=$(echo "$PR_BODY" | grep -ioE '(ref|refs|close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved) #[0-9]+' | grep -oE '[0-9]+' | sort -u || true)
 
           if [[ -z "$ISSUES" ]]; then
             echo "No linked issues found in PR description."
@@ -75,7 +75,7 @@ jobs:
             echo "Processing Issue #$ISSUE_NUM -> $TARGET_NAME"
 
             # Comment always goes through GITHUB_TOKEN so it works without PROJECT_TOKEN.
-            GH_TOKEN="$COMMENT_TOKEN" gh issue comment "$ISSUE_NUM" --body "$COMMENT" \
+            GH_TOKEN="$COMMENT_TOKEN" gh issue comment "$ISSUE_NUM" -R "${{ github.repository }}" --body "$COMMENT" \
               || echo "::warning::Failed to comment on issue #$ISSUE_NUM"
 
             [[ "$HAS_PROJECT_TOKEN" == "true" ]] || continue

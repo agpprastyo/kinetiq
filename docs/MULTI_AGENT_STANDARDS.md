@@ -6,15 +6,23 @@ Setiap agent **WAJIB** membaca dan mematuhi batasan tanggung jawab, alur kerja (
 
 ---
 
-## 🎯 Peta Peran & Tanggung Jawab Worktree
+## 🎯 Arsitektur Orkestrasi Kinetiq & Peta Peran (Task / Dispatch-First)
 
-| Worktree / Agent | Lokasi Direktori | Tanggung Jawab Utama | Larangan / Batasan |
+Repositori **Kinetiq (`agpprastyo/kinetiq-cloud`)** menggunakan arsitektur:
+- **Orca Kinetiq Coordinator**: Mengelola antrean tugas via **Orca items**, memantau PR & status CI via **`watch-pr`**, dan men-dispatch worker terisolasi (`new-child`).
+- **Dynamic Workers (`new-child`)**: Menggunakan kombinasi agent **`antigravity`** (Gemini) dan **`opencode` / `opencode2`**. Peran ditentukan oleh brief tugas (task/dispatch-first), bukan `pwd` worktree statis.
+- **Dual Repository**:
+  - `agpprastyo/kinetiq-cloud` (private monorepo): Sumber pengembangan utama.
+  - `agpprastyo/kinetiq` (public CE): Disinkronkan dari `kinetiq-cloud` via `scripts/sync-to-public.sh` & `.github/workflows/sync-to-public.yml`.
+- **Tracking**: GitHub Issues & [GitHub Project #8](https://github.com/users/agpprastyo/projects/8) menjadi catatan status milestone; Orca items menjadi pelacak eksekusi harian Kinetiq.
+
+| Peran | Konteks Eksekusi | Tanggung Jawab Utama | Larangan / Batasan |
 | :--- | :--- | :--- | :--- |
-| **1. `project-manager`** | `.../workspaces/streampulse-mvp/project-manager` | • Analisis produk, user story & arsitektur teknis.<br>• Pembaruan `docs/ROADMAP.md` & pembuatan GitHub Issues (`gh issue create`).<br>• Manajemen papan [GitHub Project #8](https://github.com/users/agpprastyo/projects/8). | ❌ **DILARANG** mengubah kode aplikasi (`apps/api`, `apps/auth`, `apps/web`). |
-| **2. `Core Dev (Coding)`** | `/home/agprastyo/streampulse-mvp` | • Mengonsumsi spesifikasi/analisis dari `project-manager`.<br>• Implementasi kode via **Strict TDD** (Red $\rightarrow$ Green $\rightarrow$ Refactor).<br>• Menjalankan pre-commit/pre-push quality gates dan membuka Pull Request (PR) ke `master`. | ❌ **DILARANG** direct push ke `master`. Wajib buka PR dan seluruh CI Quality Gates (Unit, Component, Lint, Coverage) wajib HIJAU. |
-| **3. `qa-test`** | `.../workspaces/streampulse-mvp/QA-test` | • Verifikasi hasil merge di branch `master`.<br>• E2E smoke tests, regression tests (`make test-coverage`, `bun test`), pengujian responsivitas UI & status HTTP. | ❌ **DILARANG** melakukan refactoring kode fitur; jika menemukan bug, buat Issue atau laporkan ke Core Dev. |
-| **4. `Security` (`pentest`)** | `.../workspaces/streampulse-mvp/Pentest` | • **On-demand / Conditional**: Diaktifkan untuk issue berlabel `security`, auth (`apps/auth`), billing, atau eksposur data publik.<br>• Security audit, fuzzing, token tampering, OWASP Top 10 validation (Broken Access Control, SQLi, IDOR).<br>• Pembuatan Issue keamanan di GitHub dengan PoC detail (seperti Issue #45). | ❌ **DILARANG** mengubah business logic tanpa koordinasi; fokus murni pada offensive testing & reporting. |
-| **5. `docs`** | `.../workspaces/streampulse-mvp/docs` | • Menulis dan memperbarui dokumentasi teknis (`README.md`, OpenAPI Swagger, SDK docs, API guides).<br>• Pembaruan CHANGELOG pasca-merge fitur. | ❌ **DILARANG** mengubah logic atau schema migrasi di luar folder dokumentasi. |
+| **1. `project-manager`** | PM / Spec dispatch | • Analisis produk, user story & arsitektur teknis.<br>• Pembaruan `docs/ROADMAP.md` & pembuatan GitHub Issues (`gh issue create`).<br>• Manajemen papan [GitHub Project #8](https://github.com/users/agpprastyo/projects/8). | ❌ **DILARANG** mengubah kode aplikasi (`apps/api`, `apps/auth`, `apps/web`). |
+| **2. `Core Dev (Coding)`** | `new-child` (`antigravity` / `opencode`) | • Mengonsumsi spesifikasi/analisis dari `Todo` / brief Kinetiq.<br>• Implementasi kode via **Strict TDD** (Red $\rightarrow$ Green $\rightarrow$ Refactor).<br>• Lolos local quality gates, buka PR (`Refs #N`) ke `master`, dan lapor `worker_done` ke Kinetiq. | ❌ **DILARANG** direct push ke `master`. CI & merge dipantau Kinetiq (`watch-pr`). |
+| **3. `qa-test`** | QA dispatch / `new-child` | • Verifikasi hasil merge di branch `master`.<br>• E2E smoke tests, regression tests (`make test-coverage`, `bun test`), pengujian responsivitas UI & status HTTP. | ❌ **DILARANG** melakukan refactoring kode fitur; jika menemukan bug, buat Issue atau laporkan ke Core Dev. |
+| **4. `Security` (`pentest`)** | Security dispatch (`new-child`) | • **On-demand / Conditional**: Diaktifkan untuk issue berlabel `security`, auth (`apps/auth`), billing, atau eksposur data publik.<br>• Security audit, fuzzing, token tampering, OWASP Top 10 validation (Broken Access Control, SQLi, IDOR).<br>• Pembuatan Issue keamanan di GitHub dengan PoC detail (seperti Issue #45). | ❌ **DILARANG** mengubah business logic tanpa koordinasi; fokus murni pada offensive testing & reporting. |
+| **5. `docs`** | Docs dispatch / `new-child` | • Menulis dan memperbarui dokumentasi teknis (`README.md`, OpenAPI Swagger, SDK docs, API guides).<br>• Pembaruan CHANGELOG pasca-merge fitur & penutupan issue (`Done`). | ❌ **DILARANG** mengubah logic atau schema migrasi di luar folder dokumentasi. |
 
 ---
 
@@ -76,7 +84,7 @@ Setiap tiket pekerjaan di GitHub Project diklasifikasikan ke dalam 7 kolom statu
 1. **GitHub Issues & PR Sebagai Media Komunikasi Resmi**:
    - Agen **TIDAK PERLU** mengirim pesan teks panjang antar-chat.
    - `project-manager` mendefinisikan kebutuhan dalam bentuk **GitHub Issue**.
-   - `Core Dev` menyelesaikan issue dan menautkannya di PR via keyword `Resolves #<issue_number>`.
+   - `Core Dev` menyelesaikan issue dan menautkannya di PR via keyword `Refs #<issue_number>` (agar issue tetap `OPEN` untuk QA & Docs).
    - `Security` melaporkan kerentanan menggunakan template issue resmi dengan bukti PoC yang dapat direproduksi.
 
 2. **Sinkronisasi Git Master**:
@@ -113,7 +121,7 @@ Karena bottleneck pada peran `Core Dev`, repositori kini menjalankan **dua sesi 
 
 ### Aturan Partisi Kerja
 1. **Pembagian Issue**: `project-manager` wajib menetapkan `Core Dev Session` (1 atau 2) pada setiap issue yang dipindahkan ke `Todo`.
-2. **Branching Terpisah**: Setiap sesi wajib menggunakan branch terpisah (`feat/issue-<num>-<slug>`, `fix/issue-<num>-<slug>`) dan tidak menumpang branch yang sama.
+2. **Branching Terpisah**: Setiap sesi/worker wajib menggunakan branch terpisah (`feat/<issue-num>-<slug>`, `fix/<issue-num>-<slug>`, `docs/<issue-num>-<slug>`, `ci/<issue-num>-<slug>`) dan tidak menumpang branch yang sama.
 3. **File Ownership**: Hindari mengerjakan file yang sama secara bersamaan; jika terpaksa, koordinasi melalui GitHub Issue/PR dengan strategi rebase/merge agresif.
 4. **PR Terpisah**: Setiap sesi membuka PR sendiri untuk issue yang diambil, dengan judul & deskripsi sesuai template.
 5. **Merge Gating**: PR wajib lulus seluruh GitHub Actions CI checks (Unit, Component, Lint, Coverage). Setelah checks hijau, PR di-squash-merge ke `master`. **Dilarang merge jika CI merah**.
@@ -170,8 +178,8 @@ Skrip ini secara otomatis:
 3. Melakukan rebase aman ke `origin/master` (`git pull --rebase origin master`).
 4. Mengembalikan stash kerja bila ada.
 
-### Catatan CI Environment (Self-Hosted Runner)
-- Runner CI saat ini beroperasi di Linux self-hosted dengan PostgreSQL dialokasikan ke port `5433` (service name `postgres`).
+### Catatan CI Environment
+- GitHub Actions CI menjalankan service container PostgreSQL (`postgres:16-alpine`) dan Redis (`redis:7-alpine`) secara dinamis per job.
 - Workflow CI memiliki safe cleanup otomatis pasca-run untuk mencegah penumpukan volume dangling docker.
 
 ### Checklist "Ready for Todo"
@@ -190,7 +198,7 @@ Sebelum mindahin ke `Todo`, `project-manager` wajib pastiin ini terpenuhi:
 
 ### Siapa Yang Berhak Memindahkan ke Done & Menutup (Close) Issue
 
-<|channel|> Tipe Issue | Jalur | Siapa yang Close |
+| Tipe Issue | Jalur | Siapa yang Close |
 |---|---|---|
 | **Fitur aplikasi** (Core Dev PR, merge ke master) | QA -> Security (opsional) -> Docs -> Done | **Docs Agent** (setelah update docs/changelog) |
 | **Perubahan CI/infra/config** (#105-112) | QA verify lint/build -> Done | **QA-Test Agent** (setelah verifikasi lulus) |
@@ -205,7 +213,7 @@ Sebelum mindahin ke `Todo`, `project-manager` wajib pastiin ini terpenuhi:
 4. **Docs Agent**: Wewenang close untuk fitur aplikasi (setelah docs/changelog update).
 5. **Project Manager**: Wewenang close untuk issue yang dikerjakan langsung (docs/process, governance, roadmap).
 6. **Security/Pentest**: Wewenang close untuk issue security yang sudah diremediasi & terverifikasi.
-7. **Core Dev**: **TIDAK PERNAH** close issue. Hanya buat PR yang mereferensikan issue (`Resolves #N`).
+7. **Core Dev**: **TIDAK PERNAH** close issue. Hanya buat PR yang mereferensikan issue (`Refs #N`).
 
 ### Untuk Issue Non-Fitur (CI, Infra, Docs, Process)
 - Tidak perlu lewat `Docs & Release` (karena nggak ada docs/changelog yang perlu diupdate).
@@ -219,7 +227,7 @@ Sebelum mindahin ke `Todo`, `project-manager` wajib pastiin ini terpenuhi:
 - Standarisasi branch: `feat/<issue-num>-<slug>`, `fix/<issue-num>-<slug>`, `docs/<issue-num>-<slug>`, `ci/<issue-num>-<slug>`.
 - Satu PR = satu issue. Hindari PR yang menyentuh banyak issue sekaligus.
 - PR title mengikuti semantic commit: `feat(scope): ...`, `fix(scope): ...`, `docs(scope): ...`, `ci(scope): ...`.
-- PR body wajib mereferensikan issue via `Resolves #<issue_number>`.
+- PR body wajib mereferensikan issue via `Refs #<issue_number>` (bukan `Closes`/`Resolves`).
 
 ---
 

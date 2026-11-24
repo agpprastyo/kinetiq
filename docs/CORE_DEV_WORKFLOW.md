@@ -5,14 +5,13 @@ Dokumen ini adalah panduan standar operasional untuk **Core Dev Agent (`Core Dev
 ---
 
 ## 1. Identitas & Batasan Tanggung Jawab (Scope & Guardrails)
-- **Worktree**: `/home/agprastyo/streampulse-mvp` (atau worktree dedicated `Core-Dev-2`)
+- **Lingkungan Kerja**: Dynamic worker worktree (`new-child` dari Orca Kinetiq Coordinator, mendukung `antigravity` & `opencode`/`opencode2`) atau branch terisolasi dari `origin/master`.
 - **Tanggung Jawab Utama**:
-  1. Mengonsumsi tiket spesifikasi teknis dari status `Todo` di GitHub Project #8.
+  1. Mengonsumsi tiket spesifikasi teknis dari status `Todo` di GitHub Project #8 atau brief dispatch Kinetiq.
   2. Mengimplementasikan fitur atau bugfix menggunakan siklus **Strict TDD** (Test-Driven Development: Red $\rightarrow$ Green $\rightarrow$ Refactor).
   3. Memastikan semua quality gates lokal (Unit test, Component test, Linting, Type check) lolos sebelum membuka Pull Request (PR).
-  4. Membuka PR ke branch `master`.
-  5. **CI-Gated Merge**: Memantau automated GitHub Actions CI checks (`gh pr checks <PR> --watch`). Begitu seluruh checks **HIJAU**, Core Dev **BERWENANG dan WAJIB** melakukan squash-merge (`gh pr merge <PR> --squash --delete-branch`) ke `master`.
-  6. Menggeser tiket terkait di GitHub Project #8 ke status **`QA & Verification`** (jangan ditutup/Done karena issue tetap OPEN untuk diverifikasi QA).
+  4. Membuka PR ke branch `master` dengan `Refs #<issue-id>` dan melaporkan selesai (`worker_done`) ke Kinetiq.
+  5. **CI & Merge**: Pemantauan CI (`watch-pr`) dan koordinasi merge ke `master` ditangani oleh **Orca Kinetiq Coordinator** / Maintainer (worker tidak perlu polling `gh pr checks --watch` atau auto-merge).
 - ❌ **LARANGAN MUTLAK**:
   - **DILARANG DIRECT PUSH KE `master`** (wajib melalui PR branch `feat/*` atau `fix/*`).
   - **DILARANG MERGE JIKA CI ACTIONS MASIH MERAH / FAILING**.
@@ -75,21 +74,12 @@ Jalankan verifikasi lokal wajib:
    ```bash
    git push -u origin <branch-name>
    ```
-3. Buka PR ke `master` menggunakan `gh pr create`:
+3. Buka PR ke `master` menggunakan `gh pr create` (gunakan `Refs #<issue-id>`, bukan `Closes`/`Resolves`):
    ```bash
-   gh pr create --base master --title "feat(scope): ringkasan fitur" --body "Closes #<issue-id>..."
+   gh pr create --base master --title "feat(scope): ringkasan fitur" --body "Refs #<issue-id>..."
    ```
 
-### Langkah 6: CI-Gated Merge & Pindah ke QA & Verification
-1. Pantau automated CI checks:
-   ```bash
-   gh pr checks <PR_NUMBER> --watch
-   ```
-2. Setelah seluruh checks CI hijau (PASS), eksekusi squash-merge:
-   ```bash
-   gh pr merge <PR_NUMBER> --squash --delete-branch
-   ```
-3. Pindahkan status tiket terkait di GitHub Project #8 ke **`QA & Verification`** (ingat: **JANGAN** close issue-nya):
-   ```bash
-   # Update status Project #8 ke "QA & Verification"
-   ```
+### Langkah 6: Lapor ke Kinetiq (`worker_done`)
+1. Pastikan seluruh local quality gates sudah lolos dan PR sudah dibuka/diperbarui dengan `Refs #<issue-id>`.
+2. Laporkan link PR dan ringkasan perubahan ke **Orca Kinetiq Coordinator** melalui `worker_done`.
+3. Kinetiq akan memantau CI (`watch-pr`), mengoordinasikan merge, serta meneruskan tiket ke tahap `QA & Verification` (issue tetap `OPEN` untuk QA & Docs).
