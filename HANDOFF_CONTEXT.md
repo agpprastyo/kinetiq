@@ -59,12 +59,12 @@
    - Standardisasi Button variants: `primary`, `secondary`, `outline`, `ghost`, `danger`.
 2. **Dashboard Monolith Decomposition & Anti-Race Condition**:
    - Menggunakan `AbortController` (`AbortSignal`) pada setiap query filter dan range date (`1h`, `24h`, `7d`, `30d`) untuk membatalkan request lama ketika user berpindah tab secara cepat.
-   - Komponen [`FunnelVisualizer.svelte`](file:///home/agprastyo/streampulse-mvp/apps/web/src/lib/components/analytics/FunnelVisualizer.svelte): menghitung step conversion rate, overall conversion rate, dan drop-off users per step.
-   - Komponen [`PropertyBreakdown.svelte`](file:///home/agprastyo/streampulse-mvp/apps/web/src/lib/components/analytics/PropertyBreakdown.svelte): agregasi property JSON dengan preset tags (`browser`, `os`, `device`, `plan`, `country`).
-   - Komponen [`VolumeChart.svelte`](file:///home/agprastyo/streampulse-mvp/apps/web/src/lib/components/ui/VolumeChart.svelte): lightweight SVG area/line chart sesuai standar arsitektur `docs/07-dashboard.md §1`.
+   - Komponen [`FunnelVisualizer.svelte`](apps/web/src/lib/components/analytics/FunnelVisualizer.svelte): menghitung step conversion rate, overall conversion rate, dan drop-off users per step.
+   - Komponen [`PropertyBreakdown.svelte`](apps/web/src/lib/components/analytics/PropertyBreakdown.svelte): agregasi property JSON dengan preset tags (`browser`, `os`, `device`, `plan`, `country`).
+   - Komponen [`VolumeChart.svelte`](apps/web/src/lib/components/ui/VolumeChart.svelte): lightweight SVG area/line chart sesuai standar arsitektur `docs/07-dashboard.md §1`.
 3. **Live Stream Tail**:
    - Auto-scroll / Pause / Clear buffer table.
-   - Expandable row dengan [`JsonViewer.svelte`](file:///home/agprastyo/streampulse-mvp/apps/web/src/lib/components/ui/JsonViewer.svelte) yang melakukan token-level syntax coloring (keys, string, number, boolean, null).
+   - Expandable row dengan [`JsonViewer.svelte`](apps/web/src/lib/components/ui/JsonViewer.svelte) yang melakukan token-level syntax coloring (keys, string, number, boolean, null).
 4. **Project Switcher & Security**:
    - Dropdown switcher project pada global navbar (`apps/web/src/routes/app/+layout.svelte`).
    - Modal konfirmasi interaktif saat Sign Out (`Modal.svelte`).

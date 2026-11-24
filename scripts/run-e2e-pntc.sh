@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -u
 
-AUTH_URL="http://localhost:3001"
-API_URL="http://localhost:8080"
-WEB_URL="http://localhost:5173"
+AUTH_URL="${AUTH_URL:-http://localhost:3001}"
+API_URL="${API_URL:-http://localhost:8080}"
+WEB_URL="${WEB_URL:-http://localhost:5173}"
 
 RUN_ID=$(date +%s)_$RANDOM
 EMAIL_USER1="tester_${RUN_ID}@test.local"
@@ -168,7 +168,8 @@ Authorization: Bearer $API_KEY")
 record_result "ING-P02" "Ingestion" "Ingest batch events valid" "202" "$CODE" "$LAT"
 
 # ING-P03: Ingest with explicit occurred_at
-read -r CODE LAT <<< $(run_req "POST" "$API_URL/api/v1/ingest" '{"event_id":"evt-p03","event_name":"payment_success","occurred_at":"2026-10-23T10:00:00Z","distinct_id":"usr-alpha"}' "Content-Type: application/json
+OCCURRED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+read -r CODE LAT <<< $(run_req "POST" "$API_URL/api/v1/ingest" "{\"event_id\":\"evt-p03\",\"event_name\":\"payment_success\",\"occurred_at\":\"${OCCURRED_AT}\",\"distinct_id\":\"usr-alpha\"}" "Content-Type: application/json
 Authorization: Bearer $API_KEY")
 record_result "ING-P03" "Ingestion" "Ingest event dengan occurred_at eksplisit" "202" "$CODE" "$LAT"
 
@@ -264,14 +265,14 @@ COOKIE_U2=$(echo "$SIGNUP_U2" | grep -i "set-cookie: better-auth.session_token="
 
 # RBAC-P01: Tenant B creates own project
 START=$(date +%s%N)
-PROJ_B_RESP=$(curl -s -X POST "$API_URL/api/v1/projects" \
+CODE=$(curl -s -o /tmp/proj_b_resp.txt -w "%{http_code}" -X POST "$API_URL/api/v1/projects" \
   -H "Content-Type: application/json" \
   -H "Cookie: $COOKIE_U2" \
   -d '{"name": "Tenant B Secret Project"}')
 END=$(date +%s%N)
 LAT=$(( (END - START) / 1000000 ))
-PROJECT_B_ID=$(echo "$PROJ_B_RESP" | grep -o '"id":"[^"]*' | head -n 1 | cut -d'"' -f4)
-record_result "RBAC-P01" "RBAC" "Tenant B membuat project mandiri" "201" "201" "$LAT"
+PROJECT_B_ID=$(grep -o '"id":"[^"]*' /tmp/proj_b_resp.txt | head -n 1 | cut -d'"' -f4)
+record_result "RBAC-P01" "RBAC" "Tenant B membuat project mandiri" "201" "$CODE" "$LAT"
 
 # RBAC-N03: Tenant B tries to access Tenant A project
 read -r CODE LAT <<< $(run_req "GET" "$API_URL/api/v1/projects/$PROJECT_ID/analytics/summary?from=${FROM_DATE}&to=${TO_DATE}" "" "" "$COOKIE_U2")
@@ -311,9 +312,14 @@ if grep -q "$EMAIL_USER2" /tmp/resp_body.txt; then
 fi
 record_result "SEC-BAC02" "Security" "Workspace overview tidak boleh membocorkan outbox email tenant lain" "200" "$CODE" "$LAT" "$CHECK"
 
-# OPS-P01: Platform staff access with mock header/session
-read -r CODE LAT <<< $(run_req "GET" "$API_URL/api/v1/ops/overview" "" "" "admin_session_e2e")
-record_result "OPS-P01" "Ops" "Platform superadmin berhasil akses /ops/overview" "200" "$CODE" "$LAT"
+# OPS-P01: Platform staff access (requires real OPS_SESSION_COOKIE; otherwise expects 401/403)
+if [[ -n "${OPS_SESSION_COOKIE:-}" ]]; then
+  read -r CODE LAT <<< $(run_req "GET" "$API_URL/api/v1/ops/overview" "" "" "$OPS_SESSION_COOKIE")
+  record_result "OPS-P01" "Ops" "Platform superadmin berhasil akses /ops/overview" "200" "$CODE" "$LAT"
+else
+  read -r CODE LAT <<< $(run_req "GET" "$API_URL/api/v1/ops/overview" "" "" "$COOKIE_U1")
+  record_result "OPS-P01" "Ops" "Non-superadmin ditolak akses /ops/overview" "401|403" "$CODE" "$LAT"
+fi
 
 # ==========================================
 # 8. SVELTEKIT WEB DASHBOARD & UI

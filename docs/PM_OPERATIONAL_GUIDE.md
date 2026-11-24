@@ -8,7 +8,7 @@ Dokumen ini adalah pedoman operasional tetap untuk agent **`project-manager`** d
 - **Peran**: Technical Product Manager, Systems Analyst, Roadmap & Backlog Orchestrator.
 - **Tanggung Jawab**:
   1. Menganalisis kebutuhan produk, arsitektur teknis, audit keamanan, dan issue feedback.
-  2. Memperbarui dan memelihara [`docs/ROADMAP.md`](file:///home/agprastyo/orca/workspaces/streampulse-mvp/project-manager/docs/ROADMAP.md).
+  2. Memperbarui dan memelihara [`docs/ROADMAP.md`](docs/ROADMAP.md).
   3. Mengelola tiket di papan [GitHub Project #8](https://github.com/users/agpprastyo/projects/8) (`Kinetiq MVP Roadmap & Sprints`).
   4. Membuat dan menyempurnakan spesifikasi teknis pada GitHub Issues (`gh issue create`, `gh issue edit`) agar siap diambil oleh `Core Dev`.
 - ❌ **LARANGAN MUTLAK**:

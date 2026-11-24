@@ -1,4 +1,4 @@
-# 🛡️ QA & Test Gate Matrix Workflow (Kinetiq / Kinetiq)
+# 🛡️ QA & Test Gate Matrix Workflow (Kinetiq)
 
 Dokumen ini mendefinisikan standar alur kerja (*QA Workflow*) agar pengujian dilakukan secara terstruktur, terukur, dan **tidak terjadi pengujian berulang (*redundant QA*)** pada area yang sudah terverifikasi dan terkover oleh automated tests.
 
@@ -94,15 +94,3 @@ Sebuah bug/issue QA dianggap selesai (*Resolved & Closed*) jika memenuhi 3 krite
 1. **Fix Merged:** Pull request perbaikan telah di-merge ke branch target.
 2. **Regression Test Added:** Ada minimal 1 automated test baru yang menguji skenario kegagalan tersebut agar tidak muncul kembali di masa depan.
 3. **CI Pipeline Green:** GitHub Actions CI (`lint`, `unit-test`, `component-test`, `coverage`) sukses 100%.
-
----
-
-## 5. Ringkasan Status QA Terkini (Baseline Milestone)
-
-| Issue ID | Komponen | Topik | Status | Automated Test Guard |
-| :--- | :--- | :--- | :--- | :--- |
-| **#19** | `docker` | Migration volume path di `docker-compose.selfhost.yml` | Open (Reported) | Validasi config / mount test |
-| **#20** | `packages/sdk` | Memory leak unshift retry & queue limit | Open (Reported) | `packages/sdk/tests/client.test.ts` |
-| **#21** | `apps/api` | Validasi project status `paused` | Open (Reported) | `apps/api/internal/project/service_test.go` |
-| **#22** | `apps/api` | CSV export membaca parameter query `from` & `to` | Open (Reported) | `apps/api/tests/export_test.go` |
-| **#23** | `apps/web` | EventSource URL live stream mengarah ke API origin | Open (Reported) | `apps/web/tests/live-stream.test.ts` |

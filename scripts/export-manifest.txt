@@ -1,5 +1,5 @@
 # export-manifest.txt — single source of truth for allow/deny lists
-# Used by: export-self-hosted.sh, leak-scan.sh, sync-to-public.sh
+# Used by: leak-scan.sh, sync-to-public.sh
 
 # === DENY (never export to public) ===
 # Cloud/billing/superadmin modules
@@ -60,7 +60,6 @@ docker-compose.self-hosted.yml
 .github/workflows/sync-to-public.yml
 deploy/public-overlay
 scripts/export-manifest.txt
-scripts/export-self-hosted.sh
 scripts/project-board.sh
 scripts/swarm-sync.sh
 scripts/sync-to-public.sh
@@ -68,7 +67,6 @@ scripts/import-from-public.sh
 scripts/leak-scan.sh
 scripts/test-leak-scan.sh
 scripts/test-sync-to-public.sh
-scripts/test-self-hosted-distribution.sh
 scripts/run-e2e-pntc.sh
 
 # === ALLOW (community edition paths) ===

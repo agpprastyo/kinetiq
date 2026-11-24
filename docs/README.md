@@ -1,4 +1,4 @@
-# 📚 Dokumentasi Teknis & Produk Kinetiq (ex-Kinetiq)
+# 📚 Dokumentasi Teknis & Produk Kinetiq
 
 Selamat datang di repositori dokumentasi **Kinetiq**. Folder ini dirancang agar developer, arsitek, dan manajer produk dapat memahami seluruh arsitektur sistem, alur data, status pengerjaan, dan panduan pengujian secara terstruktur dan cepat.
 

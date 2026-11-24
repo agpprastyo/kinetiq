@@ -25,7 +25,7 @@ git -C "$SRC_DIR" checkout -b "$BRANCH" 2>/dev/null || true
 
 echo "==> Fetching public changes..."
 # In real usage: git remote add public https://github.com/$PUBLIC_REPO.git
-# git fetch public main
+# git fetch public master
 # git format-patch ...
 
 echo "==> Applying path mapping (public path -> private path)..."
