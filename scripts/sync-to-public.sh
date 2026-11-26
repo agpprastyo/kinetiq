@@ -215,15 +215,15 @@ if s is not None:
     ]:
         s = re.sub(r'^\t+' + sym + r'\b.*\n', '', s, flags=re.M)
     s = s.replace(
-        'ingestion.NewHandler(ingestionService, keyValidator, v, quotaEnforcer, logger, cfg.IngestionMaxBatchSize)',
-        'ingestion.NewHandler(ingestionService, keyValidator, v, logger, cfg.IngestionMaxBatchSize)',
+        'ingestion.NewHandler(ingestionService, keyValidator, v, quotaEnforcer, logger, cfg.IngestionMaxBatchSize, cfg.IngestionMaxPropertyBytes)',
+        'ingestion.NewHandler(ingestionService, keyValidator, v, logger, cfg.IngestionMaxBatchSize, cfg.IngestionMaxPropertyBytes)',
     )
     write_file("apps/api/internal/app/container.go", s)
 
 # 3) apps/api/internal/ingestion/handler.go
 s = read_file("apps/api/internal/ingestion/handler.go")
 if s is not None:
-    for imp in ['"strconv"', '"time"', '"kinetiq/internal/billing"']:
+    for imp in ['"kinetiq/internal/billing"']:
         s = s.replace('\t' + imp + '\n', '')
     s = re.sub(r'^\tquota\s+billing\.QuotaEnforcer\n', '', s, flags=re.M)
     s = re.sub(r'^\tquota\s+billing\.QuotaEnforcer,\n', '', s, flags=re.M)
@@ -235,6 +235,15 @@ if s is not None:
         flags=re.S,
     )
     write_file("apps/api/internal/ingestion/handler.go", s)
+
+# 4) apps/api/internal/ingestion/ratelimit_test.go
+s = read_file("apps/api/internal/ingestion/ratelimit_test.go")
+if s is not None:
+    s = s.replace(
+        'ingestion.NewHandler(fakeSvc{}, fakeKeys{keysOK}, validator.New(), nil, nil, 100, 0)',
+        'ingestion.NewHandler(fakeSvc{}, fakeKeys{keysOK}, validator.New(), nil, 100, 0)',
+    )
+    write_file("apps/api/internal/ingestion/ratelimit_test.go", s)
 
 # --- 3B. Web UI sanitization ---
 # 1) apps/web/src/routes/+page.svelte
