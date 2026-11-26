@@ -345,6 +345,12 @@ if os.path.isdir(wf_dir):
                 r'\1\n          cache-dependency-path: apps/api/go.sum',
                 s,
             )
+        if fn == "unit-test.yml":
+            s = re.sub(
+                r'\n\s*- name: Build Docs\n\s*if: steps\.filter\.outputs\.run_docs_build == \'true\'\n\s*run: \|\n\s*cd apps/docs\n\s*bun install --frozen-lockfile --ignore-scripts\n\s*bun run build\n',
+                '\n',
+                s,
+            )
         write_file(rel, s)
 
 # scripts/check-coverage.sh

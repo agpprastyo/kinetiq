@@ -41,7 +41,7 @@ services:
       DATABASE_URL: "postgres://kinetiq:kinetiq@postgres:5432/kinetiq?sslmode=disable"
       BETTER_AUTH_SECRET: "e2e-secret-key-must-be-at-least-32-chars-long"
       BETTER_AUTH_URL: "http://auth:3001"
-      AUTH_INTERNAL_SECRET: "e2e-secret-key-must-be-at-least-32-chars-long"
+      AUTH_INTERNAL_SECRET: "e2e-secret-key-must-be-at-least-32-chars-long" # gitleaks:allow
       WEB_ORIGIN: "http://localhost:5173"
     ports:
       - "3001:3001"
@@ -71,7 +71,7 @@ services:
       DATABASE_URL: "postgres://kinetiq:kinetiq@postgres:5432/kinetiq?sslmode=disable"
       REDIS_URL: "redis://redis:6379/0"
       AUTH_BASE_URL: "http://auth:3001"
-      AUTH_INTERNAL_SECRET: "e2e-secret-key-must-be-at-least-32-chars-long"
+      AUTH_INTERNAL_SECRET: "e2e-secret-key-must-be-at-least-32-chars-long" # gitleaks:allow
       PUBLIC_APP_URL: "http://localhost:5173"
       WEB_ORIGIN: "http://localhost:5173"
     ports:
@@ -98,6 +98,7 @@ services:
       APP_ENV: "production"
       DATABASE_URL: "postgres://kinetiq:kinetiq@postgres:5432/kinetiq?sslmode=disable"
       REDIS_URL: "redis://redis:6379/0"
+      AUTH_INTERNAL_SECRET: "e2e-secret-key-must-be-at-least-32-chars-long" # gitleaks:allow
 
   web:
     build:
