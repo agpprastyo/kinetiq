@@ -1,1131 +1,604 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  import { authClient } from "$lib/auth-client";
-  import { toggleTheme, subscribeTheme, type Theme } from "$lib/theme";
-  import {
-    Activity,
-    ArrowRight,
-    Check,
-    Copy,
-    Eye,
-    EyeOff,
-    KeyRound,
-    Moon,
-    Pause,
-    Play,
-    Radio,
-    Server,
-    ShieldCheck,
-    Sun,
-    Terminal
-  } from "lucide-svelte";
+  import { ArrowRight, Check, Copy, ExternalLink, Play, Terminal } from "lucide-svelte";
 
-  type Lang = "id" | "en";
-  type Currency = "IDR" | "USD";
-  type FunnelPreset = "ecommerce" | "saas" | "mobile";
+  const GITHUB_URL = "https://github.com/agpprastyo/kinetiq";
 
-  let lang = $state<Lang>("id");
-  let currency = $state<Currency>("IDR");
-  let currentTheme = $state<Theme>("light");
-  let unsubTheme: (() => void) | null = null;
-  let scrollY = $state(0);
-  const isScrolled = $derived(scrollY > 16);
-
-  let isAuthenticated = $state(false);
-
-  // Interactive Telemetry Instrument state
-  interface DemoEvent {
-    id: string;
-    name: string;
-    user: string;
-    region: string;
-    detail: string;
+  interface StreamEvent {
     time: string;
+    name: string;
+    meta: string;
   }
 
-  let autoStream = $state(true);
-  let streamTimer: ReturnType<typeof setInterval> | null = null;
-  let demoTotalEvents = $state(14820);
-  let demoActiveVisitors = $state(64);
-  let demoConversionRate = $state(18.4);
-  let demoBars = $state<number[]>([
-    42, 58, 49, 64, 52, 71, 63, 78, 69, 84, 74, 88, 79, 92, 85, 95
-  ]);
-  let activeTrigger = $state("checkout_completed");
+  let copiedCompose = $state(false);
+  let copiedDocker = $state(false);
+  let copiedCta = $state(false);
+  let sdkTab = $state<"node" | "go" | "curl">("node");
+  let timeRange = $state<"1h" | "24h" | "7d" | "30d">("7d");
+  let testEventSent = $state(false);
+  let eventsPerMin = $state(12480);
 
-  let demoFeed = $state<DemoEvent[]>([
-    {
-      id: "evt_04",
-      name: "checkout_completed",
-      user: "rina@tokokopi.id",
-      region: "ID-JK",
-      detail: "Kopi Arabika Gayo · Rp 249.000",
-      time: "00:01s"
-    },
-    {
-      id: "evt_03",
-      name: "add_to_cart",
-      user: "budi.santoso",
-      region: "ID-JI",
-      detail: "Mesin Espresso Mini · 1 unit",
-      time: "00:04s"
-    },
-    {
-      id: "evt_02",
-      name: "page_view",
-      user: "visitor_8921",
-      region: "SG-01",
-      detail: "/katalog/promo-spesial",
-      time: "00:11s"
-    },
-    {
-      id: "evt_01",
-      name: "signup_completed",
-      user: "nadia@studio.id",
-      region: "ID-JB",
-      detail: "Google OAuth Workspace",
-      time: "00:19s"
-    }
+  let streamEvents = $state<StreamEvent[]>([
+    { time: "09:42:11", name: "page_view", meta: "/pricing" },
+    { time: "09:42:11", name: "signup_completed", meta: "plan=pro" },
+    { time: "09:42:12", name: "checkout_started", meta: "cart=3" },
+    { time: "09:42:12", name: "api_key_created", meta: "web-prod" },
+    { time: "09:42:13", name: "page_view", meta: "/docs/docker" },
+    { time: "09:42:14", name: "funnel_step", meta: "step=2/3" }
   ]);
 
-  let activeFunnel = $state<FunnelPreset>("ecommerce");
-  let maskPrivacy = $state(true);
-  let codeTab = $state<"sdk" | "docker" | "curl">("sdk");
-  let copiedCode = $state(false);
-  let copiedDockerHero = $state(false);
-
-  const dockerOneLiner = "docker compose -f docker-compose.selfhost.yml up -d";
-
-  const sampleActions = [
-    {
-      name: "page_view",
-      detailId: "/produk/sepatu-lari-aero",
-      detailEn: "/products/aero-running-shoes",
-      region: "ID-JK",
-      user: "andi@karya.id"
-    },
-    {
-      name: "add_to_cart",
-      detailId: "Sepatu Lari Aero · Uk 42",
-      detailEn: "Aero Running Shoes · Size 42",
-      region: "ID-JB",
-      user: "siti.rahma"
-    },
-    {
-      name: "checkout_completed",
-      detailId: "Order #INV-908 · Rp 450.000",
-      detailEn: "Order #INV-908 · $29.00",
-      region: "ID-JI",
-      user: "dimas@tokokita.id"
-    },
-    {
-      name: "signup_completed",
-      detailId: "Pendaftaran Akun Baru",
-      detailEn: "New Workspace Account",
-      region: "SG-01",
-      user: "reza@stasion.co"
-    }
+  const samplePool: Omit<StreamEvent, "time">[] = [
+    { name: "page_view", meta: "/docs/postgres" },
+    { name: "funnel_converted", meta: "step=3/3" },
+    { name: "session_started", meta: "ap-southeast-1" },
+    { name: "signup_completed", meta: "plan=team" },
+    { name: "checkout_started", meta: "cart=2" }
   ];
 
-  function triggerDemoAction(
-    actionName: string,
-    detailText: string,
-    customRegion?: string,
-    customUser?: string
-  ) {
-    activeTrigger = actionName;
-    demoTotalEvents += 1;
-    if (Math.random() > 0.4) {
-      demoActiveVisitors = Math.min(
-        98,
-        Math.max(48, demoActiveVisitors + (Math.random() > 0.45 ? 1 : -1))
-      );
-    }
-    if (actionName === "checkout_completed") {
-      demoConversionRate = Number((demoConversionRate + 0.1).toFixed(1));
-    }
+  let streamInterval: ReturnType<typeof setInterval> | null = null;
+  let poolIdx = 0;
 
-    const lastBar = demoBars[demoBars.length - 1] ?? 80;
-    const nextVal = Math.min(100, Math.max(40, lastBar + Math.floor(Math.random() * 20) - 8));
-    demoBars = [...demoBars.slice(1), nextVal];
-
-    const regions = ["ID-JK", "ID-JI", "ID-JB", "ID-YO", "SG-01"];
-    const users = [
-      "andi@startup.id",
-      "siti.rahma",
-      "dimas@karya.co",
-      "visitor_4019",
-      "reza@tokokita.id"
-    ];
-
-    demoFeed = [
-      {
-        id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: actionName,
-        user: customUser || users[Math.floor(Math.random() * users.length)],
-        region: customRegion || regions[Math.floor(Math.random() * regions.length)],
-        detail: detailText,
-        time: "00:00s"
-      },
-      ...demoFeed.slice(0, 3)
-    ];
-  }
-
-  function copyHeroDocker() {
-    navigator.clipboard.writeText(dockerOneLiner);
-    copiedDockerHero = true;
-    setTimeout(() => (copiedDockerHero = false), 1800);
-  }
-
-  const exampleAuthHeader = ["Authorization", "Bearer <your_project_key>"].join(": ");
-
-  const rawSnippets = {
-    sdk: `import { KinetiqClient } from '@agpprastyo/kinetiq-sdk';
-
-const kinetiq = new KinetiqClient({
-  apiKey: process.env.KINETIQ_API_KEY,
-  endpoint: 'https://ingest.kinetiq.io'
-});
-
-await kinetiq.track('checkout_completed', {
-  plan: 'growth_monthly',
-  currency: 'IDR',
-  value: 249000
-});`,
-    docker: `git clone https://github.com/agpprastyo/kinetiq.git kinetiq
-cd kinetiq
-
-docker compose -f docker-compose.selfhost.yml up -d --build`,
-    curl: `curl -X POST http://localhost:8080/api/v1/ingest \\
-  -H "Content-Type: application/json" \\
-  -H "${exampleAuthHeader}" \\
-  -d '{
-    "events": [{
-      "event_name": "checkout_completed",
-      "distinct_id": "usr_01J9X2K8M",
-      "properties": { "plan": "growth_monthly" }
-    }]
-  }'`
-  };
-
-  function copyActiveSnippet() {
-    navigator.clipboard.writeText(rawSnippets[codeTab]);
-    copiedCode = true;
-    setTimeout(() => (copiedCode = false), 1800);
-  }
-
-  const funnelSteps = $derived.by(() => {
-    if (activeFunnel === "ecommerce") {
-      return lang === "id"
-        ? [
-            { step: "01. Lihat Halaman Produk", users: 12400, pct: 100, note: "100% pengunjung masuk" },
-            { step: "02. Tambah ke Keranjang", users: 4960, pct: 40, note: "-60% berhenti di estimasi ongkir" },
-            { step: "03. Pembayaran Selesai", users: 2280, pct: 18.4, note: "18.4% konversi transaksi" }
-          ]
-        : [
-            { step: "01. View Product Page", users: 12400, pct: 100, note: "100% entry traffic" },
-            { step: "02. Add to Shopping Cart", users: 4960, pct: 40, note: "-60% drop at shipping estimate" },
-            { step: "03. Payment Completed", users: 2280, pct: 18.4, note: "18.4% final conversion" }
-          ];
-    }
-    if (activeFunnel === "saas") {
-      return lang === "id"
-        ? [
-            { step: "01. Buka Halaman Harga", users: 6800, pct: 100, note: "100% pengunjung masuk" },
-            { step: "02. Buat Akun Gratis", users: 2856, pct: 42, note: "42% mendaftar akun" },
-            { step: "03. Buat Proyek Pertama", users: 2140, pct: 31.5, note: "75% pengguna baru langsung aktif" }
-          ]
-        : [
-            { step: "01. Visit Pricing Page", users: 6800, pct: 100, note: "100% entry traffic" },
-            { step: "02. Create Free Account", users: 2856, pct: 42, note: "42% signup rate" },
-            { step: "03. Create First Project", users: 2140, pct: 31.5, note: "75% activation rate" }
-          ];
-    }
-    return lang === "id"
-      ? [
-          { step: "01. Buka Aplikasi Mobile", users: 24500, pct: 100, note: "100% unduhan aktif" },
-          { step: "02. Selesaikan Onboarding", users: 18130, pct: 74, note: "-26% melewati pengenalan" },
-          { step: "03. Aktifkan Langganan", users: 3920, pct: 16.0, note: "3.920 pelanggan berbayar" }
-        ]
-      : [
-          { step: "01. Launch Mobile App", users: 24500, pct: 100, note: "100% active installs" },
-          { step: "02. Complete Onboarding", users: 18130, pct: 74, note: "-26% skipped intro" },
-          { step: "03. Start Subscription", users: 3920, pct: 16.0, note: "3,920 paid subscribers" }
-        ];
-  });
-
-  onMount(async () => {
-    unsubTheme = subscribeTheme((t) => {
-      currentTheme = t;
-    });
-
-    streamTimer = setInterval(() => {
-      if (!autoStream) return;
-      const pick = sampleActions[Math.floor(Math.random() * sampleActions.length)];
-      triggerDemoAction(
-        pick.name,
-        lang === "id" ? pick.detailId : pick.detailEn,
-        pick.region,
-        pick.user
-      );
-    }, 2800);
-
-    try {
-      const session = await authClient.getSession();
-      if (session?.data?.user) {
-        isAuthenticated = true;
-      }
-    } catch {
-      // Guest visitor
-    }
+  onMount(() => {
+    streamInterval = setInterval(() => {
+      const now = new Date();
+      const time = now.toTimeString().slice(0, 8);
+      const next = samplePool[poolIdx % samplePool.length];
+      poolIdx += 1;
+      streamEvents = [{ time, ...next }, ...streamEvents.slice(0, 5)];
+      eventsPerMin = 12460 + Math.floor(Math.random() * 60);
+    }, 2600);
   });
 
   onDestroy(() => {
-    if (unsubTheme) unsubTheme();
-    if (streamTimer) clearInterval(streamTimer);
+    if (streamInterval) clearInterval(streamInterval);
   });
+
+  const composeYaml = `services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kinetiq
+      POSTGRES_DB: kinetiq
+    ports: ["5432:5432"]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]`;
+
+  const sdkSnippets: Record<"node" | "go" | "curl", string> = {
+    node: `import { Kinetiq } from "@kinetiq/sdk";
+
+const k = new Kinetiq({
+  host: "https://analytics.acme.dev",
+  project: "acme-web",
+});
+
+await k.track("signup_completed", {
+  plan: "pro",
+  seats: 12,
+});`,
+    go: `client := kinetiq.New(kinetiq.Config{
+  Host:    "https://analytics.acme.dev",
+  Project: "acme-web",
+})
+
+err := client.Track(ctx, "signup_completed", map[string]any{
+  "plan":  "pro",
+  "seats": 12,
+})`,
+    curl: `curl -X POST https://analytics.acme.dev/api/v1/events \\
+  -H "Content-Type: application/json" \\
+  -H "X-Project-Key: acme-web" \\
+  -d '{
+    "event": "signup_completed",
+    "properties": { "plan": "pro", "seats": 12 }
+  }'`
+  };
+
+  const rangeMetrics: Record<
+    "1h" | "24h" | "7d" | "30d",
+    { total: string; people: string; bars: number[] }
+  > = {
+    "1h": {
+      total: "18,420",
+      people: "1,294",
+      bars: [34, 48, 42, 65, 58, 72, 69, 80, 76, 88, 84, 92, 78, 85, 91, 74, 82, 89, 94, 88]
+    },
+    "24h": {
+      total: "342,110",
+      people: "14,820",
+      bars: [40, 52, 46, 61, 55, 70, 68, 79, 85, 81, 90, 94, 72, 64, 78, 83, 88, 76, 91, 95]
+    },
+    "7d": {
+      total: "2,418,902",
+      people: "84,271",
+      bars: [44, 58, 51, 66, 60, 74, 71, 83, 79, 89, 86, 96, 78, 82, 88, 91, 84, 90, 93, 97]
+    },
+    "30d": {
+      total: "9,842,105",
+      people: "291,040",
+      bars: [38, 49, 54, 62, 68, 73, 77, 81, 86, 88, 93, 98, 84, 87, 90, 92, 89, 94, 96, 99]
+    }
+  };
+
+  const currentRange = $derived(rangeMetrics[timeRange]);
+
+  async function copyText(text: string, target: "compose" | "docker" | "cta") {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Clipboard API may be unavailable in non-HTTPS contexts
+    }
+    if (target === "compose") {
+      copiedCompose = true;
+      setTimeout(() => (copiedCompose = false), 1800);
+    } else if (target === "docker") {
+      copiedDocker = true;
+      setTimeout(() => (copiedDocker = false), 1800);
+    } else {
+      copiedCta = true;
+      setTimeout(() => (copiedCta = false), 1800);
+    }
+  }
+
+  function triggerTestEvent() {
+    testEventSent = true;
+    const now = new Date();
+    streamEvents = [
+      {
+        time: now.toTimeString().slice(0, 8),
+        name: "signup_completed",
+        meta: "plan=pro"
+      },
+      ...streamEvents.slice(0, 5)
+    ];
+    setTimeout(() => {
+      testEventSent = false;
+    }, 2200);
+  }
 </script>
 
-<svelte:window bind:scrollY />
-
 <svelte:head>
-  <title>Kinetiq — {lang === "id" ? "Analitik Aktivitas Produk Real-Time" : "Real-Time Product Activity Analytics"}</title>
+  <title>Kinetiq — Self-Hosted Product Analytics</title>
+  <meta
+    name="description"
+    content="Analytics you can docker compose up. Events go straight into your own PostgreSQL and Redis stack. Apache 2.0 licensed."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
 </svelte:head>
 
-<div class="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col justify-between selection:bg-emerald-500/20">
-  <!-- FIXED TOP NAVBAR: Full-width flush bar at top -> Smoothly morphs into Floating Glassmorphism Pill on scroll -->
-  <div
-    class="fixed top-0 inset-x-0 z-50 pointer-events-none transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] {isScrolled
-      ? 'px-4 sm:px-8 pt-3.5 pb-2'
-      : 'px-0 pt-0 pb-0'}"
-  >
-    <header
-      class="pointer-events-auto mx-auto transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] {isScrolled
-        ? 'max-w-[1120px] rounded-full px-5 py-2.5 bg-[var(--bg-surface)]/78 backdrop-blur-xl backdrop-saturate-150 border border-[var(--border-hover)] shadow-[var(--shadow-dropdown)]'
-        : 'max-w-full rounded-none px-6 sm:px-10 py-3.5 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] shadow-none'}"
-    >
-      <div class="mx-auto w-full max-w-[1220px] flex items-center justify-between gap-4">
-        <!-- Brand Identity -->
-        <a href="/" class="flex items-center gap-2.5 group shrink-0">
-          <div class="w-8 h-8 rounded-lg bg-[var(--brand-primary)] text-white flex items-center justify-center transition-transform group-hover:scale-[1.02]">
-            <Activity class="w-4 h-4" />
-          </div>
-          <div class="flex items-baseline gap-2">
-            <span class="text-base font-bold tracking-tight text-[var(--text-primary)]">Kinetiq</span>
-            <span class="hidden sm:inline-block text-[11px] font-mono text-[var(--text-muted)] border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 rounded-md">
-              analytics
-            </span>
-          </div>
+<div class="graphite-page">
+  <!-- Navbar -->
+  <header class="sticky top-0 z-50 border-b border-[#DCD8CC] bg-[#F2F1ED]/95 backdrop-blur-sm">
+    <div class="mx-auto flex max-w-[1200px] items-center justify-between px-6 py-3.5">
+      <a href="/" class="flex items-center gap-2.5 text-[16px] font-semibold tracking-tight text-[#14140F]">
+        <span class="inline-block h-2.5 w-2.5 bg-[#D9431B]"></span>
+        <span>Kinetiq</span>
+      </a>
+
+      <nav class="hidden items-center gap-8 text-[13px] font-medium text-[#6B685E] md:flex">
+        <a href="#architecture" class="transition hover:text-[#14140F]">Architecture</a>
+        <a href="#telemetry" class="transition hover:text-[#14140F]">Telemetry</a>
+        <a href="#quickstart" class="transition hover:text-[#14140F]">Quickstart</a>
+        <a
+          href="{GITHUB_URL}#readme"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="transition hover:text-[#14140F]"
+        >
+          Docs
         </a>
+      </nav>
 
-        <!-- Center Navigation Links -->
-        <nav class="hidden md:flex items-center gap-1 text-xs font-medium">
-          <a
-            href="#overview"
-            class="px-3 py-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] transition-colors whitespace-nowrap"
-          >
-            {lang === "id" ? "Simulasi" : "Live Demo"}
-          </a>
-          <a
-            href="#inspection"
-            class="px-3 py-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] transition-colors whitespace-nowrap"
-          >
-            {lang === "id" ? "Konversi & Privasi" : "Funnel & Privacy"}
-          </a>
-          <a
-            href="#integration"
-            class="px-3 py-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] transition-colors whitespace-nowrap"
-          >
-            {lang === "id" ? "Integrasi" : "Integration"}
-          </a>
-          <a
-            href="#pricing"
-            class="px-3 py-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] transition-colors whitespace-nowrap"
-          >
-            {lang === "id" ? "Harga" : "Pricing"}
-          </a>
-        </nav>
-
-        <!-- Right Controls: Language, Theme, Auth CTA -->
-        <div class="flex items-center gap-2 shrink-0">
-          <div class="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[11px] font-mono font-semibold">
-            <button
-              type="button"
-              onclick={() => (lang = "id")}
-              class="px-2 py-1 rounded-md transition-colors cursor-pointer {lang === 'id'
-                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs border border-[var(--border-subtle)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-            >
-              ID
-            </button>
-            <button
-              type="button"
-              onclick={() => (lang = "en")}
-              class="px-2 py-1 rounded-md transition-colors cursor-pointer {lang === 'en'
-                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs border border-[var(--border-subtle)]'
-                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-            >
-              EN
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onclick={() => toggleTheme()}
-            title={currentTheme === "dark" ? "Light mode" : "Dark mode"}
-            class="w-8 h-8 rounded-lg flex items-center justify-center bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] transition-colors cursor-pointer"
-          >
-            {#if currentTheme === "dark"}
-              <Sun class="w-3.5 h-3.5 text-amber-400" />
-            {:else}
-              <Moon class="w-3.5 h-3.5" />
-            {/if}
-          </button>
-
-          {#if isAuthenticated}
-            <a
-              href="/app"
-              class="h-8 px-3.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-            >
-              <span>{lang === "id" ? "Buka Dashboard" : "Dashboard"}</span>
-              <ArrowRight class="w-3.5 h-3.5" />
-            </a>
-          {:else}
-            <a
-              href="/login"
-              class="hidden sm:inline-flex h-8 px-3 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] items-center transition-colors whitespace-nowrap"
-            >
-              {lang === "id" ? "Masuk" : "Sign in"}
-            </a>
-            <a
-              href="/signup"
-              class="h-8 px-3.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-            >
-              <span>{lang === "id" ? "Mulai Gratis" : "Start free"}</span>
-              <ArrowRight class="w-3.5 h-3.5" />
-            </a>
-          {/if}
-        </div>
+      <div class="flex items-center gap-4">
+        <a
+          href={GITHUB_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mono hidden items-center gap-1.5 text-[12px] text-[#6B685E] transition hover:text-[#14140F] sm:inline-flex"
+        >
+          <span>agpprastyo/kinetiq</span>
+          <ExternalLink class="h-3 w-3" />
+        </a>
+        <a
+          href="#quickstart"
+          class="inline-flex items-center gap-1.5 bg-[#D9431B] px-3.5 py-1.5 text-[13px] font-medium text-white transition hover:bg-[#B33512]"
+        >
+          <span>Deploy</span>
+        </a>
       </div>
-    </header>
-  </div>
+    </div>
+  </header>
 
-  <!-- Top Spacer so content is never hidden behind the Fixed Navbar -->
-  <div class="h-[61px] shrink-0"></div>
+  <!-- Hero: Asymmetric Editorial Grid -->
+  <section class="border-b border-[#DCD8CC] bg-[#F2F1ED]">
+    <div class="mx-auto grid max-w-[1200px] lg:grid-cols-12">
+      <!-- Left Editorial Column -->
+      <div class="px-6 py-16 lg:col-span-7 lg:border-r lg:border-[#DCD8CC] lg:py-24 lg:pr-12">
+        <h1 class="text-[46px] leading-[1.02] font-semibold tracking-[-0.035em] text-[#14140F] sm:text-[64px]">
+          Analytics you can
+          <span class="mono block text-[#D9431B]">docker compose.</span>
+        </h1>
 
-  <!-- ARCHITECTURAL SWISS-GRID FRAME (Exposed 1px Structural Hairlines) -->
-  <main class="flex-1 w-full max-w-[1220px] mx-auto border-x border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-    <!-- SECTION 01: SPLIT ARCHITECTURAL HERO & LIVE TELEMETRY INSTRUMENT -->
-    <section
-      id="overview"
-      class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] border-b border-[var(--border-subtle)] relative"
-    >
-      <!-- Left 6 Cols: Editorial Copy & Instant Self-Host Command -->
-      <div class="lg:col-span-6 p-7 sm:p-12 flex flex-col justify-between space-y-8">
-        <div class="space-y-6">
-          <div class="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-            <span>01 / {lang === "id" ? "ANALITIK PRODUK REAL-TIME" : "REAL-TIME PRODUCT ANALYTICS"}</span>
-            <span class="inline-flex items-center gap-1.5 text-[var(--brand-primary)] font-semibold">
-              <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)]"></span>
-              v1.0 Open-Core
-            </span>
-          </div>
+        <p class="mt-6 max-w-[500px] text-[16px] leading-[1.6] text-[#6B685E]">
+          Events go straight into your own PostgreSQL and Redis stack. No hosted middleman, no
+          per-event billing, no data leaving your network.
+        </p>
 
-          <h1 class="text-3xl sm:text-[42px] font-bold tracking-[-0.03em] text-[var(--text-primary)] leading-[1.12]">
-            {lang === "id"
-              ? "Pahami aktivitas pengunjung aplikasi Anda detik ini juga, tanpa kerumitan."
-              : "Understand what users do inside your product right now, without the bloat."}
-          </h1>
-
-          <p class="text-sm sm:text-[15px] text-[var(--text-secondary)] leading-relaxed">
-            {lang === "id"
-              ? "Kinetiq merekam kunjungan halaman, pendaftaran akun, dan konversi pembayaran secara langsung. Gunakan lewat Kinetiq Cloud atau pasang gratis di server Anda sendiri."
-              : "Kinetiq captures page views, signups, and checkout conversions in real time. Run on managed Kinetiq Cloud or self-host on your own server with one command."}
-          </p>
-
-          <!-- Action Buttons -->
-          <div class="flex flex-wrap items-center gap-3 pt-1">
-            {#if isAuthenticated}
-              <a
-                href="/app"
-                class="h-10 px-5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors"
-              >
-                <span>{lang === "id" ? "Buka Dashboard" : "Open Dashboard"}</span>
-                <ArrowRight class="w-3.5 h-3.5" />
-              </a>
-            {:else}
-              <a
-                href="/signup"
-                class="h-10 px-5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors"
-              >
-                <span>{lang === "id" ? "Buat Workspace Gratis" : "Create Free Workspace"}</span>
-                <ArrowRight class="w-3.5 h-3.5" />
-              </a>
-              <a
-                href="/login"
-                class="h-10 px-4 rounded-xl bg-[var(--bg-surface-muted)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center transition-colors"
-              >
-                {lang === "id" ? "Masuk ke Akun" : "Sign in"}
-              </a>
-            {/if}
-          </div>
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          <a
+            href="#quickstart"
+            class="inline-flex items-center gap-2 bg-[#D9431B] px-5 py-2.5 text-[13.5px] font-medium text-white transition hover:bg-[#B33512]"
+          >
+            <span>60-Second Quickstart</span>
+            <ArrowRight class="h-4 w-4" />
+          </a>
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 border border-[#14140F]/20 bg-[#FBFAF6] px-5 py-2.5 text-[13.5px] font-medium text-[#14140F] transition hover:border-[#14140F]"
+          >
+            <span>Source on GitHub</span>
+            <ExternalLink class="h-3.5 w-3.5 text-[#6B685E]" />
+          </a>
         </div>
 
-        <!-- Bottom Self-Host Command Bar -->
-        <div class="pt-6 border-t border-[var(--border-subtle)] space-y-2">
-          <div class="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
-            <span>{lang === "id" ? "SELF-HOST DI VPS ANDA (DOCKER)" : "SELF-HOST ON YOUR VPS (DOCKER)"}</span>
-            <span>MIT Licensed</span>
+        <div class="mono mt-10 grid grid-cols-3 border-t border-[#DCD8CC] pt-5 text-[11.5px]">
+          <div>
+            <div class="text-[#8A867B]">RUNTIME</div>
+            <div class="mt-1 font-medium text-[#14140F]">Go 1.26 + Fiber</div>
           </div>
-          <div class="h-10 px-3.5 rounded-xl bg-[var(--code-bg)] border border-[var(--code-border)] flex items-center justify-between gap-2 text-xs font-mono text-[var(--code-plain)]">
-            <div class="flex items-center gap-2 truncate">
-              <span class="text-[var(--brand-primary)] select-none">$</span>
-              <code class="truncate">{dockerOneLiner}</code>
-            </div>
-            <button
-              type="button"
-              onclick={copyHeroDocker}
-              class="inline-flex items-center gap-1 px-2 py-1 rounded text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
-            >
-              {#if copiedDockerHero}
-                <Check class="w-3 h-3 text-[var(--brand-primary)]" />
-                <span class="text-[var(--brand-primary)]">Copied</span>
-              {:else}
-                <Copy class="w-3 h-3" />
-                <span>Copy</span>
-              {/if}
-            </button>
+          <div>
+            <div class="text-[#8A867B]">STORAGE</div>
+            <div class="mt-1 font-medium text-[#14140F]">PostgreSQL 16 + Redis 7</div>
+          </div>
+          <div>
+            <div class="text-[#8A867B]">LICENSE</div>
+            <div class="mt-1 font-medium text-[#14140F]">Apache 2.0</div>
           </div>
         </div>
       </div>
 
-      <!-- Right 6 Cols: Live Interactive Telemetry Instrument -->
-      <div class="lg:col-span-6 bg-[var(--bg-surface-muted)]/60 p-6 sm:p-8 flex flex-col justify-between space-y-5">
-        <!-- Instrument Header & Trigger Controls -->
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              onclick={() => (autoStream = !autoStream)}
-              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-mono uppercase tracking-wider border transition-colors cursor-pointer {autoStream
-                ? 'bg-[var(--bg-surface)] text-[var(--brand-primary)] border-[var(--border-subtle)] font-semibold'
-                : 'bg-amber-500/10 text-amber-600 border-amber-500/25'}"
-            >
-              {#if autoStream}
-                <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)] animate-pulse"></span>
-                <span>STREAMING</span>
-                <Pause class="w-2.5 h-2.5 ml-0.5" />
-              {:else}
-                <Play class="w-2.5 h-2.5" />
-                <span>PAUSED</span>
-              {/if}
-            </button>
-            <span class="text-[11px] font-mono text-[var(--text-muted)]">
-              {lang === "id" ? "Uji kirim aktivitas:" : "Simulate event:"}
+      <!-- Right Live Stream Column -->
+      <div class="flex flex-col justify-between bg-[#FBFAF6] px-6 py-12 lg:col-span-5 lg:px-8 lg:py-16">
+        <div>
+          <div class="flex items-center justify-between border-b border-[#DCD8CC] pb-3">
+            <div class="mono flex items-center gap-2 text-[11.5px] font-medium text-[#14140F]">
+              <span class="h-2 w-2 animate-pulse bg-[#D9431B]"></span>
+              <span>LIVE INGEST · ACME-WEB</span>
+            </div>
+            <span class="mono text-[11.5px] text-[#6B685E]">
+              {eventsPerMin.toLocaleString()} evt/min
             </span>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              onclick={() =>
-                triggerDemoAction(
-                  "page_view",
-                  lang === "id" ? "/katalog/sepatu-lari" : "/catalog/running-shoes"
-                )}
-              class="px-2.5 py-1 rounded-md text-[11px] font-mono bg-[var(--bg-surface)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] border border-[var(--border-subtle)] transition-colors cursor-pointer"
-            >
-              + page_view
-            </button>
-            <button
-              type="button"
-              onclick={() =>
-                triggerDemoAction(
-                  "add_to_cart",
-                  lang === "id" ? "Kopi Gayo 250g" : "Gayo Coffee 250g"
-                )}
-              class="px-2.5 py-1 rounded-md text-[11px] font-mono bg-[var(--bg-surface)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] border border-[var(--border-subtle)] transition-colors cursor-pointer"
-            >
-              + add_to_cart
-            </button>
-            <button
-              type="button"
-              onclick={() =>
-                triggerDemoAction(
-                  "checkout_completed",
-                  currency === "IDR" ? "Order #INV-914 · Rp 380.000" : "Order #INV-914 · $25.00"
-                )}
-              class="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white transition-colors cursor-pointer"
-            >
-              + checkout
-            </button>
-          </div>
-        </div>
-
-        <!-- Instrument Window Frame -->
-        <div class="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-bento)] overflow-hidden divide-y divide-[var(--border-subtle)]">
-          <!-- 3-Column Tabular KPI Strip -->
-          <div class="grid grid-cols-3 divide-x divide-[var(--border-subtle)]">
-            <div class="p-4">
-              <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                {lang === "id" ? "TOTAL AKTIVITAS" : "TOTAL ACTIVITY"}
-              </div>
-              <div class="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[var(--text-primary)] mt-1">
-                {demoTotalEvents.toLocaleString()}
-              </div>
-            </div>
-
-            <div class="p-4">
-              <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                {lang === "id" ? "PENGUNJUNG AKTIF" : "ACTIVE VISITORS"}
-              </div>
-              <div class="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[var(--brand-primary)] mt-1 flex items-center gap-2">
-                <span>{demoActiveVisitors}</span>
-                <span class="w-2 h-2 rounded-full bg-[var(--brand-primary)] animate-pulse"></span>
-              </div>
-            </div>
-
-            <div class="p-4">
-              <div class="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                {lang === "id" ? "KONVERSI BAYAR" : "CHECKOUT RATE"}
-              </div>
-              <div class="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[var(--text-primary)] mt-1">
-                {demoConversionRate}%
-              </div>
-            </div>
-          </div>
-
-          <!-- 16-Bar Precision Histogram -->
-          <div class="p-4 space-y-2">
-            <div class="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
-              <span>{lang === "id" ? "VOLUME AKTIVITAS (INTERVAL LANGSUNG)" : "ACTIVITY VOLUME (LIVE INTERVALS)"}</span>
-              <span class="text-[var(--brand-primary)] font-semibold">{activeTrigger}</span>
-            </div>
-            <div class="h-24 flex items-end gap-1.5 pt-2">
-              {#each demoBars as barPct, idx}
-                {@const isLatest = idx === demoBars.length - 1}
-                <div class="flex-1 h-full flex items-end">
-                  <div
-                    class="w-full rounded-t-sm transition-all duration-300 {isLatest
-                      ? 'bg-[var(--brand-primary)]'
-                      : idx % 2 === 0
-                        ? 'bg-[var(--brand-primary)]/45'
-                        : 'bg-[var(--brand-primary)]/20'}"
-                    style="height: {barPct}%"
-                  ></div>
+          <div class="divide-y divide-[#DCD8CC]/70">
+            {#each streamEvents as ev, i (ev.time + ev.name + i)}
+              <div class="mono flex items-center justify-between py-3 text-[11.5px]">
+                <div class="flex items-center gap-3">
+                  <span class="text-[#8A867B]">{ev.time}</span>
+                  <span class="font-medium text-[#14140F]">{ev.name}</span>
                 </div>
-              {/each}
-            </div>
-          </div>
-
-          <!-- Live Tabular Event Stream -->
-          <div class="divide-y divide-[var(--border-subtle)] text-xs font-mono">
-            <div class="px-4 py-2 bg-[var(--bg-surface-muted)]/60 flex items-center justify-between text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-              <span>{lang === "id" ? "AKTIVITAS TERBARU" : "LIVE ACTIVITY LOG"}</span>
-              <span>REGION / TIME</span>
-            </div>
-            {#each demoFeed as item (item.id)}
-              <div class="px-4 py-2.5 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="px-1.5 py-0.5 rounded bg-[var(--brand-soft)] text-[var(--brand-primary)] text-[10px] font-semibold shrink-0">
-                    {item.name}
-                  </span>
-                  <span class="text-[var(--text-primary)] font-medium truncate text-[11px]">
-                    {item.user}
-                  </span>
-                  <span class="text-[var(--text-muted)] truncate text-[11px] hidden sm:inline">
-                    · {item.detail}
-                  </span>
-                </div>
-                <div class="flex items-center gap-2 text-[10px] text-[var(--text-muted)] shrink-0">
-                  <span>{item.region}</span>
-                  <span>{item.time}</span>
-                </div>
+                <span class="text-[#6B685E]">{ev.meta}</span>
               </div>
             {/each}
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- SECTION 02: INTERACTIVE FUNNEL & PRIVACY CONTROLS (2-COLUMN ARCHITECTURAL SPLIT) -->
-    <section
-      id="inspection"
-      class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] border-b border-[var(--border-subtle)]"
-    >
-      <!-- Left 7 Cols: Interactive Conversion Funnel -->
-      <div class="lg:col-span-7 p-7 sm:p-10 space-y-6 flex flex-col justify-between">
-        <div class="space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <span class="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-              02 / {lang === "id" ? "ANALISIS TAHAPAN KONVERSI" : "CONVERSION FUNNEL INSPECTION"}
-            </span>
-
-            <!-- Segmented Scenario Switcher -->
-            <div class="inline-flex p-0.5 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[11px] font-mono">
-              <button
-                type="button"
-                onclick={() => (activeFunnel = "ecommerce")}
-                class="px-2.5 py-1 rounded-md transition-colors cursor-pointer {activeFunnel === 'ecommerce'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-2xs border border-[var(--border-subtle)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-              >
-                {lang === "id" ? "Toko Online" : "E-Commerce"}
-              </button>
-              <button
-                type="button"
-                onclick={() => (activeFunnel = "saas")}
-                class="px-2.5 py-1 rounded-md transition-colors cursor-pointer {activeFunnel === 'saas'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-2xs border border-[var(--border-subtle)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-              >
-                SaaS
-              </button>
-              <button
-                type="button"
-                onclick={() => (activeFunnel = "mobile")}
-                class="px-2.5 py-1 rounded-md transition-colors cursor-pointer {activeFunnel === 'mobile'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-2xs border border-[var(--border-subtle)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-              >
-                Mobile
-              </button>
-            </div>
-          </div>
-
-          <div class="space-y-1">
-            <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              {lang === "id"
-                ? "Temukan di langkah mana pengunjung berhenti."
-                : "Pinpoint the exact step where visitors drop off."}
-            </h2>
-            <p class="text-xs sm:text-sm text-[var(--text-secondary)]">
-              {lang === "id"
-                ? "Bandingkan jumlah pengunjung dari langkah pertama hingga pembayaran selesai."
-                : "Measure visitor progression from initial landing to completed checkout."}
-            </p>
+        <div class="mt-8 border border-[#DCD8CC] bg-[#F2F1ED] px-3.5 py-2.5">
+          <div class="flex items-center justify-between">
+            <code class="mono truncate text-[12px] text-[#14140F]">$ docker compose up -d</code>
+            <button
+              type="button"
+              onclick={() => copyText("docker compose up -d", "docker")}
+              class="mono ml-2 inline-flex shrink-0 cursor-pointer items-center gap-1 px-2 py-0.5 text-[11px] text-[#6B685E] transition hover:text-[#14140F]"
+            >
+              {#if copiedDocker}
+                <Check class="h-3 w-3 text-[#D9431B]" />
+                <span>copied</span>
+              {:else}
+                <Copy class="h-3 w-3" />
+                <span>copy</span>
+              {/if}
+            </button>
           </div>
         </div>
+      </div>
+    </div>
+  </section>
 
-        <div class="space-y-3.5 pt-2">
-          {#each funnelSteps as f, i}
-            <div class="p-3.5 rounded-xl bg-[var(--bg-surface-muted)]/60 border border-[var(--border-subtle)] space-y-2">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-semibold text-[var(--text-primary)] font-mono">{f.step}</span>
-                <div class="flex items-center gap-3">
-                  <span class="text-[11px] text-[var(--text-muted)] hidden sm:inline">{f.note}</span>
-                  <span class="font-mono font-bold text-[var(--brand-primary)]">
-                    {f.users.toLocaleString()} ({f.pct}%)
-                  </span>
-                </div>
-              </div>
-              <div class="w-full h-2.5 rounded-full bg-[var(--bg-canvas)] overflow-hidden">
-                <div
-                  class="h-full rounded-full transition-all duration-500 {i === funnelSteps.length - 1
-                    ? 'bg-[var(--brand-primary)]'
-                    : 'bg-[var(--brand-primary)]/65'}"
-                  style="width: {f.pct}%"
-                ></div>
-              </div>
+  <!-- 01 / Architecture & Stack -->
+  <section id="architecture" class="border-b border-[#DCD8CC] bg-[#FBFAF6]">
+    <div class="mx-auto max-w-[1200px] px-6 py-16 lg:py-20">
+      <div class="grid gap-10 lg:grid-cols-12">
+        <div class="lg:col-span-5">
+          <h2 class="text-[32px] leading-[1.12] font-semibold tracking-[-0.025em] text-[#14140F] sm:text-[40px]">
+            Go + Fiber, PostgreSQL, and Redis.
+          </h2>
+          <p class="mt-4 text-[15px] leading-[1.6] text-[#6B685E]">
+            High-throughput ingestion API built with Go and Fiber, backed by Redis queue and
+            PostgreSQL storage, paired with a SvelteKit dashboard.
+          </p>
+
+          <dl class="mt-8 divide-y divide-[#DCD8CC] border-t border-b border-[#DCD8CC]">
+            <div class="flex items-center justify-between py-3">
+              <dt class="text-[12.5px] text-[#6B685E]">Ingest API</dt>
+              <dd class="mono text-[13px] font-medium text-[#14140F]">Go 1.26 · :8080</dd>
             </div>
+            <div class="flex items-center justify-between py-3">
+              <dt class="text-[12.5px] text-[#6B685E]">Queue</dt>
+              <dd class="mono text-[13px] font-medium text-[#14140F]">Redis 7 · :6379</dd>
+            </div>
+            <div class="flex items-center justify-between py-3">
+              <dt class="text-[12.5px] text-[#6B685E]">Storage</dt>
+              <dd class="mono text-[13px] font-medium text-[#14140F]">PostgreSQL 16 · :5432</dd>
+            </div>
+            <div class="flex items-center justify-between py-3">
+              <dt class="text-[12.5px] text-[#6B685E]">Dashboard</dt>
+              <dd class="mono text-[13px] font-medium text-[#14140F]">SvelteKit · :3000</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="lg:col-span-7">
+          <div class="border border-[#DCD8CC] bg-[#F2F1ED]">
+            <div class="flex items-center justify-between border-b border-[#DCD8CC] px-4 py-2.5">
+              <span class="mono text-[11.5px] text-[#6B685E]">docker-compose.yml</span>
+              <button
+                type="button"
+                onclick={() => copyText(composeYaml, "compose")}
+                class="mono inline-flex cursor-pointer items-center gap-1.5 px-2 py-0.5 text-[11px] text-[#6B685E] transition hover:text-[#14140F]"
+              >
+                {#if copiedCompose}
+                  <Check class="h-3 w-3 text-[#D9431B]" />
+                  <span>copied</span>
+                {:else}
+                  <Copy class="h-3 w-3" />
+                  <span>copy</span>
+                {/if}
+              </button>
+            </div>
+            <pre class="mono overflow-x-auto p-5 text-[12px] leading-[1.7] text-[#14140F]"><span class="text-[#B33512]">services:</span>
+  <span class="text-[#B33512]">postgres:</span>
+    <span class="text-[#B33512]">image:</span> <span class="text-[#2F6F4E]">postgres:16-alpine</span>
+    <span class="text-[#B33512]">environment:</span>
+      <span class="text-[#B33512]">POSTGRES_USER:</span> <span class="text-[#2F6F4E]">kinetiq</span>
+      <span class="text-[#B33512]">POSTGRES_DB:</span> <span class="text-[#2F6F4E]">kinetiq</span>
+    <span class="text-[#B33512]">ports:</span> [<span class="text-[#2F6F4E]">"5432:5432"</span>]
+
+  <span class="text-[#B33512]">redis:</span>
+    <span class="text-[#B33512]">image:</span> <span class="text-[#2F6F4E]">redis:7-alpine</span>
+    <span class="text-[#B33512]">ports:</span> [<span class="text-[#2F6F4E]">"6379:6379"</span>]</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 / Precision Telemetry Instrument -->
+  <section id="telemetry" class="border-b border-[#DCD8CC] bg-[#F2F1ED] py-16 lg:py-20">
+    <div class="mx-auto max-w-[1200px] px-6">
+      <div class="flex flex-wrap items-end justify-between gap-4 border-b border-[#DCD8CC] pb-4">
+        <div>
+          <h2 class="text-[28px] font-semibold tracking-[-0.02em] text-[#14140F]">
+            Activity Over Time · acme-web
+          </h2>
+        </div>
+
+        <div class="flex items-center border border-[#DCD8CC] bg-[#FBFAF6]">
+          {#each ["1h", "24h", "7d", "30d"] as range (range)}
+            <button
+              type="button"
+              onclick={() => (timeRange = range as "1h" | "24h" | "7d" | "30d")}
+              class="mono cursor-pointer border-r border-[#DCD8CC] px-3 py-1.5 text-[11.5px] last:border-r-0 transition {timeRange === range
+                ? 'bg-[#14140F] font-medium text-white'
+                : 'text-[#6B685E] hover:text-[#14140F]'}"
+            >
+              {range}
+            </button>
           {/each}
         </div>
       </div>
 
-      <!-- Right 5 Cols: Interactive UU PDP & GDPR Privacy Redactor -->
-      <div class="lg:col-span-5 p-7 sm:p-10 space-y-6 flex flex-col justify-between bg-[var(--bg-surface-muted)]/30">
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-              {lang === "id" ? " KONTROL PRIVASI PENGUNJUNG" : "VISITOR PRIVACY GUARD"}
-            </span>
-
-            <button
-              type="button"
-              onclick={() => (maskPrivacy = !maskPrivacy)}
-              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono border transition-colors cursor-pointer {maskPrivacy
-                ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] border-emerald-500/25 font-semibold'
-                : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)]'}"
-            >
-              {#if maskPrivacy}
-                <EyeOff class="w-3 h-3" />
-                <span>IP MASKING: ON</span>
-              {:else}
-                <Eye class="w-3 h-3" />
-                <span>IP MASKING: OFF</span>
-              {/if}
-            </button>
-          </div>
-
-          <div class="space-y-1">
-            <h3 class="text-xl font-bold tracking-tight text-[var(--text-primary)]">
-              {lang === "id" ? "Kepatuhan UU PDP & Privasi Otomatis" : "Built-in IP & Identity Masking"}
-            </h3>
-            <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              {lang === "id"
-                ? "Aktifkan penyamaran IP agar alamat jaringan pribadi pengunjung tidak pernah disimpan mentah di database."
-                : "Enable automatic IP masking so personal network addresses are anonymized before storage."}
-            </p>
-          </div>
-        </div>
-
-        <div class="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] text-xs font-mono">
-          <div class="px-3.5 py-2 bg-[var(--bg-surface-muted)]/60 flex items-center justify-between text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-            <span>VISITOR</span>
-            <span>STORED IP</span>
-          </div>
-          <div class="px-3.5 py-2.5 flex items-center justify-between">
-            <span class="text-[var(--text-primary)]">{maskPrivacy ? "ri•••@tokokopi.id" : "rina@tokokopi.id"}</span>
-            <span class="px-2 py-0.5 rounded {maskPrivacy ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold' : 'bg-rose-500/10 text-rose-600'}">
-              {maskPrivacy ? "103.144.18.0/24" : "103.144.18.92"}
-            </span>
-          </div>
-          <div class="px-3.5 py-2.5 flex items-center justify-between">
-            <span class="text-[var(--text-primary)]">{maskPrivacy ? "bu•••@studio.id" : "budi@studio.id"}</span>
-            <span class="px-2 py-0.5 rounded {maskPrivacy ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold' : 'bg-rose-500/10 text-rose-600'}">
-              {maskPrivacy ? "114.122.40.0/24" : "114.122.40.188"}
-            </span>
-          </div>
-          <div class="px-3.5 py-2.5 flex items-center justify-between">
-            <span class="text-[var(--text-primary)]">{maskPrivacy ? "na•••@karya.co" : "nadia@karya.co"}</span>
-            <span class="px-2 py-0.5 rounded {maskPrivacy ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold' : 'bg-rose-500/10 text-rose-600'}">
-              {maskPrivacy ? "180.252.91.0/24" : "180.252.91.14"}
-            </span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 03: INTEGRATION & CARBON.SH THEME-ADAPTIVE CODE WINDOW -->
-    <section
-      id="integration"
-      class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-subtle)] border-b border-[var(--border-subtle)]"
-    >
-      <!-- Left 5 Cols: Integration Spec & Multi-Key Table -->
-      <div class="lg:col-span-5 p-7 sm:p-10 flex flex-col justify-between space-y-6">
-        <div class="space-y-3">
-          <span class="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-            03 / {lang === "id" ? "INTEGRASI & MULTI-API KEY" : "INTEGRATION & MULTI-KEY SPEC"}
-          </span>
-          <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            {lang === "id"
-              ? "Satu baris kode untuk mulai merekam aktivitas."
-              : "One lightweight SDK for web, mobile, and backend."}
-          </h2>
-          <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-            {lang === "id"
-              ? "Buat API key terpisah untuk Website, aplikasi Android/iOS, dan lingkungan pengujian di dalam satu proyek."
-              : "Issue separate API keys for your Website, mobile apps, and staging environments within a single project."}
-          </p>
-        </div>
-
-        <div class="rounded-xl bg-[var(--bg-surface-muted)]/60 border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] text-xs">
-          <div class="px-3.5 py-2 flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-            <span>KEY LABEL</span>
-            <span>PREFIX</span>
-          </div>
-          <div class="px-3.5 py-2.5 flex items-center justify-between">
-            <span class="font-medium text-[var(--text-primary)]">Production Website</span>
-            <code class="font-mono text-[11px] text-[var(--brand-primary)]">tlk_live_web_••••</code>
-          </div>
-          <div class="px-3.5 py-2.5 flex items-center justify-between">
-            <span class="font-medium text-[var(--text-primary)]">Android & iOS App</span>
-            <code class="font-mono text-[11px] text-[var(--brand-primary)]">tlk_live_app_••••</code>
-          </div>
-          <div class="px-3.5 py-2.5 flex items-center justify-between">
-            <span class="font-medium text-[var(--text-primary)]">Staging Environment</span>
-            <code class="font-mono text-[11px] text-[var(--text-muted)]">tlk_test_stg_••••</code>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right 7 Cols: Theme-Adaptive Carbon.sh Code Window -->
-      <div class="lg:col-span-7 p-7 sm:p-10 bg-[var(--bg-surface-muted)]/40 flex flex-col justify-center">
-        <div class="rounded-xl bg-[var(--code-bg)] border border-[var(--code-border)] shadow-[var(--shadow-bento)] overflow-hidden text-[var(--code-plain)]">
-          <div class="px-3.5 py-2.5 border-b border-[var(--code-border)] bg-[var(--code-header-bg)] flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <div class="flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-full bg-[#ff5f56]/90"></span>
-                <span class="w-2.5 h-2.5 rounded-full bg-[#ffbd2e]/90"></span>
-                <span class="w-2.5 h-2.5 rounded-full bg-[#27c93f]/90"></span>
-              </div>
-              <div class="flex items-center gap-1">
-                <button
-                  type="button"
-                  onclick={() => (codeTab = "sdk")}
-                  class="px-2.5 py-0.5 rounded-md text-[11px] font-mono cursor-pointer transition-colors {codeTab === 'sdk'
-                    ? 'bg-[var(--code-bg)] text-[var(--brand-primary)] font-semibold border border-[var(--code-border)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-                >
-                  tracker.ts
-                </button>
-                <button
-                  type="button"
-                  onclick={() => (codeTab = "docker")}
-                  class="px-2.5 py-0.5 rounded-md text-[11px] font-mono cursor-pointer transition-colors {codeTab === 'docker'
-                    ? 'bg-[var(--code-bg)] text-[var(--brand-primary)] font-semibold border border-[var(--code-border)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-                >
-                  docker-compose.yml
-                </button>
-                <button
-                  type="button"
-                  onclick={() => (codeTab = "curl")}
-                  class="px-2.5 py-0.5 rounded-md text-[11px] font-mono cursor-pointer transition-colors {codeTab === 'curl'
-                    ? 'bg-[var(--code-bg)] text-[var(--brand-primary)] font-semibold border border-[var(--code-border)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-                >
-                  curl.sh
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onclick={copyActiveSnippet}
-              class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              {#if copiedCode}
-                <Check class="w-3 h-3 text-[var(--brand-primary)]" />
-                <span class="text-[var(--brand-primary)]">Copied</span>
-              {:else}
-                <Copy class="w-3 h-3" />
-                <span>Copy</span>
-              {/if}
-            </button>
-          </div>
-
-          <div class="p-4 text-[11px] font-mono leading-[1.7] overflow-x-auto select-text">
-            {#if codeTab === "sdk"}
-              <div class="grid grid-cols-[18px_1fr] gap-x-3">
-                <span class="text-[var(--code-lineno)] select-none text-right">1</span>
-                <div><span class="text-[var(--code-keyword)]">import</span> &#123; <span class="text-[var(--code-entity)]">Kinetiq</span> &#125; <span class="text-[var(--code-keyword)]">from</span> <span class="text-[var(--code-string)]">'@agpprastyo/kinetiq-sdk'</span>;</div>
-                <span class="text-[var(--code-lineno)] select-none text-right">2</span>
-                <div></div>
-                <span class="text-[var(--code-lineno)] select-none text-right">3</span>
-                <div><span class="text-[var(--code-keyword)]">const</span> <span class="text-[var(--code-prop)]">kinetiq</span> = <span class="text-[var(--code-keyword)]">new</span> <span class="text-[var(--code-entity)]">Kinetiq</span>(&#123;</div>
-                <span class="text-[var(--code-lineno)] select-none text-right">4</span>
-                <div class="pl-3"><span class="text-[var(--code-prop)]">apiKey</span>: process.env.<span class="text-[var(--code-accent-str)]">KINETIQ_API_KEY</span>,</div>
-                <span class="text-[var(--code-lineno)] select-none text-right">5</span>
-                <div class="pl-3"><span class="text-[var(--code-prop)]">endpoint</span>: <span class="text-[var(--code-string)]">'https://ingest.kinetiq.io'</span></div>
-                <span class="text-[var(--code-lineno)] select-none text-right">6</span>
-                <div>&#125;);</div>
-                <span class="text-[var(--code-lineno)] select-none text-right">7</span>
-                <div></div>
-                <span class="text-[var(--code-lineno)] select-none text-right">8</span>
-                <div><span class="text-[var(--code-keyword)]">await</span> <span class="text-[var(--code-prop)]">kinetiq</span>.<span class="text-[var(--code-fn)]">track</span>(<span class="text-[var(--code-accent-str)]">'checkout_completed'</span>, &#123;</div>
-                <span class="text-[var(--code-lineno)] select-none text-right">9</span>
-                <div class="pl-3"><span class="text-[var(--code-prop)]">plan</span>: <span class="text-[var(--code-string)]">'growth_monthly'</span>,</div>
-                <span class="text-[var(--code-lineno)] select-none text-right">10</span>
-                <div class="pl-3"><span class="text-[var(--code-prop)]">currency</span>: <span class="text-[var(--code-string)]">'IDR'</span>,</div>
-                <span class="text-[var(--code-lineno)] select-none text-right">11</span>
-                <div class="pl-3"><span class="text-[var(--code-prop)]">value</span>: <span class="text-[var(--code-entity)]">249000</span></div>
-                <span class="text-[var(--code-lineno)] select-none text-right">12</span>
-                <div>&#125;);</div>
-              </div>
-            {:else}
-              <pre class="text-[var(--code-plain)]">{rawSnippets[codeTab]}</pre>
-            {/if}
-          </div>
-
-          <div class="px-3.5 py-2 border-t border-[var(--code-border)] bg-[var(--code-header-bg)] flex items-center justify-between text-[10px] font-mono">
-            <span class="text-[var(--brand-primary)] font-semibold flex items-center gap-1.5">
-              <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)]"></span>
-              202 Accepted
-            </span>
-            <span class="text-[var(--text-muted)]">@agpprastyo/kinetiq-sdk v1.0.0</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 04: ARCHITECTURAL PRICING MATRIX -->
-    <section id="pricing">
-      <!-- Pricing Header Bar -->
-      <div class="p-7 sm:p-10 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div class="space-y-2">
-          <span class="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-            04 / {lang === "id" ? "DEPLOYMENT & HARGA" : "DEPLOYMENT & PRICING"}
-          </span>
-          <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            {lang === "id"
-              ? "Gratis di server sendiri, atau terima beres di Kinetiq Cloud."
-              : "Free forever on your own server, or managed on Kinetiq Cloud."}
-          </h2>
-        </div>
-
-        <div class="inline-flex p-0.5 rounded-lg bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono font-semibold self-start">
-          <button
-            type="button"
-            onclick={() => (currency = "IDR")}
-            class="px-3 py-1 rounded-md transition-colors cursor-pointer {currency === 'IDR'
-              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs border border-[var(--border-subtle)]'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-          >
-            IDR (Rp)
-          </button>
-          <button
-            type="button"
-            onclick={() => (currency = "USD")}
-            class="px-3 py-1 rounded-md transition-colors cursor-pointer {currency === 'USD'
-              ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs border border-[var(--border-subtle)]'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}"
-          >
-            USD ($)
-          </button>
-        </div>
-      </div>
-
-      <!-- 3-Column Structural Pricing Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--border-subtle)]">
-        <!-- Tier 1: Self-Hosted -->
-        <div class="p-7 sm:p-9 flex flex-col justify-between space-y-6">
-          <div class="space-y-4">
-            <div class="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
-              <span>SELF-HOSTED</span>
-              <span>MIT LICENSE</span>
-            </div>
+      <div class="grid border-x border-b border-[#DCD8CC] bg-[#FBFAF6] lg:grid-cols-12">
+        <div class="border-b border-[#DCD8CC] p-6 lg:col-span-4 lg:border-r lg:border-b-0">
+          <div class="space-y-6">
             <div>
-              <h3 class="text-lg font-bold text-[var(--text-primary)]">Open-Source Docker</h3>
-              <div class="text-2xl sm:text-3xl font-bold font-mono text-[var(--text-primary)] mt-2">
-                {currency === "IDR" ? "Rp 0" : "$0"}
-                <span class="text-xs font-sans font-normal text-[var(--text-muted)]">
-                  / {lang === "id" ? "selamanya" : "forever"}
-                </span>
+              <div class="mono text-[11px] text-[#8A867B]">RECORDED EVENTS ({timeRange})</div>
+              <div class="mt-1 text-[32px] font-semibold tracking-tight text-[#14140F]">
+                {currentRange.total}
               </div>
             </div>
-            <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-              {lang === "id"
-                ? "Pasang di VPS milik Anda sendiri dengan 1 perintah Docker Compose tanpa batas proyek."
-                : "Deploy on your own VPS with 1 Docker Compose command and full data ownership."}
-            </p>
-            <ul class="space-y-2 pt-2 text-xs text-[var(--text-secondary)]">
-              <li class="flex items-center gap-2">
-                <Check class="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
-                <span>{lang === "id" ? "100% fitur lengkap tanpa dikunci" : "100% feature-complete, zero locks"}</span>
-              </li>
-              <li class="flex items-center gap-2">
-                <Check class="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
-                <span>{lang === "id" ? "Proyek & anggota tim tak terbatas" : "Unlimited projects & team members"}</span>
-              </li>
-            </ul>
+            <div class="border-t border-[#DCD8CC] pt-5">
+              <div class="mono text-[11px] text-[#8A867B]">ACTIVE PEOPLE</div>
+              <div class="mt-1 text-[32px] font-semibold tracking-tight text-[#14140F]">
+                {currentRange.people}
+              </div>
+            </div>
+            <div class="border-t border-[#DCD8CC] pt-5">
+              <div class="mono text-[11px] text-[#8A867B]">TOP ACTION</div>
+              <div class="mono mt-1 text-[20px] font-medium text-[#D9431B]">page_view</div>
+            </div>
           </div>
-
-          <a
-            href="#integration"
-            class="h-10 px-4 rounded-xl bg-[var(--bg-surface-muted)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold flex items-center justify-center transition-colors"
-          >
-            {lang === "id" ? "Lihat Konfigurasi Docker" : "View Docker Setup"}
-          </a>
         </div>
 
-        <!-- Tier 2: Cloud Starter -->
-        <div class="p-7 sm:p-9 flex flex-col justify-between space-y-6">
-          <div class="space-y-4">
-            <div class="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
-              <span>KINETIQ CLOUD</span>
-              <span>FREE TIER</span>
+        <div class="p-6 lg:col-span-8">
+          <div class="mb-4 flex items-center justify-between">
+            <span class="mono text-[11px] text-[#6B685E]">THROUGHPUT / BUCKET</span>
+            <span class="mono text-[11px] text-[#8A867B]">{timeRange} window</span>
+          </div>
+          <div class="relative flex gap-3">
+            <div class="mono flex h-44 flex-col justify-between text-[10px] text-[#8A867B]">
+              <span>500k</span>
+              <span>250k</span>
+              <span>0</span>
             </div>
-            <div>
-              <h3 class="text-lg font-bold text-[var(--text-primary)]">Cloud Starter</h3>
-              <div class="text-2xl sm:text-3xl font-bold font-mono text-[var(--text-primary)] mt-2">
-                {currency === "IDR" ? "Rp 0" : "$0"}
-                <span class="text-xs font-sans font-normal text-[var(--text-muted)]">
-                  / {lang === "id" ? "bulan" : "month"}
-                </span>
+            <div class="relative flex-1">
+              <div class="pointer-events-none absolute inset-0 flex flex-col justify-between">
+                <div class="h-px w-full bg-[#DCD8CC]"></div>
+                <div class="h-px w-full bg-[#DCD8CC]"></div>
+                <div class="h-px w-full bg-[#DCD8CC]"></div>
+              </div>
+              <div class="relative flex h-44 items-end justify-between gap-1.5">
+                {#each currentRange.bars as height, idx (idx)}
+                  <div
+                    class="w-full max-w-[6px] bg-[#D9431B] transition-all duration-300 hover:bg-[#14140F]"
+                    style="height: {height}%"
+                  ></div>
+                {/each}
               </div>
             </div>
-            <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-              {lang === "id"
-                ? "Langsung pakai tanpa perlu mengurus server. Cocok untuk proyek awal dan eksperimen produk."
-                : "Instant setup with zero server maintenance. Ideal for side projects and early launches."}
-            </p>
-            <ul class="space-y-2 pt-2 text-xs text-[var(--text-secondary)]">
-              <li class="flex items-center gap-2">
-                <Check class="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
-                <span>{lang === "id" ? "Hingga 50.000 aktivitas / bulan" : "Up to 50,000 events / month"}</span>
-              </li>
-              <li class="flex items-center gap-2">
-                <Check class="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
-                <span>{lang === "id" ? "3 proyek & riwayat data 30 hari" : "3 projects & 30-day history"}</span>
-              </li>
-            </ul>
           </div>
-
-          <a
-            href={isAuthenticated ? "/app" : "/signup"}
-            class="h-10 px-4 rounded-xl bg-[var(--bg-surface-muted)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold flex items-center justify-center transition-colors"
-          >
-            {lang === "id" ? "Mulai Gratis" : "Start for Free"}
-          </a>
-        </div>
-
-        <!-- Tier 3: Cloud Growth -->
-        <div class="p-7 sm:p-9 flex flex-col justify-between space-y-6 bg-[var(--brand-soft)]/20">
-          <div class="space-y-4">
-            <div class="flex items-center justify-between text-[11px] font-mono text-[var(--brand-primary)] font-semibold">
-              <span>KINETIQ CLOUD</span>
-              <span>RECOMMENDED</span>
-            </div>
-            <div>
-              <h3 class="text-lg font-bold text-[var(--text-primary)]">Cloud Growth</h3>
-              <div class="text-2xl sm:text-3xl font-bold font-mono text-[var(--text-primary)] mt-2">
-                {currency === "IDR" ? "Rp 249.000" : "$19"}
-                <span class="text-xs font-sans font-normal text-[var(--text-muted)]">
-                  / {lang === "id" ? "bulan" : "month"}
-                </span>
-              </div>
-            </div>
-            <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-              {lang === "id"
-                ? "Untuk tim dan bisnis yang berkembang dengan kapasitas tinggi serta kolaborasi anggota tim."
-                : "For growing product teams that need higher volume, team seats, and full-year retention."}
-            </p>
-            <ul class="space-y-2 pt-2 text-xs text-[var(--text-secondary)]">
-              <li class="flex items-center gap-2">
-                <Check class="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
-                <span>{lang === "id" ? "Hingga 1.000.000 aktivitas / bulan" : "Up to 1,000,000 events / month"}</span>
-              </li>
-              <li class="flex items-center gap-2">
-                <Check class="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
-                <span>{lang === "id" ? "Proyek & anggota tim tak terbatas" : "Unlimited projects & team seats"}</span>
-              </li>
-              <li class="flex items-center gap-2">
-                <Check class="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
-                <span>{lang === "id" ? "Riwayat data hingga 365 hari" : "Up to 365-day activity retention"}</span>
-              </li>
-            </ul>
+          <div class="mono mt-2.5 flex justify-between pl-9 text-[10px] text-[#8A867B]">
+            <span>Nov 21</span>
+            <span>Nov 23</span>
+            <span>Nov 25</span>
+            <span>Nov 27</span>
           </div>
-
-          <a
-            href={isAuthenticated ? "/app" : "/signup"}
-            class="h-10 px-4 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold flex items-center justify-center transition-colors"
-          >
-            {lang === "id" ? "Pilih Cloud Growth" : "Start Cloud Growth"}
-          </a>
         </div>
       </div>
-    </section>
-  </main>
-
-  <!-- Minimal Architectural Footer -->
-  <footer class="w-full max-w-[1220px] mx-auto border-x border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-7 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--text-muted)]">
-    <div class="flex items-center gap-2">
-      <span class="font-bold text-[var(--text-primary)]">Kinetiq Analytics</span>
-      <span>·</span>
-      <span class="font-mono">Cloud & Self-Hosted Product Analytics</span>
     </div>
+  </section>
 
-    <div class="flex items-center gap-5">
-      <a href="/login" class="hover:text-[var(--text-primary)] transition-colors">
-        {lang === "id" ? "Masuk" : "Sign in"}
-      </a>
-      <a href="/signup" class="hover:text-[var(--text-primary)] transition-colors">
-        {lang === "id" ? "Daftar" : "Sign up"}
-      </a>
-      <a href="/app" class="hover:text-[var(--text-primary)] transition-colors">
-        Dashboard
-      </a>
+  <!-- 03 / Quickstart & SDK -->
+  <section id="quickstart" class="border-b border-[#DCD8CC] bg-[#FBFAF6] py-16 lg:py-20">
+    <div class="mx-auto max-w-[1200px] px-6">
+      <h2 class="text-[32px] font-semibold tracking-[-0.025em] text-[#14140F]">
+        From zero to first event.
+      </h2>
+
+      <div class="mt-10 grid gap-8 lg:grid-cols-12">
+        <div class="divide-y divide-[#DCD8CC] border-t border-b border-[#DCD8CC] lg:col-span-5">
+          <div class="py-5">
+            <div class="mono text-[11px] text-[#8A867B]">STEP 01</div>
+            <div class="mt-1 text-[16px] font-semibold text-[#14140F]">Start PostgreSQL &amp; Redis</div>
+            <code class="mono mt-2 block text-[12px] text-[#D9431B]">docker compose up -d</code>
+          </div>
+          <div class="py-5">
+            <div class="mono text-[11px] text-[#8A867B]">STEP 02</div>
+            <div class="mt-1 text-[16px] font-semibold text-[#14140F]">Send an event</div>
+            <code class="mono mt-2 block text-[12px] text-[#D9431B]">k.track("signup_completed")</code>
+          </div>
+          <div class="py-5">
+            <div class="mono text-[11px] text-[#8A867B]">STEP 03</div>
+            <div class="mt-1 text-[16px] font-semibold text-[#14140F]">Open the dashboard</div>
+            <code class="mono mt-2 block text-[12px] text-[#D9431B]">http://localhost:3000</code>
+          </div>
+        </div>
+
+        <div class="border border-[#DCD8CC] bg-[#F2F1ED] lg:col-span-7">
+          <div class="flex items-center justify-between border-b border-[#DCD8CC] px-4 py-2.5">
+            <div class="flex items-center gap-1">
+              {#each ["node", "go", "curl"] as tab (tab)}
+                <button
+                  type="button"
+                  onclick={() => (sdkTab = tab as "node" | "go" | "curl")}
+                  class="mono cursor-pointer px-2.5 py-1 text-[11.5px] transition {sdkTab === tab
+                    ? 'bg-[#14140F] font-medium text-white'
+                    : 'text-[#6B685E] hover:text-[#14140F]'}"
+                >
+                  {tab}
+                </button>
+              {/each}
+            </div>
+
+            <button
+              type="button"
+              onclick={triggerTestEvent}
+              class="inline-flex cursor-pointer items-center gap-1.5 bg-[#D9431B] px-3 py-1 text-[11.5px] font-medium text-white transition hover:bg-[#B33512]"
+            >
+              {#if testEventSent}
+                <Check class="h-3 w-3" />
+                <span>Event sent</span>
+              {:else}
+                <Play class="h-3 w-3" />
+                <span>Send test event</span>
+              {/if}
+            </button>
+          </div>
+
+          <pre class="mono overflow-x-auto p-5 text-[12.5px] leading-[1.65] text-[#14140F]">{sdkSnippets[sdkTab]}</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vermillion CTA Band -->
+  <section class="bg-[#D9431B] py-16 text-white">
+    <div class="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-8 px-6">
+      <div>
+        <h2 class="text-[34px] leading-[1.1] font-semibold tracking-[-0.025em] sm:text-[44px]">
+          Ship it to your own server.
+        </h2>
+        <p class="mt-3 max-w-[500px] text-[15px] text-white/85">
+          Self-hostable, Apache 2.0 licensed, and built for speed with Go, PostgreSQL, and Redis.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2 bg-[#14140F]/25 px-4 py-2.5">
+          <Terminal class="h-4 w-4 text-white/80" />
+          <code class="mono text-[13px] text-white">$ docker compose up -d</code>
+          <button
+            type="button"
+            onclick={() => copyText("docker compose up -d", "cta")}
+            class="mono ml-2 inline-flex cursor-pointer items-center gap-1 px-2 py-0.5 text-[11px] text-white/80 transition hover:text-white"
+          >
+            {#if copiedCta}
+              <Check class="h-3 w-3" />
+              <span>copied</span>
+            {:else}
+              <Copy class="h-3 w-3" />
+              <span>copy</span>
+            {/if}
+          </button>
+        </div>
+
+        <a
+          href={GITHUB_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 bg-[#FBFAF6] px-5 py-2.5 text-[13.5px] font-medium text-[#14140F] transition hover:bg-white"
+        >
+          <span>View on GitHub</span>
+          <ArrowRight class="h-4 w-4" />
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Light Footer -->
+  <footer class="bg-[#F2F1ED] py-10 text-[#14140F]">
+    <div class="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6">
+      <div class="mono text-[11.5px] text-[#6B685E]">
+        © 2026 Kinetiq · Apache 2.0 licensed ·
+        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" class="underline hover:text-[#14140F]">
+          agpprastyo/kinetiq
+        </a>
+      </div>
+      <div class="mono flex items-center gap-6 text-[11.5px] text-[#6B685E]">
+        <a href="#architecture" class="hover:text-[#14140F]">Architecture</a>
+        <a href="#telemetry" class="hover:text-[#14140F]">Telemetry</a>
+        <a href="#quickstart" class="hover:text-[#14140F]">Quickstart</a>
+      </div>
     </div>
   </footer>
 </div>
+
+<style>
+  .graphite-page {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: #f2f1ed;
+    color: #14140f;
+  }
+
+  .mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+</style>
