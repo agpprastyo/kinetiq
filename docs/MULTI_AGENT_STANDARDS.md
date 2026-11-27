@@ -11,10 +11,12 @@ Setiap agent **WAJIB** membaca dan mematuhi batasan tanggung jawab, alur kerja (
 Repositori **Kinetiq (`agpprastyo/kinetiq-cloud`)** menggunakan arsitektur:
 - **Orca Kinetiq Coordinator**: Mengelola antrean tugas via **Orca items**, memantau PR & status CI via **`watch-pr`**, dan men-dispatch worker terisolasi (`new-child`).
 - **Dynamic Workers (`new-child`)**: Menggunakan kombinasi agent **`antigravity`** (Gemini) dan **`opencode` / `opencode2`**. Peran ditentukan oleh brief tugas (task/dispatch-first), bukan `pwd` worktree statis.
-- **Dual Repository**:
-  - `agpprastyo/kinetiq-cloud` (private monorepo): Sumber pengembangan utama.
-  - `agpprastyo/kinetiq` (public CE): Disinkronkan dari `kinetiq-cloud` via `scripts/sync-to-public.sh` & `.github/workflows/sync-to-public.yml`.
-- **Tracking**: GitHub Issues & [GitHub Project #8](https://github.com/users/agpprastyo/projects/8) menjadi catatan status milestone; Orca items menjadi pelacak eksekusi harian Kinetiq.
+- **Dual Repository (Upstream-First)**:
+  - `agpprastyo/kinetiq` (public CE / upstream): Tempat pengembangan utama fitur inti / Community Edition.
+  - `agpprastyo/kinetiq-cloud` (private monorepo / downstream): Mengimpor perubahan dari `kinetiq` via `scripts/import-from-public.sh`, serta tempat pengembangan fitur Cloud/Enterprise.
+  - `scripts/sync-to-public.sh` & `.github/workflows/sync-to-public.yml` hanya digunakan untuk backport atau sinkronisasi darurat dari private ke public.
+  - **Aturan Anti-Bocor**: Dilarang memasukkan kode atau secret enterprise ke `agpprastyo/kinetiq` (diawasi oleh `gitleaks.yml`).
+- **Tracking**: GitHub Issues & [GitHub Project #8](https://github.com/users/agpprastyo/projects/8) menjadi catatan status milestone terpusat (`Refs #N`) untuk kedua repositori; Orca items menjadi pelacak eksekusi harian Kinetiq.
 
 | Peran | Konteks Eksekusi | Tanggung Jawab Utama | Larangan / Batasan |
 | :--- | :--- | :--- | :--- |

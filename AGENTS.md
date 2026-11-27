@@ -38,11 +38,16 @@ Saat sesi baru atau dispatch worker (`new-child`) dimulai, ikuti peran yang dite
 
 ---
 
-## 🌐 Arsitektur 2 Repository & Orkestrasi Kinetiq
+## 🌐 Arsitektur 2 Repository & Orkestrasi Kinetiq (Upstream-First)
 
-1. **Dual Repository**:
-   - `agpprastyo/kinetiq-cloud` (**Private Monorepo**): Sumber pengembangan utama (API, Auth, Web, SDK, Docs, Infra).
-   - `agpprastyo/kinetiq` (**Public CE**): Repository publik Community Edition yang disinkronkan secara otomatis/terkontrol dari `kinetiq-cloud` melalui `scripts/sync-to-public.sh` dan workflow `.github/workflows/sync-to-public.yml`.
+1. **Dual Repository (Upstream-First)**:
+   - `agpprastyo/kinetiq` (**Public CE / Upstream**): Sumber pengembangan utama untuk fitur inti / Community Edition (CE). Fitur CE dikembangkan terlebih dahulu di sini.
+   - `agpprastyo/kinetiq-cloud` (**Private Monorepo / Downstream**): Mengimpor perubahan CE dari `agpprastyo/kinetiq` serta menjadi tempat pengembangan fitur Cloud/Enterprise.
+   - **Tracking Terpusat**: Baik fitur CE (`kinetiq`) maupun Cloud/Enterprise (`kinetiq-cloud`) dilacak di **GitHub Project #8** menggunakan `Refs #N`.
+   - **Protokol Sync**:
+     - **Public → Private** (alur utama): Gunakan `scripts/import-from-public.sh` untuk menarik perubahan dari `agpprastyo/kinetiq` (`master`) dan membuka PR ke `agpprastyo/kinetiq-cloud`.
+     - **Private → Public** (hanya untuk backport/darurat): Gunakan `scripts/sync-to-public.sh` dan workflow `.github/workflows/sync-to-public.yml`.
+   - **Aturan Anti-Bocor**: Wajib mematuhi `gitleaks.yml` — dilarang keras memasukkan kode, konfigurasi, atau secret enterprise ke `agpprastyo/kinetiq`.
 2. **Peran Orca Kinetiq Coordinator**:
    - Mengelola antrean tugas via **Orca items** dan memantau PR/CI melalui **`watch-pr`**.
    - Men-dispatch worker terisolasi (`new-child`) menggunakan `antigravity` maupun `opencode`/`opencode2`.
