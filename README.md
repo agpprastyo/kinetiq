@@ -22,7 +22,7 @@ Kinetiq is a high-performance, self-hostable event telemetry and product analyti
 - **Modern Dashboard** - Clean SvelteKit UI for exploring and analyzing your data
 - **SDK Support** - Easy integration with the `@agpprastyo/kinetiq-sdk` JavaScript/TypeScript library
 
-## 60-Second Quickstart
+## ✨ Key Features
 
 **Kinetiq** is a self-hosted event ingestion and product telemetry platform engineered for high throughput, sub-millisecond response latency, and complete data sovereignty.
 
@@ -77,8 +77,6 @@ flowchart TD
     API -->|"Query Analytics"| DB
 ```
 
-## Services
-
 ## 🚀 60-Second Self-Hosted Quickstart
 
 Deploy the complete Kinetiq stack using Docker Compose:
@@ -101,23 +99,20 @@ kinetiq doctor
 
 Once running, open **[http://localhost:3000](http://localhost:3000)** in your browser, register your administrator account, and create your first project.
 
-| Service | URL | Default Purpose |
+| Service | Port | Default Purpose |
 | --- | --- | --- |
-| kinetiq-web | 3000 | SvelteKit dashboard UI |
-| kinetiq-api | 8080 | Go ingestion & analytics API |
-| kinetiq-auth | 3001 | Authentication service (Better Auth) |
-| kinetiq-worker | - | Background worker for aggregation |
-| kinetiq-db | 5432 | PostgreSQL/TimescaleDB |
-| kinetiq-redis | 6379 | Redis cache & queue |
+| `web` (`kinetiq-web`) | 3000 | SvelteKit dashboard UI |
+| `api` (`kinetiq-api`) | 8080 | Go ingestion & analytics API |
+| `auth` (`kinetiq-auth`) | 3001 | Authentication service (Better Auth) |
+| `worker` (`kinetiq-worker`) | - | Background worker for aggregation |
+| `postgres` (`kinetiq-postgres`) | 5432 | PostgreSQL/TimescaleDB |
+| `redis` (`kinetiq-redis`) | 6379 | Redis cache & queue |
 
 👉 See the full **[Self-Hosted Quickstart Guide](docs/quickstart.md)** for production `.env` secrets, first event walkthrough, and troubleshooting.
 
-- [Getting Started](docs/getting-started.md)
-- [API Reference](docs/api-reference.md)
-- [SDK Documentation](docs/sdk.md)
-- [Self-Hosting Guide](docs/self-hosting.md)
+---
 
-## Contributing
+## 📦 SDK & First Event
 
 Install the official `@agpprastyo/kinetiq-sdk`:
 
