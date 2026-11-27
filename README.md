@@ -13,15 +13,6 @@ Kinetiq is a high-performance, self-hostable event telemetry and product analyti
 
 [Quickstart](docs/quickstart.md) • [SDK Guide](docs/sdk.md) • [Backup & Restore](docs/operations/backup-restore.md) • [Upgrade](docs/operations/upgrade.md) • [Contributing](CONTRIBUTING.md)
 
-## Features
-
-- **Blazing Fast Ingestion** - High-throughput event ingestion API built with Go and Fiber
-- **Real-time Analytics** - Track user behavior, funnels, retention, and custom events
-- **Privacy-First** - Self-host on your own infrastructure, your data stays yours
-- **Lightweight Stack** - PostgreSQL + Redis, runs efficiently on modest hardware
-- **Modern Dashboard** - Clean SvelteKit UI for exploring and analyzing your data
-- **SDK Support** - Easy integration with the `@agpprastyo/kinetiq-sdk` JavaScript/TypeScript library
-
 ## ✨ Key Features
 
 **Kinetiq** is a self-hosted event ingestion and product telemetry platform engineered for high throughput, sub-millisecond response latency, and complete data sovereignty.
