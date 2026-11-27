@@ -1,34 +1,7 @@
 version: 2
 updates:
-  - package-ecosystem: "gomod"
-    directory: "/apps/api"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "npm"
-    directory: "/apps/auth"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "npm"
-    directory: "/apps/web"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "npm"
-    directory: "/apps/docs"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: "npm"
-    directory: "/packages/sdk"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+  # gomod (/apps/api) and npm (/apps/auth, /apps/web, /apps/docs, /packages/sdk)
+  # are managed upstream in agpprastyo/kinetiq (CE) and synced via auto-import.
 
   - package-ecosystem: "github-actions"
     directory: "/"
