@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/kinetiq-logo-dark.jpg"><img src="docs/assets/kinetiq-logo-light.jpg" alt="Kinetiq" width="72"></picture>
+
 # Kinetiq
 
 **The Lightweight, Ultra-Fast Open-Source Event Telemetry & Product Analytics Engine**
