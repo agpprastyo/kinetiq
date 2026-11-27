@@ -1,7 +1,6 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: kinetiq-e2e-postgres
     restart: "no"
     environment:
       POSTGRES_USER: kinetiq
@@ -19,7 +18,6 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: kinetiq-e2e-redis
     restart: "no"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -31,7 +29,6 @@ services:
     build:
       context: ./apps/auth
       dockerfile: Dockerfile
-    container_name: kinetiq-e2e-auth
     restart: "no"
     depends_on:
       postgres:
@@ -44,7 +41,7 @@ services:
       AUTH_INTERNAL_SECRET: "e2e-secret-key-must-be-at-least-32-chars-long" # gitleaks:allow
       WEB_ORIGIN: "http://localhost:5173"
     ports:
-      - "3001:3001"
+      - "${E2E_AUTH_PORT:-3001}:3001"
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:3001/healthz || exit 1"]
       interval: 3s
@@ -55,7 +52,6 @@ services:
     build:
       context: ./apps/api
       dockerfile: Dockerfile
-    container_name: kinetiq-e2e-api
     restart: "no"
     command: ["/app/kinetiq-api"]
     depends_on:
@@ -75,7 +71,7 @@ services:
       PUBLIC_APP_URL: "http://localhost:5173"
       WEB_ORIGIN: "http://localhost:5173"
     ports:
-      - "18080:8080"
+      - "${E2E_API_PORT:-18080}:8080"
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:8080/readyz || exit 1"]
       interval: 3s
@@ -86,7 +82,6 @@ services:
     build:
       context: ./apps/api
       dockerfile: Dockerfile
-    container_name: kinetiq-e2e-worker
     restart: "no"
     command: ["/app/kinetiq-worker"]
     depends_on:
@@ -107,7 +102,6 @@ services:
       args:
         VITE_API_URL: "http://localhost:8080/api/v1"
         VITE_AUTH_URL: "http://localhost:3001"
-    container_name: kinetiq-e2e-web
     restart: "no"
     depends_on:
       api:
@@ -118,7 +112,7 @@ services:
       PUBLIC_API_URL: "http://localhost:8080/api/v1"
       PUBLIC_AUTH_URL: "http://localhost:3001"
     ports:
-      - "5173:5173"
+      - "${E2E_WEB_PORT:-5173}:5173"
     healthcheck:
       test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:5173/ || exit 1"]
       interval: 3s
