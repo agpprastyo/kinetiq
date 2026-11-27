@@ -18,7 +18,7 @@ Kinetiq is a high-performance, self-hostable event telemetry and product analyti
 - **Privacy-First** - Self-host on your own infrastructure, your data stays yours
 - **Lightweight Stack** - PostgreSQL + Redis, runs efficiently on modest hardware
 - **Modern Dashboard** - Clean SvelteKit UI for exploring and analyzing your data
-- **SDK Support** - Easy integration with the `@kinetiq/sdk` JavaScript/TypeScript library
+- **SDK Support** - Easy integration with the `@agpprastyo/kinetiq-sdk` JavaScript/TypeScript library
 
 ## 60-Second Quickstart
 
