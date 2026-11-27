@@ -1,7 +1,10 @@
-import adapter from '@sveltejs/adapter-node';
+import adapterCloudflare from '@sveltejs/adapter-cloudflare';
+import adapterNode from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
+
+const isCloudflare = process.env.ADAPTER === 'cloudflare' || process.env.CF_PAGES === '1';
 
 export default defineConfig({
 	plugins: [
@@ -12,7 +15,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter(),
+			adapter: isCloudflare ? adapterCloudflare() : adapterNode(),
 			alias: {
 				$lib: 'src/lib',
 				'$lib/*': 'src/lib/*'
