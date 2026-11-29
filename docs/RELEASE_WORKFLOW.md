@@ -28,12 +28,12 @@ Sebelum menyiapkan rilis baru, pastikan seluruh syarat berikut terpenuhi:
 
 ### Performance & Load Test Gate (Pra-Rilis Minor vX.Y.0)
 
-Khusus sebelum membuat tag rilis minor (`vX.Y.0`), wajib menjalankan load test pada `local-dev-runner` dan membandingkan hasilnya dengan baseline di [`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md):
+Khusus sebelum membuat tag rilis minor (`vX.Y.0`), wajib menjalankan load test pada `local-dev-runner` dan membandingkan hasilnya dengan baseline di [`docs/BENCHMARK_REPORT.md`](BENCHMARK_REPORT.md):
 
 - [ ] **Ingestion Throughput & Latency**: Jalankan load test ingestion (`POST /api/v1/ingest`) pada `local-dev-runner` dan catat throughput (req/s & events/s), `p95`, serta `p99` latency.
 - [ ] **Analytics Query Latency**: Jalankan load test query analytics (warm & cold cache) dan pastikan latensi `p95` masih dalam batas SLO (`< 300ms`) serta tidak mengalami regresi signifikan dibanding baseline.
 - [ ] **Memory & Goroutine Check**: Pantau penggunaan memori dan jumlah goroutine selama/setelah load test pada `local-dev-runner` untuk memastikan tidak ada memory leak atau goroutine leak.
-- [ ] **Baseline Comparison**: Bandingkan seluruh metrik di atas dengan angka baseline pada [`docs/BENCHMARK_REPORT.md`](docs/BENCHMARK_REPORT.md) sebelum meminta persetujuan Owner dan membuat tag rilis minor `vX.Y.0`.
+- [ ] **Baseline Comparison**: Bandingkan seluruh metrik di atas dengan angka baseline pada [`docs/BENCHMARK_REPORT.md`](BENCHMARK_REPORT.md) sebelum meminta persetujuan Owner dan membuat tag rilis minor `vX.Y.0`.
 
 ---
 
