@@ -7,6 +7,7 @@ import (
 )
 
 func TestEncryptDecryptSecret(t *testing.T) {
+	t.Setenv("ALERT_ENCRYPTION_KEY", "test-alert-encryption-key-32bytes")
 	plain := "super-secret-smtp-password"
 	enc, err := EncryptSecret(plain)
 	if err != nil {

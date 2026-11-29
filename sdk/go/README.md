@@ -42,8 +42,8 @@ func main() {
 	}()
 
 	err = client.Track(context.Background(), kinetiq.Event{
-		Name:   "subscription_created",
-		UserID: "user_123",
+		EventName:  "subscription_created",
+		DistinctID: "user_123",
 		Properties: map[string]any{
 			"plan":     "pro",
 			"currency": "USD",
