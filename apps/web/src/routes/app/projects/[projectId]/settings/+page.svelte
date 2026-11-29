@@ -78,10 +78,15 @@
   let newAlertCondition = $state<"spike_gt" | "drop_lt">("spike_gt");
   let newAlertThreshold = $state(100);
   let newAlertWindow = $state(5);
-  let newAlertChannel = $state<"slack" | "discord" | "telegram" | "webhook">("slack");
+  let newAlertChannel = $state<"slack" | "discord" | "telegram" | "webhook" | "smtp">("slack");
   let newAlertWebhookUrl = $state("");
   let newAlertWebhookSecret = $state("");
   let newAlertTelegramChatId = $state("");
+  let newAlertSmtpHost = $state("");
+  let newAlertSmtpPort = $state(587);
+  let newAlertSmtpUser = $state("");
+  let newAlertSmtpPass = $state("");
+  let newAlertSmtpTo = $state("");
   let newAlertCooldown = $state(15);
   let creatingAlert = $state(false);
   let testingAlertId = $state<string | null>(null);
@@ -173,7 +178,12 @@
   async function handleCreateAlertRule() {
     if (!projectId) return;
     const name = newAlertName.trim();
-    if (!name || !newAlertWebhookUrl.trim()) return;
+    if (!name) return;
+    if (newAlertChannel === "smtp") {
+      if (!newAlertSmtpHost.trim() || !newAlertSmtpTo.trim()) return;
+    } else if (!newAlertWebhookUrl.trim()) {
+      return;
+    }
 
     creatingAlert = true;
     try {
@@ -184,9 +194,14 @@
         threshold_count: Number(newAlertThreshold),
         window_minutes: Number(newAlertWindow),
         channel_type: newAlertChannel,
-        webhook_url: newAlertWebhookUrl.trim(),
+        webhook_url: newAlertChannel === "smtp" ? undefined : newAlertWebhookUrl.trim(),
         webhook_secret: newAlertWebhookSecret.trim() || undefined,
         telegram_chat_id: newAlertChannel === "telegram" ? newAlertTelegramChatId.trim() : undefined,
+        smtp_host: newAlertChannel === "smtp" ? newAlertSmtpHost.trim() : undefined,
+        smtp_port: newAlertChannel === "smtp" ? Number(newAlertSmtpPort) || 587 : undefined,
+        smtp_user: newAlertChannel === "smtp" ? newAlertSmtpUser.trim() || undefined : undefined,
+        smtp_pass: newAlertChannel === "smtp" ? newAlertSmtpPass || undefined : undefined,
+        smtp_to: newAlertChannel === "smtp" ? newAlertSmtpTo.trim() : undefined,
         cooldown_minutes: Number(newAlertCooldown) || 15,
         is_active: true,
       };
@@ -198,6 +213,11 @@
       newAlertWebhookUrl = "";
       newAlertWebhookSecret = "";
       newAlertTelegramChatId = "";
+      newAlertSmtpHost = "";
+      newAlertSmtpPort = 587;
+      newAlertSmtpUser = "";
+      newAlertSmtpPass = "";
+      newAlertSmtpTo = "";
     } catch (err: any) {
       settingsMessage = {
         type: "error",
@@ -1490,21 +1510,80 @@ Authorization: Bearer {primaryActivePrefix}••••</pre>
         <option value="discord">Discord Webhook</option>
         <option value="telegram">Telegram Bot</option>
         <option value="webhook">Custom HMAC Webhook</option>
+        <option value="smtp">SMTP Email</option>
       </select>
     </div>
 
-    <div class="space-y-1.5">
-      <label for="alertWebhookUrlInput" class="text-xs font-semibold text-[var(--text-secondary)]">
-        {newAlertChannel === "telegram" ? "Telegram Bot Token / API URL" : "Webhook URL"}
-      </label>
-      <input
-        id="alertWebhookUrlInput"
-        type="text"
-        bind:value={newAlertWebhookUrl}
-        placeholder={newAlertChannel === "slack" ? "https://hooks.slack.com/services/..." : newAlertChannel === "discord" ? "https://discord.com/api/webhooks/..." : newAlertChannel === "telegram" ? "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11" : "https://api.yourdomain.com/webhooks/alerts"}
-        class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
-      />
-    </div>
+    {#if newAlertChannel === "smtp"}
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="sm:col-span-2 space-y-1.5">
+          <label for="alertSmtpHostInput" class="text-xs font-semibold text-[var(--text-secondary)]">SMTP Host</label>
+          <input
+            id="alertSmtpHostInput"
+            type="text"
+            bind:value={newAlertSmtpHost}
+            placeholder="smtp.resend.com"
+            class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+          />
+        </div>
+        <div class="space-y-1.5">
+          <label for="alertSmtpPortInput" class="text-xs font-semibold text-[var(--text-secondary)]">Port</label>
+          <input
+            id="alertSmtpPortInput"
+            type="number"
+            bind:value={newAlertSmtpPort}
+            min="1"
+            max="65535"
+            class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+          />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1.5">
+          <label for="alertSmtpUserInput" class="text-xs font-semibold text-[var(--text-secondary)]">SMTP Username (Optional)</label>
+          <input
+            id="alertSmtpUserInput"
+            type="text"
+            bind:value={newAlertSmtpUser}
+            placeholder="resend"
+            class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+          />
+        </div>
+        <div class="space-y-1.5">
+          <label for="alertSmtpPassInput" class="text-xs font-semibold text-[var(--text-secondary)]">SMTP Password (Optional)</label>
+          <input
+            id="alertSmtpPassInput"
+            type="password"
+            bind:value={newAlertSmtpPass}
+            placeholder="••••••••"
+            class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+          />
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <label for="alertSmtpToInput" class="text-xs font-semibold text-[var(--text-secondary)]">Recipient Email</label>
+        <input
+          id="alertSmtpToInput"
+          type="email"
+          bind:value={newAlertSmtpTo}
+          placeholder="oncall@yourdomain.com"
+          class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+        />
+      </div>
+    {:else}
+      <div class="space-y-1.5">
+        <label for="alertWebhookUrlInput" class="text-xs font-semibold text-[var(--text-secondary)]">
+          {newAlertChannel === "telegram" ? "Telegram Bot Token / API URL" : "Webhook URL"}
+        </label>
+        <input
+          id="alertWebhookUrlInput"
+          type="text"
+          bind:value={newAlertWebhookUrl}
+          placeholder={newAlertChannel === "slack" ? "https://hooks.slack.com/services/..." : newAlertChannel === "discord" ? "https://discord.com/api/webhooks/..." : newAlertChannel === "telegram" ? "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11" : "https://api.yourdomain.com/webhooks/alerts"}
+          class="w-full px-3.5 py-2 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+        />
+      </div>
+    {/if}
 
     {#if newAlertChannel === "telegram"}
       <div class="space-y-1.5">

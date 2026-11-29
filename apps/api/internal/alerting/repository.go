@@ -65,21 +65,25 @@ func (r *SQLRepository) CreateRule(ctx context.Context, rule AlertRule) (*AlertR
 		INSERT INTO alert_rules (
 			id, project_id, name, event_name, condition,
 			threshold_count, window_minutes, webhook_url, webhook_secret,
-			channel_type, telegram_chat_id, is_active, cooldown_minutes,
+			channel_type, telegram_chat_id, smtp_host, smtp_port, smtp_user, smtp_pass_enc, smtp_to,
+			is_active, cooldown_minutes,
 			snoozed_until, status, created_at, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, $8, $9,
-			$10, $11, $12, $13,
-			$14, $15, NOW(), NOW()
+			$10, $11, $12, $13, $14, $15, $16,
+			$17, $18,
+			$19, $20, NOW(), NOW()
 		)
 		RETURNING id, project_id, name, event_name, condition,
 		          threshold_count, window_minutes, webhook_url, webhook_secret,
-		          channel_type, telegram_chat_id, is_active, cooldown_minutes,
+		          channel_type, telegram_chat_id, smtp_host, smtp_port, smtp_user, smtp_pass_enc, smtp_to,
+		          is_active, cooldown_minutes,
 		          last_triggered_at, snoozed_until, status, created_at, updated_at
 	`, ruleID, rule.ProjectID, rule.Name, rule.EventName, rule.Condition,
 		rule.ThresholdCount, window, rule.WebhookURL, rule.WebhookSecret,
-		channelType, rule.TelegramChatID, rule.IsActive, cooldown,
+		channelType, rule.TelegramChatID, rule.SMTPHost, rule.SMTPPort, rule.SMTPUser, rule.SMTPPass, rule.SMTPTo,
+		rule.IsActive, cooldown,
 		rule.SnoozedUntil, status).Scan(
 		&created.ID,
 		&created.ProjectID,
@@ -92,6 +96,11 @@ func (r *SQLRepository) CreateRule(ctx context.Context, rule AlertRule) (*AlertR
 		&created.WebhookSecret,
 		&created.ChannelType,
 		&created.TelegramChatID,
+		&created.SMTPHost,
+		&created.SMTPPort,
+		&created.SMTPUser,
+		&created.SMTPPass,
+		&created.SMTPTo,
 		&created.IsActive,
 		&created.CooldownMinutes,
 		&created.LastTriggeredAt,
@@ -111,7 +120,8 @@ func (r *SQLRepository) GetRule(ctx context.Context, ruleID uuid.UUID) (*AlertRu
 	err := r.pool.QueryRow(ctx, `
 		SELECT id, project_id, name, event_name, condition,
 		       threshold_count, window_minutes, webhook_url, webhook_secret,
-		       channel_type, telegram_chat_id, is_active, cooldown_minutes,
+		       channel_type, telegram_chat_id, smtp_host, smtp_port, smtp_user, smtp_pass_enc, smtp_to,
+		       is_active, cooldown_minutes,
 		       last_triggered_at, snoozed_until, status, created_at, updated_at
 		FROM alert_rules
 		WHERE id = $1
@@ -127,6 +137,11 @@ func (r *SQLRepository) GetRule(ctx context.Context, ruleID uuid.UUID) (*AlertRu
 		&rule.WebhookSecret,
 		&rule.ChannelType,
 		&rule.TelegramChatID,
+		&rule.SMTPHost,
+		&rule.SMTPPort,
+		&rule.SMTPUser,
+		&rule.SMTPPass,
+		&rule.SMTPTo,
 		&rule.IsActive,
 		&rule.CooldownMinutes,
 		&rule.LastTriggeredAt,
@@ -148,7 +163,8 @@ func (r *SQLRepository) ListRules(ctx context.Context, projectID uuid.UUID) ([]A
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, project_id, name, event_name, condition,
 		       threshold_count, window_minutes, webhook_url, webhook_secret,
-		       channel_type, telegram_chat_id, is_active, cooldown_minutes,
+		       channel_type, telegram_chat_id, smtp_host, smtp_port, smtp_user, smtp_pass_enc, smtp_to,
+		       is_active, cooldown_minutes,
 		       last_triggered_at, snoozed_until, status, created_at, updated_at
 		FROM alert_rules
 		WHERE project_id = $1
@@ -174,6 +190,11 @@ func (r *SQLRepository) ListRules(ctx context.Context, projectID uuid.UUID) ([]A
 			&rule.WebhookSecret,
 			&rule.ChannelType,
 			&rule.TelegramChatID,
+			&rule.SMTPHost,
+			&rule.SMTPPort,
+			&rule.SMTPUser,
+			&rule.SMTPPass,
+			&rule.SMTPTo,
 			&rule.IsActive,
 			&rule.CooldownMinutes,
 			&rule.LastTriggeredAt,
@@ -193,7 +214,8 @@ func (r *SQLRepository) ListActiveRulesForProject(ctx context.Context, projectID
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, project_id, name, event_name, condition,
 		       threshold_count, window_minutes, webhook_url, webhook_secret,
-		       channel_type, telegram_chat_id, is_active, cooldown_minutes,
+		       channel_type, telegram_chat_id, smtp_host, smtp_port, smtp_user, smtp_pass_enc, smtp_to,
+		       is_active, cooldown_minutes,
 		       last_triggered_at, snoozed_until, status, created_at, updated_at
 		FROM alert_rules
 		WHERE project_id = $1 AND is_active = true
@@ -218,6 +240,11 @@ func (r *SQLRepository) ListActiveRulesForProject(ctx context.Context, projectID
 			&rule.WebhookSecret,
 			&rule.ChannelType,
 			&rule.TelegramChatID,
+			&rule.SMTPHost,
+			&rule.SMTPPort,
+			&rule.SMTPUser,
+			&rule.SMTPPass,
+			&rule.SMTPTo,
 			&rule.IsActive,
 			&rule.CooldownMinutes,
 			&rule.LastTriggeredAt,
@@ -264,17 +291,24 @@ func (r *SQLRepository) UpdateRule(ctx context.Context, rule AlertRule) (*AlertR
 		    webhook_secret = $8,
 		    channel_type = $9,
 		    telegram_chat_id = $10,
-		    is_active = $11,
-		    cooldown_minutes = $12,
+		    smtp_host = $11,
+		    smtp_port = $12,
+		    smtp_user = $13,
+		    smtp_pass_enc = $14,
+		    smtp_to = $15,
+		    is_active = $16,
+		    cooldown_minutes = $17,
 		    updated_at = NOW()
 		WHERE id = $1
 		RETURNING id, project_id, name, event_name, condition,
 		          threshold_count, window_minutes, webhook_url, webhook_secret,
-		          channel_type, telegram_chat_id, is_active, cooldown_minutes,
+		          channel_type, telegram_chat_id, smtp_host, smtp_port, smtp_user, smtp_pass_enc, smtp_to,
+		          is_active, cooldown_minutes,
 		          last_triggered_at, snoozed_until, status, created_at, updated_at
 	`, ruleUUID, rule.Name, rule.EventName, rule.Condition,
 		rule.ThresholdCount, window, rule.WebhookURL, rule.WebhookSecret,
-		channelType, rule.TelegramChatID, rule.IsActive, cooldown).Scan(
+		channelType, rule.TelegramChatID, rule.SMTPHost, rule.SMTPPort, rule.SMTPUser, rule.SMTPPass, rule.SMTPTo,
+		rule.IsActive, cooldown).Scan(
 		&updated.ID,
 		&updated.ProjectID,
 		&updated.Name,
@@ -286,6 +320,11 @@ func (r *SQLRepository) UpdateRule(ctx context.Context, rule AlertRule) (*AlertR
 		&updated.WebhookSecret,
 		&updated.ChannelType,
 		&updated.TelegramChatID,
+		&updated.SMTPHost,
+		&updated.SMTPPort,
+		&updated.SMTPUser,
+		&updated.SMTPPass,
+		&updated.SMTPTo,
 		&updated.IsActive,
 		&updated.CooldownMinutes,
 		&updated.LastTriggeredAt,
