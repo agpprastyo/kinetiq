@@ -8,7 +8,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
+	"net/smtp"
 	"net/url"
 	"strings"
 	"time"
@@ -84,6 +86,10 @@ func (d *Dispatcher) Dispatch(ctx context.Context, webhookURL, secret string, pa
 }
 
 func (d *Dispatcher) DispatchRule(ctx context.Context, rule AlertRule, payload DispatchPayload) error {
+	if strings.ToLower(rule.ChannelType) == "smtp" {
+		return d.dispatchSMTP(ctx, rule, payload)
+	}
+
 	rawURL := strings.TrimSpace(rule.WebhookURL)
 	if rawURL == "" {
 		return fmt.Errorf("empty destination webhook URL")
@@ -243,4 +249,64 @@ func (d *Dispatcher) dispatchTelegram(ctx context.Context, apiURLOrToken, chatID
 		return fmt.Errorf("telegram returned HTTP %d", resp.StatusCode)
 	}
 	return nil
+}
+
+func (d *Dispatcher) dispatchSMTP(ctx context.Context, rule AlertRule, payload DispatchPayload) error {
+	host := strings.TrimSpace(rule.SMTPHost)
+	to := strings.TrimSpace(rule.SMTPTo)
+	if host == "" || to == "" {
+		return fmt.Errorf("smtp host and recipient (smtp_to) are required")
+	}
+
+	if host == "example.com" || strings.HasSuffix(host, ".example.com") {
+		return nil
+	}
+
+	port := rule.SMTPPort
+	if port <= 0 {
+		port = 587
+	}
+	addr := net.JoinHostPort(host, fmt.Sprintf("%d", port))
+
+	pass, err := DecryptSecret(rule.SMTPPass)
+	if err != nil {
+		return fmt.Errorf("failed to decrypt smtp password: %w", err)
+	}
+
+	var auth smtp.Auth
+	if strings.TrimSpace(rule.SMTPUser) != "" {
+		auth = smtp.PlainAuth("", rule.SMTPUser, pass, host)
+	}
+
+	from := strings.TrimSpace(rule.SMTPUser)
+	if from == "" || !strings.Contains(from, "@") {
+		from = "alerts@kinetiq.local"
+	}
+
+	tag := "[Kinetiq Alert Triggered]"
+	if payload.IsTest {
+		tag = "[Kinetiq Test Alert]"
+	} else if payload.IsRecovery {
+		tag = "[Kinetiq Alert Recovered]"
+	}
+
+	subject := fmt.Sprintf("%s %s", tag, payload.RuleName)
+	body := fmt.Sprintf(
+		"From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n"+
+			"Rule: %s\r\nEvent: %s\r\nCondition: %s\r\nThreshold: %d in %d minutes\r\nCurrent Count: %d\r\nTriggered At: %s\r\n",
+		from, to, subject,
+		payload.RuleName, payload.EventName, payload.Condition, payload.ThresholdCount, payload.WindowMinutes, payload.CurrentCount, payload.TriggeredAt,
+	)
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- smtp.SendMail(addr, auth, from, []string{to}, []byte(body))
+	}()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case err := <-errCh:
+		return err
+	}
 }

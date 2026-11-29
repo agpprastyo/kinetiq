@@ -14,8 +14,13 @@ type AlertRule struct {
 	WindowMinutes   int        `json:"window_minutes"`
 	WebhookURL      string     `json:"webhook_url"`
 	WebhookSecret   string     `json:"webhook_secret"`
-	ChannelType     string     `json:"channel_type"` // slack, discord, telegram, webhook
+	ChannelType     string     `json:"channel_type"` // slack, discord, telegram, webhook, smtp
 	TelegramChatID  string     `json:"telegram_chat_id"`
+	SMTPHost        string     `json:"smtp_host,omitempty"`
+	SMTPPort        int        `json:"smtp_port,omitempty"`
+	SMTPUser        string     `json:"smtp_user,omitempty"`
+	SMTPPass        string     `json:"-"`
+	SMTPTo          string     `json:"smtp_to,omitempty"`
 	IsActive        bool       `json:"is_active"`
 	CooldownMinutes int        `json:"cooldown_minutes"`
 	LastTriggeredAt *time.Time `json:"last_triggered_at,omitempty"`
