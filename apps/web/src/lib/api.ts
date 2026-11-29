@@ -26,8 +26,12 @@ export interface AlertRule {
   window_minutes: number;
   webhook_url: string;
   webhook_secret?: string;
-  channel_type: "slack" | "discord" | "telegram" | "webhook" | string;
+  channel_type: "slack" | "discord" | "telegram" | "webhook" | "smtp" | string;
   telegram_chat_id?: string;
+  smtp_host?: string;
+  smtp_port?: number;
+  smtp_user?: string;
+  smtp_to?: string;
   is_active: boolean;
   cooldown_minutes: number;
   last_triggered_at?: string | null;
@@ -43,10 +47,15 @@ export interface CreateAlertRulePayload {
   condition: "spike_gt" | "drop_lt";
   threshold_count: number;
   window_minutes: number;
-  webhook_url: string;
+  webhook_url?: string;
   webhook_secret?: string;
-  channel_type: "slack" | "discord" | "telegram" | "webhook";
+  channel_type: "slack" | "discord" | "telegram" | "webhook" | "smtp";
   telegram_chat_id?: string;
+  smtp_host?: string;
+  smtp_port?: number;
+  smtp_user?: string;
+  smtp_pass?: string;
+  smtp_to?: string;
   is_active?: boolean;
   cooldown_minutes?: number;
 }

@@ -20,10 +20,15 @@ type CreateRuleRequest struct {
 	Condition       string `json:"condition" validate:"required,oneof=spike_gt drop_lt"`
 	ThresholdCount  int64  `json:"threshold_count" validate:"required,min=1"`
 	WindowMinutes   int    `json:"window_minutes" validate:"min=1,max=60"`
-	WebhookURL      string `json:"webhook_url" validate:"required,url"`
+	WebhookURL      string `json:"webhook_url"`
 	WebhookSecret   string `json:"webhook_secret"`
-	ChannelType     string `json:"channel_type" validate:"required,oneof=slack discord telegram webhook"`
+	ChannelType     string `json:"channel_type" validate:"required,oneof=slack discord telegram webhook smtp"`
 	TelegramChatID  string `json:"telegram_chat_id"`
+	SMTPHost        string `json:"smtp_host"`
+	SMTPPort        int    `json:"smtp_port"`
+	SMTPUser        string `json:"smtp_user"`
+	SMTPPass        string `json:"smtp_pass"`
+	SMTPTo          string `json:"smtp_to"`
 	IsActive        *bool  `json:"is_active"`
 	CooldownMinutes int    `json:"cooldown_minutes" validate:"min=1,max=1440"`
 }
@@ -108,7 +113,7 @@ func (h *Handler) CreateRule(c *fiber.Ctx) error {
 		channel = "webhook"
 	}
 	if !isValidChannel(channel) {
-		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Invalid channel type: must be slack, discord, telegram, or webhook")
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Invalid channel type: must be slack, discord, telegram, webhook, or smtp")
 	}
 
 	window := req.WindowMinutes
@@ -124,8 +129,22 @@ func (h *Handler) CreateRule(c *fiber.Ctx) error {
 		isActive = *req.IsActive
 	}
 
-	if err := validateDestination(channel, req.WebhookURL); err != nil {
+	if channel == "smtp" {
+		if strings.TrimSpace(req.SMTPHost) == "" || strings.TrimSpace(req.SMTPTo) == "" {
+			return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "smtp_host and smtp_to are required for smtp channel")
+		}
+	} else if err := validateDestination(channel, req.WebhookURL); err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "UNSAFE_WEBHOOK_URL", err.Error())
+	}
+
+	smtpPassEnc, err := EncryptSecret(strings.TrimSpace(req.SMTPPass))
+	if err != nil {
+		h.logger.Error("failed to encrypt smtp password", slog.String("error", err.Error()))
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to process SMTP credentials")
+	}
+	smtpPort := req.SMTPPort
+	if smtpPort <= 0 {
+		smtpPort = 587
 	}
 
 	rule := AlertRule{
@@ -139,6 +158,11 @@ func (h *Handler) CreateRule(c *fiber.Ctx) error {
 		WebhookSecret:   strings.TrimSpace(req.WebhookSecret),
 		ChannelType:     channel,
 		TelegramChatID:  strings.TrimSpace(req.TelegramChatID),
+		SMTPHost:        strings.TrimSpace(req.SMTPHost),
+		SMTPPort:        smtpPort,
+		SMTPUser:        strings.TrimSpace(req.SMTPUser),
+		SMTPPass:        smtpPassEnc,
+		SMTPTo:          strings.TrimSpace(req.SMTPTo),
 		IsActive:        isActive,
 		CooldownMinutes: cooldown,
 	}
@@ -340,7 +364,7 @@ func (h *Handler) SnoozeRule(c *fiber.Ctx) error {
 
 func isValidChannel(channel string) bool {
 	switch channel {
-	case "slack", "discord", "telegram", "webhook":
+	case "slack", "discord", "telegram", "webhook", "smtp":
 		return true
 	default:
 		return false
