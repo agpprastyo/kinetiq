@@ -150,6 +150,7 @@ func (b *batcher) run() {
 
 		case req := <-b.flushCh:
 			// Drain all currently buffered events before flushing.
+			var flushErr error
 		drainLoop:
 			for {
 				select {
@@ -160,16 +161,18 @@ func (b *batcher) run() {
 					batch = append(batch, ev)
 					if len(batch) >= b.cfg.BatchSize {
 						if err := flushBatch(req.ctx); err != nil {
-							req.done <- err
-							goto nextLoop
+							flushErr = err
+							break drainLoop
 						}
 					}
 				default:
 					break drainLoop
 				}
 			}
-			req.done <- flushBatch(req.ctx)
-		nextLoop:
+			if flushErr == nil {
+				flushErr = flushBatch(req.ctx)
+			}
+			req.done <- flushErr
 			ticker.Reset(b.cfg.FlushInterval)
 		}
 	}
