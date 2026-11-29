@@ -1,3 +1,13 @@
+if (process.argv.includes("--healthcheck")) {
+  const port = process.env.PORT || "3001";
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/healthz`);
+    process.exit(res.ok ? 0 : 1);
+  } catch {
+    process.exit(1);
+  }
+}
+
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { swaggerUI } from "@hono/swagger-ui";
