@@ -110,3 +110,54 @@ func TestPruneRetentionPolicy(t *testing.T) {
 		t.Fatalf("expected kept=2 deleted=2, got kept=%d deleted=%v", res.Kept, res.Deleted)
 	}
 }
+
+func TestFlockAllowsReacquireWithExistingLockFile(t *testing.T) {
+	dir := t.TempDir()
+	// Simulate a leftover backup.lock file from a crashed process
+	if err := os.WriteFile(filepath.Join(dir, lockFileName), []byte{}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	svc := NewService(dir, "postgres://localhost/test")
+	svc.minFreeBytes = 0
+	svc.dumpFn = func(ctx context.Context, databaseURL string, w io.Writer) error {
+		_, err := io.WriteString(w, "SELECT 1;\n")
+		return err
+	}
+	if _, err := svc.RunBackup(context.Background()); err != nil {
+		t.Fatalf("expected RunBackup to succeed despite existing lock file, got %v", err)
+	}
+}
+
+func TestRunScheduledTick(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
+	svc := NewService(dir, "postgres://localhost/test")
+	svc.minFreeBytes = 0
+	svc.nowFn = func() time.Time { return now }
+	svc.dumpFn = func(ctx context.Context, databaseURL string, w io.Writer) error {
+		_, err := io.WriteString(w, "SELECT 1;\n")
+		return err
+	}
+
+	// Disabled by default -> should not run
+	ran, err := svc.RunScheduledTick(context.Background())
+	if err != nil || ran {
+		t.Fatalf("expected ran=false, err=nil when disabled, got ran=%v, err=%v", ran, err)
+	}
+
+	// Enable daily schedule -> should run
+	if _, err := svc.SavePolicy(Policy{Enabled: true, Schedule: "daily", RetentionDays: 7, RetentionCount: 5}); err != nil {
+		t.Fatal(err)
+	}
+	ran, err = svc.RunScheduledTick(context.Background())
+	if err != nil || !ran {
+		t.Fatalf("expected ran=true, err=nil when enabled and due, got ran=%v, err=%v", ran, err)
+	}
+
+	// 1 hour later -> should not run again yet
+	now = now.Add(1 * time.Hour)
+	ran, err = svc.RunScheduledTick(context.Background())
+	if err != nil || ran {
+		t.Fatalf("expected ran=false within 24h interval, got ran=%v, err=%v", ran, err)
+	}
+}

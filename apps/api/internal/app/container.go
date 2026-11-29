@@ -231,6 +231,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		BackupHandler:       backupHandler,
 	}
 	liveHandler.SetShutdown(c.StreamContext().Done())
+	backupService.StartScheduler(c.StreamContext())
 	return c, nil
 }
 

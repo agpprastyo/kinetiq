@@ -132,17 +132,22 @@ func (s *Service) acquireLock() (func(), error) {
 		return nil, err
 	}
 	lockPath := filepath.Join(s.backupDir, lockFileName)
-	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		s.mu.Unlock()
-		if errors.Is(err, os.ErrExist) {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		_ = f.Close()
+		s.mu.Unlock()
+		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
 			return nil, ErrBackupInProgress
 		}
 		return nil, err
 	}
-	_ = f.Close()
 	return func() {
-		_ = os.Remove(lockPath)
+		_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+		_ = f.Close()
 		s.mu.Unlock()
 	}, nil
 }
@@ -351,4 +356,48 @@ func (s *Service) DeleteBackup(name string) error {
 		return err
 	}
 	return os.Remove(target)
+}
+
+func scheduleInterval(schedule string) time.Duration {
+	switch strings.ToLower(strings.TrimSpace(schedule)) {
+	case "weekly":
+		return 7 * 24 * time.Hour
+	default:
+		return 24 * time.Hour
+	}
+}
+
+// RunScheduledTick checks the saved policy and executes a backup + prune if due.
+func (s *Service) RunScheduledTick(ctx context.Context) (bool, error) {
+	p, err := s.GetPolicy()
+	if err != nil || !p.Enabled {
+		return false, err
+	}
+	now := s.nowFn().UTC()
+	if p.LastRunAt != nil && now.Sub(*p.LastRunAt) < scheduleInterval(p.Schedule) {
+		return false, nil
+	}
+	if _, err := s.RunBackup(ctx); err != nil {
+		return false, err
+	}
+	if p.RetentionDays > 0 || p.RetentionCount > 0 {
+		_, _ = s.Prune(p.RetentionDays, p.RetentionCount)
+	}
+	return true, nil
+}
+
+// StartScheduler runs a background loop that triggers scheduled backups and retention pruning.
+func (s *Service) StartScheduler(ctx context.Context) {
+	ticker := time.NewTicker(1 * time.Minute)
+	go func() {
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				_, _ = s.RunScheduledTick(ctx)
+			}
+		}
+	}()
 }
