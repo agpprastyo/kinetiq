@@ -2,6 +2,8 @@ package kinetiq
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"strings"
@@ -10,7 +12,7 @@ import (
 
 const (
 	defaultEndpoint      = "https://ingest.kinetiq.dev"
-	defaultBatchPath     = "/api/v1/events/batch"
+	defaultBatchPath     = "/api/v1/ingest"
 	defaultBatchSize     = 100
 	defaultFlushInterval = 5 * time.Second
 	defaultMaxQueueSize  = 10000
@@ -57,11 +59,11 @@ type Config struct {
 
 // Event represents a single backend analytics/telemetry event.
 type Event struct {
-	Name        string         `json:"name"`
-	UserID      string         `json:"user_id,omitempty"`
-	AnonymousID string         `json:"anonymous_id,omitempty"`
-	Timestamp   time.Time      `json:"timestamp,omitempty"`
-	Properties  map[string]any `json:"properties,omitempty"`
+	EventID    string         `json:"event_id"`
+	EventName  string         `json:"event_name"`
+	OccurredAt *time.Time     `json:"occurred_at,omitempty"`
+	DistinctID string         `json:"distinct_id,omitempty"`
+	Properties map[string]any `json:"properties,omitempty"`
 }
 
 // Client is a thread-safe, batching Kinetiq ingestion client.
@@ -110,10 +112,20 @@ func (c *Client) Track(ctx context.Context, event Event) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if event.Timestamp.IsZero() {
-		event.Timestamp = time.Now().UTC()
+	if strings.TrimSpace(event.EventID) == "" {
+		event.EventID = newEventID()
+	}
+	if event.OccurredAt == nil || event.OccurredAt.IsZero() {
+		now := time.Now().UTC()
+		event.OccurredAt = &now
 	}
 	return c.batcher.enqueue(event)
+}
+
+func newEventID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
 }
 
 // Flush synchronously flushes all currently queued events and waits for delivery
