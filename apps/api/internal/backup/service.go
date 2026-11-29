@@ -85,11 +85,33 @@ func NewService(backupDir, databaseURL string) *Service {
 	}
 }
 
+// pgDumpPaths are fixed system locations; PATH is deliberately not consulted (Sonar S4036).
+var pgDumpPaths = []string{
+	"/usr/bin/pg_dump",
+	"/usr/local/bin/pg_dump",
+	"/opt/homebrew/bin/pg_dump",
+	"/usr/lib/postgresql/16/bin/pg_dump",
+	"/usr/lib/postgresql/15/bin/pg_dump",
+}
+
+func findPgDump() (string, error) {
+	for _, p := range pgDumpPaths {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p, nil
+		}
+	}
+	return "", fmt.Errorf("pg_dump not found in %s", strings.Join(pgDumpPaths, ", "))
+}
+
 func defaultPgDump(ctx context.Context, databaseURL string, w io.Writer) error {
 	if databaseURL == "" {
 		return errors.New("DATABASE_URL is not configured")
 	}
-	cmd := exec.CommandContext(ctx, "pg_dump", "--no-owner", "--no-acl", databaseURL)
+	pgDump, err := findPgDump()
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, pgDump, "--no-owner", "--no-acl", databaseURL)
 	cmd.Stdout = w
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
