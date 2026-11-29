@@ -14,16 +14,16 @@ import (
 
 const secretPrefix = "enc:v1:"
 
-func encryptionKey() []byte {
+func encryptionKey() ([]byte, error) {
 	raw := strings.TrimSpace(os.Getenv("ALERT_ENCRYPTION_KEY"))
 	if raw == "" {
 		raw = strings.TrimSpace(os.Getenv("JWT_SECRET"))
 	}
 	if raw == "" {
-		raw = "kinetiq-default-alert-secret-key"
+		return nil, errors.New("ALERT_ENCRYPTION_KEY or JWT_SECRET must be set")
 	}
 	sum := sha256.Sum256([]byte(raw))
-	return sum[:]
+	return sum[:], nil
 }
 
 // EncryptSecret encrypts a sensitive string using AES-256-GCM.
@@ -35,7 +35,11 @@ func EncryptSecret(plaintext string) (string, error) {
 		return plaintext, nil
 	}
 
-	block, err := aes.NewCipher(encryptionKey())
+	key, err := encryptionKey()
+	if err != nil {
+		return "", err
+	}
+	block, err := aes.NewCipher(key)
 	if err != nil {
 		return "", err
 	}
@@ -67,7 +71,11 @@ func DecryptSecret(ciphertext string) (string, error) {
 		return "", err
 	}
 
-	block, err := aes.NewCipher(encryptionKey())
+	key, err := encryptionKey()
+	if err != nil {
+		return "", err
+	}
+	block, err := aes.NewCipher(key)
 	if err != nil {
 		return "", err
 	}

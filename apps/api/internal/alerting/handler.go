@@ -237,10 +237,34 @@ func (h *Handler) UpdateRule(c *fiber.Ctx) error {
 	if req.TelegramChatID != "" {
 		existing.TelegramChatID = strings.TrimSpace(req.TelegramChatID)
 	}
+	if req.SMTPHost != "" {
+		existing.SMTPHost = strings.TrimSpace(req.SMTPHost)
+	}
+	if req.SMTPPort > 0 {
+		existing.SMTPPort = req.SMTPPort
+	}
+	if req.SMTPUser != "" {
+		existing.SMTPUser = strings.TrimSpace(req.SMTPUser)
+	}
+	if strings.TrimSpace(req.SMTPPass) != "" {
+		enc, err := EncryptSecret(strings.TrimSpace(req.SMTPPass))
+		if err != nil {
+			h.logger.Error("failed to encrypt smtp password", slog.String("error", err.Error()))
+			return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to process SMTP credentials")
+		}
+		existing.SMTPPass = enc
+	}
+	if req.SMTPTo != "" {
+		existing.SMTPTo = strings.TrimSpace(req.SMTPTo)
+	}
 	if req.IsActive != nil {
 		existing.IsActive = *req.IsActive
 	}
-	if req.WebhookURL != "" || req.ChannelType != "" {
+	if existing.ChannelType == "smtp" {
+		if strings.TrimSpace(existing.SMTPHost) == "" || strings.TrimSpace(existing.SMTPTo) == "" {
+			return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "smtp_host and smtp_to are required for smtp channel")
+		}
+	} else if req.WebhookURL != "" || req.ChannelType != "" {
 		if err := validateDestination(existing.ChannelType, existing.WebhookURL); err != nil {
 			return response.Error(c, fiber.StatusBadRequest, "UNSAFE_WEBHOOK_URL", err.Error())
 		}
