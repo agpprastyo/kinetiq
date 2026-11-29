@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"kinetiq/internal/alerting"
 	"kinetiq/internal/analytics"
 	"kinetiq/internal/auth"
+	"kinetiq/internal/backup"
 	"kinetiq/internal/compliance"
 	"kinetiq/internal/config"
 	"kinetiq/internal/database"
@@ -69,6 +71,8 @@ type Container struct {
 	AuditHandler        *compliance.Handler
 	RetentionService    retention.Service
 	RetentionHandler    *retention.Handler
+	BackupService       *backup.Service
+	BackupHandler       *backup.Handler
 	TracerShutdown      func(context.Context) error
 
 	draining   atomic.Bool
@@ -182,6 +186,10 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	retentionService := retention.NewRetentionService(dbRouter.Writer(), logger)
 	retentionHandler := retention.NewHandler(retentionService, projectAccess, logger)
 
+	backupDir := os.Getenv("KINETIQ_BACKUP_DIR")
+	backupService := backup.NewService(backupDir, cfg.DatabaseURL)
+	backupHandler := backup.NewHandler(backupService)
+
 	c := &Container{
 		TracerShutdown:      tracerShutdown,
 		Config:              cfg,
@@ -219,6 +227,8 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		AuditHandler:        auditHandler,
 		RetentionService:    retentionService,
 		RetentionHandler:    retentionHandler,
+		BackupService:       backupService,
+		BackupHandler:       backupHandler,
 	}
 	liveHandler.SetShutdown(c.StreamContext().Done())
 	return c, nil

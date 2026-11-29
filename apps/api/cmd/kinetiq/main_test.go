@@ -72,7 +72,7 @@ func TestBackup_SHA256MatchesWrittenArchive(t *testing.T) {
 		os.Stdout = origStdout
 	})
 
-	backup()
+	legacyBackup()
 
 	_ = w.Close()
 	os.Stdout = origStdout
