@@ -34,6 +34,7 @@ echo -e "${C_INFO}==============================================================
 
 # 1. Start Docker Infrastructure
 echo -e "${C_INFO}[1/5] Menyalakan PostgreSQL & Redis (Docker Compose)...${C_RESET}"
+./scripts/generate-secrets.sh
 docker compose up -d
 
 echo -n "      Menunggu PostgreSQL siap..."
