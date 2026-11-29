@@ -60,6 +60,7 @@ seed:
 	@cd apps/api && go run cmd/seed/main.go
 
 infra-up:
+	@./scripts/generate-secrets.sh
 	docker compose up -d
 
 infra-down:

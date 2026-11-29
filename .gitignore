@@ -19,3 +19,4 @@ apps/api/kinetiq-api
 coverage.out
 *.out
 .DS_Store
+docker/secrets/
