@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -12,6 +14,11 @@ import (
 )
 
 func main() {
+	healthcheck := flag.Bool("healthcheck", false, "run healthcheck against local API /readyz endpoint")
+	flag.Parse()
+	if *healthcheck {
+		os.Exit(runHealthcheck())
+	}
 	container, err := app.NewContainer(context.Background())
 	if err != nil {
 		log.Fatalf("failed to initialize dependencies container: %v", err)
@@ -46,4 +53,21 @@ func main() {
 		os.Exit(1)
 	}
 	log.Println("Server gracefully stopped.")
+}
+
+func runHealthcheck() int {
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	client := &http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Get("http://127.0.0.1:" + port + "/readyz")
+	if err != nil {
+		return 1
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
 }
