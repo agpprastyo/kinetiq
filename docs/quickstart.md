@@ -35,10 +35,11 @@ For production deployments, generate strong random secrets for `BETTER_AUTH_SECR
 openssl rand -hex 32
 ```
 
-Update `.env` with your generated secrets and public URLs:
+Update `.env` with your public URLs (and your generated secrets if you prefer to manage them yourself):
 
 ```ini
-# Auth Secrets (minimum 32 characters)
+# Auth Secrets (minimum 32 characters). Leave the changeme_* placeholders to
+# let scripts/generate-secrets.sh create them for you.
 BETTER_AUTH_SECRET=<your_generated_secret_1>
 INTERNAL_AUTH_SECRET=<your_generated_secret_2>
 
@@ -48,6 +49,14 @@ WEB_ORIGIN=http://localhost:3000
 PUBLIC_API_URL=http://localhost:8080
 PUBLIC_AUTH_URL=http://localhost:3001
 ```
+
+Generate the secrets file that the stack injects with `env_file`:
+
+```bash
+./scripts/generate-secrets.sh
+```
+
+It writes `docker/secrets/env` (mode `600`, git-ignored) with `BETTER_AUTH_SECRET`, `INTERNAL_AUTH_SECRET` and `AUTH_INTERNAL_SECRET`. Strong values already in `docker/secrets/env` or `.env` are kept; empty or `changeme_*` values are replaced with 32 random bytes. Re-running it is safe.
 
 ---
 
@@ -64,7 +73,7 @@ Docker Compose will automatically:
 2. Run `kinetiq-migrate` to apply all SQL migrations in `migrations/app/`.
 3. Start `kinetiq-auth` (`:3001`), `kinetiq-api` (`:8080`), `kinetiq-worker`, and `kinetiq-web` (`:3000`).
 
-> **Secrets:** `kinetiq-init` writes the generated `BETTER_AUTH_SECRET` and `INTERNAL_AUTH_SECRET` into the `kinetiq_secrets` volume (`/run/kinetiq-secrets/env`). The `kinetiq-api` and `kinetiq-worker` images are distroless (no shell), so both binaries read that file at startup instead of using a shell entrypoint; values you set explicitly in `.env` take precedence over generated ones.
+> **Secrets:** `docker/secrets/env` is injected into `kinetiq-auth`, `kinetiq-api` and `kinetiq-worker` through compose `env_file`, so no container runs a shell entrypoint to export secrets — required because the API and worker images are distroless. The file must exist before `docker compose up`; `./scripts/generate-secrets.sh` (or `scripts/install.sh`) creates it.
 
 ---
 

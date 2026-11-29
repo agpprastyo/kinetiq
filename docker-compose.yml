@@ -34,17 +34,6 @@ services:
       timeout: 3s
       retries: 5
 
-  kinetiq-init:
-    image: alpine:3.20
-    container_name: kinetiq-init
-    entrypoint: ["/entrypoint-secrets.sh"]
-    environment:
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
-      INTERNAL_AUTH_SECRET: ${INTERNAL_AUTH_SECRET:-}
-    volumes:
-      - kinetiq_secrets:/run/kinetiq-secrets
-      - ./docker/entrypoint-secrets.sh:/entrypoint-secrets.sh:ro
-
   kinetiq-migrate:
     image: migrate/migrate:v4.17.1
     container_name: kinetiq-migrate
@@ -64,24 +53,20 @@ services:
       dockerfile: apps/auth/Dockerfile
     container_name: kinetiq-auth
     restart: unless-stopped
-    entrypoint: ["/entrypoint-secrets.sh", "bun", "run", "src/index.ts"]
+    # Secrets are generated on the host by scripts/generate-secrets.sh and injected
+    # through env_file, so no shell entrypoint is needed (works on any base image).
+    env_file:
+      - ./docker/secrets/env
     environment:
       DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:-kinetiq_secure_password}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
-      INTERNAL_AUTH_SECRET: ${INTERNAL_AUTH_SECRET:-}
       AUTH_BASE_URL: ${AUTH_BASE_URL:-http://localhost:3001}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
-    volumes:
-      - kinetiq_secrets:/run/kinetiq-secrets:ro
-      - ./docker/entrypoint-secrets.sh:/entrypoint-secrets.sh:ro
     ports:
       - "3001:3001"
     depends_on:
       kinetiq-db:
         condition: service_healthy
       kinetiq-migrate:
-        condition: service_completed_successfully
-      kinetiq-init:
         condition: service_completed_successfully
 
   kinetiq-api:
@@ -91,19 +76,18 @@ services:
       target: api
     container_name: kinetiq-api
     restart: unless-stopped
-    # The image is distroless (no /bin/sh), so the binary reads
-    # /run/kinetiq-secrets/env itself instead of using a shell entrypoint.
+    # Distroless image: no shell entrypoint. Secrets come from env_file, generated
+    # on the host by scripts/generate-secrets.sh.
+    env_file:
+      - ./docker/secrets/env
     environment:
       PORT: 8080
       DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:-kinetiq_secure_password}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
       REDIS_URL: "redis://kinetiq-redis:6379"
       AUTH_BASE_URL: "http://kinetiq-auth:3001"
-      AUTH_INTERNAL_SECRET: ${INTERNAL_AUTH_SECRET:-}
       PUBLIC_APP_URL: ${PUBLIC_API_URL:-http://localhost:8080}
       RATE_LIMIT_RPS: 500
       RATE_LIMIT_BURST: 1000
-    volumes:
-      - kinetiq_secrets:/run/kinetiq-secrets:ro
     ports:
       - "8080:8080"
     depends_on:
@@ -113,8 +97,6 @@ services:
         condition: service_healthy
       kinetiq-migrate:
         condition: service_completed_successfully
-      kinetiq-init:
-        condition: service_completed_successfully
 
   kinetiq-worker:
     build:
@@ -123,25 +105,22 @@ services:
       target: worker
     container_name: kinetiq-worker
     restart: unless-stopped
-    # The image is distroless (no /bin/sh), so the binary reads
-    # /run/kinetiq-secrets/env itself instead of using a shell entrypoint.
+    # Distroless image: no shell entrypoint. Secrets come from env_file, generated
+    # on the host by scripts/generate-secrets.sh.
+    env_file:
+      - ./docker/secrets/env
     environment:
       DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:-kinetiq_secure_password}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
       REDIS_URL: "redis://kinetiq-redis:6379"
       AUTH_BASE_URL: "http://kinetiq-auth:3001"
-      AUTH_INTERNAL_SECRET: ${INTERNAL_AUTH_SECRET:-}
       WORKER_BATCH_SIZE: 500
       WORKER_FLUSH_INTERVAL: 1s
-    volumes:
-      - kinetiq_secrets:/run/kinetiq-secrets:ro
     depends_on:
       kinetiq-db:
         condition: service_healthy
       kinetiq-redis:
         condition: service_healthy
       kinetiq-migrate:
-        condition: service_completed_successfully
-      kinetiq-init:
         condition: service_completed_successfully
 
   kinetiq-web:
@@ -162,4 +141,3 @@ services:
 volumes:
   kinetiq_postgres_data:
   kinetiq_redis_data:
-  kinetiq_secrets:

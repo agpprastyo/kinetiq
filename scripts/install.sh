@@ -41,5 +41,7 @@ if [[ ! -f .env ]]; then
   echo "Generated .env from .env.example"
 fi
 
+"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/generate-secrets.sh"
+
 $RUNTIME compose up -d
 echo "Kinetiq started. Open http://localhost to complete setup."

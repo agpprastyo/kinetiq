@@ -71,8 +71,6 @@ func Load() (*Config, error) {
 	_ = godotenv.Load("../../.env")
 	_ = godotenv.Load("../.env")
 	_ = godotenv.Load(".env")
-	// Compose-generated secrets live in a mounted file the distroless binaries read themselves.
-	loadSecretsFile()
 
 	cfg := &Config{}
 	if err := env.Parse(cfg); err != nil {
