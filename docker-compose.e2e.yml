@@ -55,6 +55,7 @@ services:
     build:
       context: ./apps/api
       dockerfile: Dockerfile
+      target: api
     container_name: kinetiq-e2e-api
     restart: "no"
     command: ["/app/kinetiq-api"]
@@ -77,7 +78,7 @@ services:
     ports:
       - "18080:8080"
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:8080/readyz || exit 1"]
+      test: ["CMD", "/app/kinetiq-api", "-healthcheck"]
       interval: 3s
       timeout: 3s
       retries: 10
@@ -86,6 +87,7 @@ services:
     build:
       context: ./apps/api
       dockerfile: Dockerfile
+      target: worker
     container_name: kinetiq-e2e-worker
     restart: "no"
     command: ["/app/kinetiq-worker"]
