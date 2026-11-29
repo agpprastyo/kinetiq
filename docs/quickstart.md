@@ -64,6 +64,8 @@ Docker Compose will automatically:
 2. Run `kinetiq-migrate` to apply all SQL migrations in `migrations/app/`.
 3. Start `kinetiq-auth` (`:3001`), `kinetiq-api` (`:8080`), `kinetiq-worker`, and `kinetiq-web` (`:3000`).
 
+> **Secrets:** `kinetiq-init` writes the generated `BETTER_AUTH_SECRET` and `INTERNAL_AUTH_SECRET` into the `kinetiq_secrets` volume (`/run/kinetiq-secrets/env`). The `kinetiq-api` and `kinetiq-worker` images are distroless (no shell), so both binaries read that file at startup instead of using a shell entrypoint; values you set explicitly in `.env` take precedence over generated ones.
+
 ---
 
 ## 4. Verify Stack Health
