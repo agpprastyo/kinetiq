@@ -243,6 +243,17 @@ func SetupWithContainer(c *Container) *fiber.App {
 		protected.Post("/projects/:projectID/retention/run", c.RetentionHandler.RunPurge)
 	}
 
+	// Postgres backup & retention control endpoints (platform staff / ops only)
+	if c.BackupHandler != nil {
+		backupAdmin := protected.Group("/admin/backup", auth.RequirePlatformStaff("ops"))
+		backupAdmin.Get("/policy", c.BackupHandler.GetPolicy)
+		backupAdmin.Put("/policy", c.BackupHandler.UpdatePolicy)
+		backupAdmin.Get("/files", c.BackupHandler.ListFiles)
+		backupAdmin.Post("/run", c.BackupHandler.RunNow)
+		backupAdmin.Post("/prune", c.BackupHandler.Prune)
+		backupAdmin.Delete("/files/:filename", c.BackupHandler.DeleteFile)
+	}
+
 	// Protected billing & quota endpoints
 	if c.BillingHandler != nil {
 		protected.Post("/billing/checkout", c.BillingHandler.CreateCheckout)

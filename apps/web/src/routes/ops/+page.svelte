@@ -19,6 +19,7 @@
   import DLQSection from "./components/DLQSection.svelte";
   import StaffSection from "./components/StaffSection.svelte";
   import RolesSection from "./components/RolesSection.svelte";
+  import BackupRetentionSection from "./BackupRetentionSection.svelte";
   import {
     rbacApi,
     type CustomRole,
@@ -33,10 +34,11 @@
     History,
     RefreshCw,
     PauseCircle,
-    Shield
+    Shield,
+    Database
   } from "lucide-svelte";
 
-  type TabType = "telemetry" | "tenants" | "financials" | "dlq" | "audit" | "staff" | "roles";
+  type TabType = "telemetry" | "tenants" | "financials" | "dlq" | "audit" | "staff" | "roles" | "backup";
   let activeTab = $state<TabType>("telemetry");
 
   let staffRole = $derived((userStore.current as any)?.staffRole || "support");
@@ -557,6 +559,16 @@
         Staff Custom Roles
       </button>
     {/if}
+
+    {#if canManageTech}
+      <button
+        onclick={() => handleTabChange("backup")}
+        class="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap {activeTab === 'backup' ? 'bg-zinc-900 text-teal-400 font-bold border border-zinc-700' : 'text-zinc-400 hover:text-zinc-200'}"
+      >
+        <Database class="w-3.5 h-3.5" />
+        Backup &amp; Retention
+      </button>
+    {/if}
   </div>
 
   {#if activeTab === "telemetry"}
@@ -603,6 +615,10 @@
       onReplayAll={handleReplayAllDLQ}
       onPurgeAll={handlePurgeAllDLQ}
     />
+  {/if}
+
+  {#if activeTab === "backup" && canManageTech}
+    <BackupRetentionSection />
   {/if}
 
   {#if activeTab === "audit"}

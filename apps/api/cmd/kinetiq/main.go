@@ -43,7 +43,7 @@ func main() {
 
 	switch os.Args[1] {
 	case "backup":
-		backup()
+		runBackupCmd(os.Args[2:])
 	case "restore":
 		if len(os.Args) < 3 {
 			fmt.Println("Usage: kinetiq restore <file>")
@@ -78,7 +78,7 @@ func main() {
 func printUsage() {
 	fmt.Println("Kinetiq Self-Hosted CLI")
 	fmt.Println("Usage:")
-	fmt.Println("  kinetiq backup")
+	fmt.Println("  kinetiq backup <run|prune|list> [--dir <path>] [--keep-days <N>] [--keep-count <M>]")
 	fmt.Println("  kinetiq restore <file>")
 	fmt.Println("  kinetiq import <posthog|mixpanel> <file> [--project-id <uuid>] [--dry-run]")
 	fmt.Println("  kinetiq retention <preview|run> [--project-id <uuid>]")
@@ -264,7 +264,7 @@ func runVacuum(args []string) {
 	fmt.Printf("Storage optimization completed successfully in %d ms\n", time.Since(start).Milliseconds())
 }
 
-func backup() {
+func legacyBackup() {
 	ts := time.Now().Format("20060102-150405")
 	out := fmt.Sprintf("kinetiq-backup-%s.tar.gz", ts)
 	f, err := os.Create(out)
