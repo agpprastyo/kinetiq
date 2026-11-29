@@ -56,6 +56,7 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+      target: api
     container_name: kinetiq-api
     restart: unless-stopped
     command: ["/app/kinetiq-api"]
@@ -79,6 +80,7 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+      target: worker
     container_name: kinetiq-worker
     restart: unless-stopped
     command: ["/app/kinetiq-worker"]
