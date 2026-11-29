@@ -91,7 +91,8 @@ services:
       target: api
     container_name: kinetiq-api
     restart: unless-stopped
-    entrypoint: ["/entrypoint-secrets.sh", "/app/kinetiq-api"]
+    # The image is distroless (no /bin/sh), so the binary reads
+    # /run/kinetiq-secrets/env itself instead of using a shell entrypoint.
     environment:
       PORT: 8080
       DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:-kinetiq_secure_password}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
@@ -103,7 +104,6 @@ services:
       RATE_LIMIT_BURST: 1000
     volumes:
       - kinetiq_secrets:/run/kinetiq-secrets:ro
-      - ./docker/entrypoint-secrets.sh:/entrypoint-secrets.sh:ro
     ports:
       - "8080:8080"
     depends_on:
@@ -123,7 +123,8 @@ services:
       target: worker
     container_name: kinetiq-worker
     restart: unless-stopped
-    entrypoint: ["/entrypoint-secrets.sh", "/app/kinetiq-worker"]
+    # The image is distroless (no /bin/sh), so the binary reads
+    # /run/kinetiq-secrets/env itself instead of using a shell entrypoint.
     environment:
       DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:-kinetiq_secure_password}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
       REDIS_URL: "redis://kinetiq-redis:6379"
@@ -133,7 +134,6 @@ services:
       WORKER_FLUSH_INTERVAL: 1s
     volumes:
       - kinetiq_secrets:/run/kinetiq-secrets:ro
-      - ./docker/entrypoint-secrets.sh:/entrypoint-secrets.sh:ro
     depends_on:
       kinetiq-db:
         condition: service_healthy
