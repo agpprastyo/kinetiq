@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"log"
 	"log/slog"
 	"net/http"
@@ -17,6 +18,12 @@ import (
 )
 
 func main() {
+	healthcheck := flag.Bool("healthcheck", false, "run healthcheck against local worker /healthz endpoint")
+	flag.Parse()
+	if *healthcheck {
+		os.Exit(runHealthcheck())
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

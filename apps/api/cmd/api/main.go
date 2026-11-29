@@ -4,13 +4,13 @@ import (
 	"context"
 	"flag"
 	"log"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"kinetiq/internal/app"
+	"kinetiq/internal/healthprobe"
 )
 
 func main() {
@@ -56,18 +56,5 @@ func main() {
 }
 
 func runHealthcheck() int {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
-	client := &http.Client{Timeout: 2 * time.Second}
-	resp, err := client.Get("http://127.0.0.1:" + port + "/readyz")
-	if err != nil {
-		return 1
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return 1
-	}
-	return 0
+	return healthprobe.Run("PORT", "8080", "/readyz")
 }
