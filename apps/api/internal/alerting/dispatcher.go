@@ -70,7 +70,6 @@ func (d *Dispatcher) Dispatch(ctx context.Context, webhookURL, secret string, pa
 		mac.Write(payload)
 		signature := hex.EncodeToString(mac.Sum(nil))
 		req.Header.Set("X-Kinetiq-Signature", signature)
-		req.Header.Set("X-Kinetiq-Signature", signature)
 	}
 
 	resp, err := d.client.Do(req)
@@ -116,6 +115,30 @@ func (d *Dispatcher) DispatchRule(ctx context.Context, rule AlertRule, payload D
 	}
 }
 
+func (d *Dispatcher) postJSON(ctx context.Context, targetURL string, payloadObj interface{}, label string) error {
+	body, err := json.Marshal(payloadObj)
+	if err != nil {
+		return err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := d.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("%s returned HTTP %d", label, resp.StatusCode)
+	}
+	return nil
+}
+
 func (d *Dispatcher) dispatchSlack(ctx context.Context, webhookURL string, payload DispatchPayload) error {
 	tag := "🚨 *[Kinetiq Alert Triggered]*"
 	if payload.IsTest {
@@ -138,27 +161,7 @@ func (d *Dispatcher) dispatchSlack(ctx context.Context, webhookURL string, paylo
 		},
 	}
 
-	body, err := json.Marshal(slackBody)
-	if err != nil {
-		return err
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := d.client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("slack webhook returned HTTP %d", resp.StatusCode)
-	}
-	return nil
+	return d.postJSON(ctx, webhookURL, slackBody, "slack webhook")
 }
 
 func (d *Dispatcher) dispatchDiscord(ctx context.Context, webhookURL string, payload DispatchPayload) error {
@@ -183,27 +186,7 @@ func (d *Dispatcher) dispatchDiscord(ctx context.Context, webhookURL string, pay
 		},
 	}
 
-	body, err := json.Marshal(discordBody)
-	if err != nil {
-		return err
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := d.client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("discord webhook returned HTTP %d", resp.StatusCode)
-	}
-	return nil
+	return d.postJSON(ctx, webhookURL, discordBody, "discord webhook")
 }
 
 func (d *Dispatcher) dispatchTelegram(ctx context.Context, apiURLOrToken, chatID string, payload DispatchPayload) error {
@@ -228,27 +211,11 @@ func (d *Dispatcher) dispatchTelegram(ctx context.Context, apiURLOrToken, chatID
 		"parse_mode": "Markdown",
 	}
 
-	body, err := json.Marshal(tgBody)
-	if err != nil {
-		return err
-	}
+	return d.postJSON(ctx, targetURL, tgBody, "telegram")
+}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := d.client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("telegram returned HTTP %d", resp.StatusCode)
-	}
-	return nil
+func sanitizeSMTPHeader(s string) string {
+	return strings.NewReplacer("\r", "", "\n", "").Replace(s)
 }
 
 func (d *Dispatcher) dispatchSMTP(ctx context.Context, rule AlertRule, payload DispatchPayload) error {
@@ -290,11 +257,13 @@ func (d *Dispatcher) dispatchSMTP(ctx context.Context, rule AlertRule, payload D
 		tag = "[Kinetiq Alert Recovered]"
 	}
 
-	subject := fmt.Sprintf("%s %s", tag, payload.RuleName)
+	subject := sanitizeSMTPHeader(fmt.Sprintf("%s %s", tag, payload.RuleName))
+	fromHeader := sanitizeSMTPHeader(from)
+	toHeader := sanitizeSMTPHeader(to)
 	body := fmt.Sprintf(
 		"From: %s\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n"+
 			"Rule: %s\r\nEvent: %s\r\nCondition: %s\r\nThreshold: %d in %d minutes\r\nCurrent Count: %d\r\nTriggered At: %s\r\n",
-		from, to, subject,
+		fromHeader, toHeader, subject,
 		payload.RuleName, payload.EventName, payload.Condition, payload.ThresholdCount, payload.WindowMinutes, payload.CurrentCount, payload.TriggeredAt,
 	)
 
