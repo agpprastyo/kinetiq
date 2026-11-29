@@ -9,16 +9,15 @@ RUN go mod download
 
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/kinetiq-api ./cmd/api && \
-    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/kinetiq-worker ./cmd/worker && \
-    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/kinetiq ./cmd/kinetiq
+    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /out/kinetiq-worker ./cmd/worker
 
-FROM alpine:3.20
+FROM gcr.io/distroless/static-debian12:nonroot AS worker
 WORKDIR /app
-RUN apk add --no-cache ca-certificates tzdata
-
-COPY --from=builder /out/kinetiq-api /app/kinetiq-api
 COPY --from=builder /out/kinetiq-worker /app/kinetiq-worker
-COPY --from=builder /out/kinetiq /app/kinetiq
+CMD ["/app/kinetiq-worker"]
 
+FROM gcr.io/distroless/static-debian12:nonroot AS api
+WORKDIR /app
+COPY --from=builder /out/kinetiq-api /app/kinetiq-api
 EXPOSE 8080
 CMD ["/app/kinetiq-api"]
