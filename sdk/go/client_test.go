@@ -29,7 +29,7 @@ func TestClient_BatchSizeFlush(t *testing.T) {
 	var received [][]Event
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != defaultBatchPath {
+		if r.URL.Path != "/api/v1/ingest" {
 			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
 		if got := r.Header.Get("Authorization"); got != "Bearer kq_test_key" {
@@ -60,7 +60,7 @@ func TestClient_BatchSizeFlush(t *testing.T) {
 
 	ctx := context.Background()
 	for i := 0; i < 3; i++ {
-		if err := c.Track(ctx, Event{Name: "page_view", UserID: "u1"}); err != nil {
+		if err := c.Track(ctx, Event{EventName: "page_view", DistinctID: "u1"}); err != nil {
 			t.Fatalf("Track %d: %v", i, err)
 		}
 	}
@@ -73,6 +73,14 @@ func TestClient_BatchSizeFlush(t *testing.T) {
 	defer mu.Unlock()
 	if len(received) != 1 || len(received[0]) != 3 {
 		t.Fatalf("expected 1 batch of 3 events, got %+v", received)
+	}
+	for i, ev := range received[0] {
+		if ev.EventID == "" {
+			t.Errorf("event %d missing auto-generated EventID", i)
+		}
+		if ev.OccurredAt == nil || ev.OccurredAt.IsZero() {
+			t.Errorf("event %d missing OccurredAt", i)
+		}
 	}
 }
 
@@ -97,7 +105,7 @@ func TestClient_FlushInterval(t *testing.T) {
 	}
 	defer c.Close(context.Background())
 
-	if err := c.Track(context.Background(), Event{Name: "signup"}); err != nil {
+	if err := c.Track(context.Background(), Event{EventName: "signup"}); err != nil {
 		t.Fatalf("Track: %v", err)
 	}
 
@@ -141,7 +149,7 @@ func TestClient_RetryOnTransientErrors(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	if err := c.Track(ctx, Event{Name: "purchase"}); err != nil {
+	if err := c.Track(ctx, Event{EventName: "purchase"}); err != nil {
 		t.Fatalf("Track: %v", err)
 	}
 	if err := c.Flush(ctx); err != nil {
@@ -183,7 +191,7 @@ func TestClient_NoRetryOn400(t *testing.T) {
 	defer c.Close(context.Background())
 
 	ctx := context.Background()
-	_ = c.Track(ctx, Event{Name: "bad_event"})
+	_ = c.Track(ctx, Event{EventName: "bad_event"})
 	if err := c.Flush(ctx); err == nil {
 		t.Fatalf("expected error on 400 response, got nil")
 	}
@@ -201,10 +209,7 @@ func TestClient_QueueOverflow(t *testing.T) {
 		<-blockCh
 		w.WriteHeader(http.StatusOK)
 	}))
-	defer func() {
-		close(blockCh)
-		srv.Close()
-	}()
+	defer srv.Close()
 
 	var dropped atomic.Int32
 	c, err := NewClient(Config{
@@ -221,11 +226,12 @@ func TestClient_QueueOverflow(t *testing.T) {
 		t.Fatalf("NewClient: %v", err)
 	}
 	defer c.Close(context.Background())
+	defer close(blockCh)
 
 	ctx := context.Background()
 	var errFullCount int
 	for i := 0; i < 10; i++ {
-		if err := c.Track(ctx, Event{Name: "flood"}); errors.Is(err, ErrQueueFull) {
+		if err := c.Track(ctx, Event{EventName: "flood"}); errors.Is(err, ErrQueueFull) {
 			errFullCount++
 		}
 	}
@@ -252,7 +258,7 @@ func TestClient_CloseRejectsNewEvents(t *testing.T) {
 	if err := c.Close(ctx); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
-	if err := c.Track(ctx, Event{Name: "after_close"}); !errors.Is(err, ErrClientClosed) {
+	if err := c.Track(ctx, Event{EventName: "after_close"}); !errors.Is(err, ErrClientClosed) {
 		t.Fatalf("expected ErrClientClosed, got %v", err)
 	}
 	if err := c.Flush(ctx); !errors.Is(err, ErrClientClosed) {
@@ -292,7 +298,7 @@ func TestClient_ConcurrentTrack(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for i := 0; i < eventsPerGoroutine; i++ {
-				if err := c.Track(context.Background(), Event{Name: "concurrent_event"}); err != nil {
+				if err := c.Track(context.Background(), Event{EventName: "concurrent_event"}); err != nil {
 					t.Errorf("Track: %v", err)
 				}
 			}
