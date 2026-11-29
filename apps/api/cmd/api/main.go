@@ -56,9 +56,5 @@ func main() {
 }
 
 func runHealthcheck() int {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
-	}
-	return healthprobe.Probe("http://127.0.0.1:"+port+"/readyz", healthprobe.DefaultTimeout)
+	return healthprobe.Run("PORT", "8080", "/readyz")
 }
