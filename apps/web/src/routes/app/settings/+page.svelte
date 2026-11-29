@@ -22,6 +22,7 @@
   import Button from "$lib/components/ui/Button.svelte";
   import Badge from "$lib/components/ui/Badge.svelte";
   import WorkspaceRolesSection from "./WorkspaceRolesSection.svelte";
+  import BackupRetentionSection from "./BackupRetentionSection.svelte";
   import {
     Building2,
     Users,
@@ -43,7 +44,7 @@
     Code
   } from "lucide-svelte";
 
-  type SectionType = "team" | "roles" | "general";
+  type SectionType = "team" | "roles" | "general" | "backup";
   let activeSection = $state<SectionType>("team");
 
   let workspace = $state<WorkspaceInfo | null>(null);
@@ -336,6 +337,13 @@
       >
         <CreditCard class="w-3.5 h-3.5" />
         Organization
+      </button>
+      <button
+        type="button"
+        onclick={() => (activeSection = "backup")}
+        class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 {activeSection === 'backup' ? 'bg-[var(--brand-primary)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+      >
+        Backup &amp; Retention
       </button>
     </div>
   </div>
@@ -665,6 +673,8 @@
             onSaveRole={handleSaveWorkspaceRole}
             onDeleteRole={handleDeleteWorkspaceRole}
           />
+        {:else if activeSection === "backup"}
+          <BackupRetentionSection />
         {:else if activeSection === "general"}
           <!-- WORKSPACE GENERAL SETTINGS -->
           <Card>
