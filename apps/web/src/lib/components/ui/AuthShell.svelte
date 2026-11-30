@@ -319,7 +319,7 @@ await kinetiq.track('checkout.completed', {
               <div class="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-between">
                 <div>
                   <div class="text-xs font-semibold text-[var(--text-primary)]">Privacy-First & Self-Hostable</div>
-                  <div class="text-[11px] text-[var(--text-muted)]">Run on Kinetiq Cloud or host on your own server</div>
+                  <div class="text-[11px] text-[var(--text-muted)]">Host Kinetiq on your own server with full data ownership</div>
                 </div>
                 <span class="text-[11px] font-mono text-[var(--text-secondary)]">Open Source</span>
               </div>
@@ -330,7 +330,7 @@ await kinetiq.track('checkout.completed', {
         <!-- Bottom Metadata -->
         <div class="pt-5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
           <span>2-Step Verification Ready</span>
-          <span>Cloud & Self-Hosted</span>
+          <span>Self-Hosted CE</span>
         </div>
       </div>
     </div>
