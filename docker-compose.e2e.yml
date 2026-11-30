@@ -43,7 +43,7 @@ services:
     ports:
       - "${E2E_AUTH_PORT:-3001}:3001"
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:3001/healthz || exit 1"]
+      test: ["CMD", "/app/kinetiq-auth", "--healthcheck"]
       interval: 3s
       timeout: 3s
       retries: 10
