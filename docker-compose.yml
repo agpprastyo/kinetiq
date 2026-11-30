@@ -58,6 +58,8 @@ services:
     env_file:
       - ./docker/secrets/env
     environment:
+      PORT: 3001
+      AUTH_PORT: 3001
       DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:-kinetiq_secure_password}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
       AUTH_BASE_URL: ${AUTH_BASE_URL:-http://localhost:3001}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
