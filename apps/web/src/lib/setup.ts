@@ -1,4 +1,4 @@
-const AUTH_BASE_URL = import.meta.env.VITE_AUTH_URL || "http://localhost:3001";
+const AUTH_BASE_URL = import.meta.env.VITE_AUTH_URL ?? "http://localhost:3001";
 
 export interface SetupPayload {
   name: string;

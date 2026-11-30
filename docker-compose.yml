@@ -127,6 +127,9 @@ services:
     build:
       context: ./apps/web
       dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080/api/v1}
+        VITE_AUTH_URL: ${VITE_AUTH_URL:-}
     container_name: kinetiq-web
     restart: unless-stopped
     ports:
