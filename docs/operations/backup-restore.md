@@ -71,3 +71,43 @@ docker compose exec -T postgres pg_dump -U kinetiq -Fc kinetiq > kinetiq_backup.
 # Restore
 cat kinetiq_backup.dump | docker compose exec -T postgres pg_restore -U kinetiq -d kinetiq --clean --if-exists
 ```
+
+---
+
+## 4. `kinetiq backup` CLI & Automated Retention UI/API
+
+Kinetiq also includes built-in CLI subcommands and an admin API/UI for scheduled `.sql.gz` backups and retention management.
+
+### Configuration
+
+Set `KINETIQ_BACKUP_DIR` (defaults to `./backups`) to control where timestamped `.sql.gz` archives and `backup-policy.json` are stored.
+
+### CLI Usage
+
+```bash
+# Run a manual backup (creates kinetiq-pg-YYYYMMDD-HHMMSS.sql.gz + SHA-256)
+kinetiq backup run --dir /var/backups/kinetiq --keep-days 14 --keep-count 10
+
+# Prune old backups according to retention policy
+kinetiq backup prune --dir /var/backups/kinetiq --keep-days 14 --keep-count 10
+
+# List existing backups
+kinetiq backup list --dir /var/backups/kinetiq
+```
+
+### Restore a `.sql.gz` Archive
+
+```bash
+gunzip -c /var/backups/kinetiq/kinetiq-pg-20261129-020000.sql.gz | psql "$DATABASE_URL"
+```
+
+### Admin API & UI
+
+- **UI**: Configure schedule (`daily`, `weekly`, or 5-field cron), `retentionDays`, `retentionCount`, trigger **Backup Now**, or prune/delete backups from **Settings** (`/app/settings`).
+- **API Endpoints** (admin-protected):
+  - `GET /api/v1/admin/backup/policy` — read current backup & retention policy
+  - `PUT /api/v1/admin/backup/policy` — update schedule and retention settings
+  - `GET /api/v1/admin/backup/files` — list `.sql.gz` backups with size, timestamp, and SHA-256
+  - `POST /api/v1/admin/backup/run` — trigger an immediate backup
+  - `POST /api/v1/admin/backup/prune` — apply retention policy immediately
+  - `DELETE /api/v1/admin/backup/files/:filename` — delete a specific backup archive
