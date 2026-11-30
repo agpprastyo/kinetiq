@@ -10,7 +10,7 @@ ARG VITE_AUTH_URL
 ENV VITE_API_URL=$VITE_API_URL VITE_AUTH_URL=$VITE_AUTH_URL
 RUN bun run build
 
-FROM nginx:alpine-slim
+FROM nginxinc/nginx-unprivileged:alpine-slim
 COPY --from=build /app/build /usr/share/nginx/html
 RUN printf 'server {\n\
     listen 5173;\n\
