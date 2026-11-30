@@ -130,7 +130,7 @@ services:
     container_name: kinetiq-web
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "${WEB_PORT:-3000}:5173"
     environment:
       PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8080}
       PUBLIC_AUTH_URL: ${PUBLIC_AUTH_URL:-http://localhost:3001}
