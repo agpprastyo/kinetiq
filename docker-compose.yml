@@ -49,8 +49,8 @@ services:
 
   kinetiq-auth:
     build:
-      context: .
-      dockerfile: apps/auth/Dockerfile
+      context: ./apps/auth
+      dockerfile: Dockerfile
     container_name: kinetiq-auth
     restart: unless-stopped
     # Secrets are generated on the host by scripts/generate-secrets.sh and injected
@@ -71,8 +71,8 @@ services:
 
   kinetiq-api:
     build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+      context: ./apps/api
+      dockerfile: Dockerfile
       target: api
     container_name: kinetiq-api
     restart: unless-stopped
@@ -100,8 +100,8 @@ services:
 
   kinetiq-worker:
     build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+      context: ./apps/api
+      dockerfile: Dockerfile
       target: worker
     container_name: kinetiq-worker
     restart: unless-stopped
@@ -125,8 +125,8 @@ services:
 
   kinetiq-web:
     build:
-      context: .
-      dockerfile: apps/web/Dockerfile
+      context: ./apps/web
+      dockerfile: Dockerfile
     container_name: kinetiq-web
     restart: unless-stopped
     ports:
