@@ -13,7 +13,7 @@ RUN bun run build
 FROM nginxinc/nginx-unprivileged:alpine-slim
 COPY --from=build /app/build /usr/share/nginx/html
 RUN printf 'server {\n\
-    listen 5173;\n\
+    listen 3000;\n\
     server_name _;\n\
     root /usr/share/nginx/html;\n\
     index index.html;\n\
@@ -21,5 +21,5 @@ RUN printf 'server {\n\
         try_files $uri $uri/ /index.html;\n\
     }\n\
 }\n' > /etc/nginx/conf.d/default.conf
-EXPOSE 5173
+EXPOSE 3000
 CMD ["nginx", "-g", "daemon off;"]

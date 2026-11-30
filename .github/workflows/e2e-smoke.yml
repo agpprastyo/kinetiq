@@ -67,7 +67,7 @@ jobs:
         if: steps.filter.outputs.has_code_changes == 'true'
         run: |
           curl -fsS http://localhost:18080/healthz
-          curl -fsS http://localhost:5173 >/dev/null
+          curl -fsS http://localhost:3000 >/dev/null
           echo "Smoke test passed"
 
       - name: Teardown
