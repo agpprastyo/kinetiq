@@ -5,7 +5,9 @@ import {
   adminClient,
 } from "better-auth/client/plugins";
 
-const AUTH_BASE_URL = import.meta.env.VITE_AUTH_URL || "http://localhost:3001";
+const AUTH_BASE_URL =
+  import.meta.env.VITE_AUTH_URL ??
+  (typeof window !== "undefined" ? window.location.origin : "http://localhost:3001");
 
 export const authClient = createAuthClient({
   baseURL: AUTH_BASE_URL,

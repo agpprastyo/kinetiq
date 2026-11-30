@@ -39,7 +39,7 @@
       }
     } catch (err: any) {
       if (/failed to fetch|networkerror|err_connection_refused/i.test(err?.message || "")) {
-        error = "Auth service is currently unreachable (port 3001). Please check if backend is running.";
+        error = "Authentication service is currently unavailable. Please try again in a moment.";
       } else {
         error = "Unable to create account right now. Please try again.";
       }
