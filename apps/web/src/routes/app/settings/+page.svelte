@@ -281,10 +281,6 @@
   }
 
 
-  const quotaPct = $derived.by(() => {
-    if (!workspace || !workspace.monthlyEventQuota) return 0;
-    return Math.min(100, (workspace.usedEventsThisMonth / workspace.monthlyEventQuota) * 100);
-  });
 </script>
 
 <svelte:head>
@@ -716,24 +712,6 @@
                 </div>
               </div>
 
-              <!-- Monthly Event Quota Usage Bar -->
-              <div class="p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] space-y-2.5">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-bold text-[var(--text-primary)]">Combined Workspace Monthly Event Quota</span>
-                  <span class="font-mono font-bold text-[var(--brand-primary)]">
-                    {workspace.usedEventsThisMonth.toLocaleString()} / {workspace.monthlyEventQuota.toLocaleString()} events ({quotaPct.toFixed(1)}%)
-                  </span>
-                </div>
-                <div class="w-full h-2.5 rounded-full bg-[var(--border-subtle)] overflow-hidden">
-                  <div
-                    class="h-full rounded-full bg-[var(--brand-primary)] transition-all duration-300"
-                    style="width: {Math.max(2, quotaPct)}%"
-                  ></div>
-                </div>
-                <p class="text-[11px] text-[var(--text-muted)]">
-                  Aggregates ingested events across all {projects.length} project(s) in this Workspace.
-                </p>
-              </div>
 
               <div class="flex justify-end">
                 <Button type="submit" variant="primary" size="md" loading={savingWorkspace}>

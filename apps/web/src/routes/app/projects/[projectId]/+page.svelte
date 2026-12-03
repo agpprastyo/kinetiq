@@ -12,7 +12,6 @@
     type FunnelData,
     type BreakdownItem,
     type ProjectApiKey,
-    type ProjectQuota,
     type ProjectInsight,
     type CreateInsightPayload,
     type WeeklyDigestReport,
@@ -66,7 +65,6 @@
   let volume = $state<VolumeData | null>(null);
   let funnel = $state<FunnelData | null>(null);
   let breakdown = $state<BreakdownItem[]>([]);
-  let quota = $state<ProjectQuota | null>(null);
   let retention = $state<any>(null);
   let retentionLoading = $state(false);
 
@@ -212,13 +210,12 @@
     const { from, to } = getDateRange(selectedRange);
 
     try {
-      const [projData, keysData, sumData, topData, volData, quotaData] = await Promise.all([
+      const [projData, keysData, sumData, topData, volData] = await Promise.all([
         api.getProject(projectId, signal),
         api.listApiKeys(projectId, signal).catch(() => []),
         api.getSummary(projectId, from, to, signal, queryExtras).catch(fail("summary", { total_events: 0, unique_distinct_ids: 0 })),
         api.getTopEvents(projectId, from, to, 10, signal, queryExtras).catch(fail("top", [])),
         api.getVolume(projectId, from, to, selectedRange === "1h" ? "minute" : "hour", signal, queryExtras).catch(fail("volume", { interval: "hour", points: [] })),
-        api.getProjectQuota(projectId, signal).catch(() => null),
       ]);
 
       if (signal.aborted) return;
@@ -227,7 +224,6 @@
       project = projData;
       apiKeys = keysData || [];
       summary = sumData;
-      quota = quotaData;
       topEvents = Array.isArray(topData)
         ? topData
         : topData && Array.isArray((topData as any).items)
@@ -572,32 +568,6 @@
     </div>
   {/if}
 
-  <!-- Monthly Event Quota Warning / Exceeded Alerts -->
-  {#if quota && quota.usage_pct >= 100}
-    <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-medium text-rose-600 dark:text-rose-400 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
-      <div class="flex items-center gap-2.5">
-        <AlertTriangle class="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-        <span>
-          <strong>Kuota Ingestion Bulanan Habis (100%):</strong> Anda telah menggunakan {quota.used_this_month.toLocaleString()} / {quota.monthly_limit.toLocaleString()} event. Ingest event baru sedang ditolak dengan HTTP 429.
-        </span>
-      </div>
-      <a href="/app/settings" class="shrink-0">
-        <Button variant="danger" size="sm">Upgrade Kuota Sekarang</Button>
-      </a>
-    </div>
-  {:else if quota && quota.usage_pct >= 80}
-    <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs font-medium text-amber-700 dark:text-amber-400 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
-      <div class="flex items-center gap-2.5">
-        <AlertTriangle class="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
-        <span>
-          <strong>Peringatan Kuota ({quota.usage_pct.toFixed(1)}% Digunakan):</strong> Anda telah mencapai {quota.used_this_month.toLocaleString()} dari {quota.monthly_limit.toLocaleString()} event bulanan paket {quota.plan.toUpperCase()}.
-        </span>
-      </div>
-      <a href="/app/settings" class="shrink-0">
-        <Button variant="secondary" size="sm">Tingkatkan Paket</Button>
-      </a>
-    </div>
-  {/if}
 
   {#if !loading && (summary?.total_events === 0 || firstEventDetected)}
     <!-- Real-time Onboarding Connection Detector Card -->
