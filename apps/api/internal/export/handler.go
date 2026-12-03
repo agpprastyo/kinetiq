@@ -19,11 +19,14 @@ import (
 	"kinetiq/internal/webhook"
 )
 
+type WorkspaceStorageProvider func() (StorageConfig, bool)
+
 type Handler struct {
-	pool           *pgxpool.Pool
-	projectService project.Service
-	storageDriver  StorageDriver
-	logger         *slog.Logger
+	pool                     *pgxpool.Pool
+	projectService           project.Service
+	storageDriver            StorageDriver
+	workspaceStorageProvider WorkspaceStorageProvider
+	logger                   *slog.Logger
 }
 
 func NewHandler(pool *pgxpool.Pool, projectService project.Service, logger *slog.Logger) *Handler {
@@ -37,6 +40,10 @@ func NewHandler(pool *pgxpool.Pool, projectService project.Service, logger *slog
 
 func (h *Handler) SetStorageDriver(driver StorageDriver) {
 	h.storageDriver = driver
+}
+
+func (h *Handler) SetWorkspaceStorageProvider(provider WorkspaceStorageProvider) {
+	h.workspaceStorageProvider = provider
 }
 
 func (h *Handler) ExportEvents(c *fiber.Ctx) error {
@@ -174,15 +181,44 @@ func (h *Handler) GetStorageSync(c *fiber.Ctx) error {
 		&syncCfg.IsEnabled, &syncCfg.LastSyncAt, &syncCfg.LastSyncStatus, &syncCfg.LastErrorMessage,
 		&syncCfg.CreatedAt, &syncCfg.UpdatedAt,
 	)
+	workspaceConfigured := false
+	if h.workspaceStorageProvider != nil {
+		_, workspaceConfigured = h.workspaceStorageProvider()
+	}
+
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return response.Success(c, fiber.StatusOK, nil)
+			return response.Success(c, fiber.StatusOK, fiber.Map{
+				"is_enabled":                   false,
+				"frequency":                    "daily",
+				"workspace_storage_configured": workspaceConfigured,
+			})
 		}
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to query storage sync")
 	}
 
 	// Always mask secret_access_key
-	return response.Success(c, fiber.StatusOK, SerializeSyncResponse(syncCfg))
+	resp := SerializeSyncResponse(syncCfg)
+	respMap := map[string]any{
+		"id":                           resp.ID,
+		"project_id":                   resp.ProjectID,
+		"provider":                     resp.Provider,
+		"bucket_name":                  resp.BucketName,
+		"endpoint_url":                 resp.EndpointURL,
+		"region":                       resp.Region,
+		"access_key_id":                resp.AccessKeyID,
+		"secret_access_key":            resp.SecretAccessKey,
+		"prefix_path":                  resp.PrefixPath,
+		"frequency":                    resp.Frequency,
+		"is_enabled":                   resp.IsEnabled,
+		"last_sync_at":                 resp.LastSyncAt,
+		"last_sync_status":             resp.LastSyncStatus,
+		"last_error_message":           resp.LastErrorMessage,
+		"created_at":                   resp.CreatedAt,
+		"updated_at":                   resp.UpdatedAt,
+		"workspace_storage_configured": workspaceConfigured,
+	}
+	return response.Success(c, fiber.StatusOK, respMap)
 }
 
 type UpdateStorageSyncRequest struct {
@@ -236,9 +272,6 @@ func (h *Handler) PutStorageSync(c *fiber.Ctx) error {
 	if req.PrefixPath == "" {
 		req.PrefixPath = "kinetiq-events"
 	}
-	if req.BucketName == "" || req.AccessKeyID == "" {
-		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "bucket_name and access_key_id are required")
-	}
 
 	// Fetch existing to preserve secret if user didn't change it (e.g. sent masked or empty)
 	var existingSecret string
@@ -247,9 +280,6 @@ func (h *Handler) PutStorageSync(c *fiber.Ctx) error {
 	secretToSave := req.SecretAccessKey
 	if secretToSave == "" || secretToSave == "********" {
 		secretToSave = existingSecret
-	}
-	if secretToSave == "" {
-		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "secret_access_key is required")
 	}
 
 	var syncCfg ProjectStorageSync

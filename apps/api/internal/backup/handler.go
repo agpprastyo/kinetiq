@@ -10,12 +10,18 @@ import (
 
 // Handler exposes HTTP endpoints for backup policy, listing, manual run, and pruning.
 type Handler struct {
-	service *Service
+	service       *Service
+	storageTester StorageTester
 }
 
 // NewHandler creates a new backup HTTP handler.
 func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
+}
+
+// SetStorageTester sets the callback used to test S3/R2/GCS/MinIO storage connectivity.
+func (h *Handler) SetStorageTester(tester StorageTester) {
+	h.storageTester = tester
 }
 
 // GetPolicy handles GET /api/v1/admin/backup/policy.
@@ -90,4 +96,60 @@ func (h *Handler) DeleteFile(c *fiber.Ctx) error {
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 	return c.SendStatus(http.StatusNoContent)
+}
+
+// GetStorageConfig handles GET /api/v1/admin/storage.
+func (h *Handler) GetStorageConfig(c *fiber.Ctx) error {
+	cfg, err := h.service.GetStorageConfig()
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(cfg)
+}
+
+// UpdateStorageConfig handles PUT /api/v1/admin/storage.
+func (h *Handler) UpdateStorageConfig(c *fiber.Ctx) error {
+	var cfg StorageConfig
+	if err := c.BodyParser(&cfg); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid request body"})
+	}
+	saved, err := h.service.SaveStorageConfig(cfg)
+	if err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(saved)
+}
+
+// TestStorageConfig handles POST /api/v1/admin/storage/test.
+func (h *Handler) TestStorageConfig(c *fiber.Ctx) error {
+	var cfg StorageConfig
+	_ = c.BodyParser(&cfg)
+
+	if err := validateStorageEndpointURL(cfg.EndpointURL); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	if cfg.SecretAccessKey == "" || cfg.SecretAccessKey == "********" {
+		existing, err := h.service.GetRawStorageConfig()
+		if err == nil {
+			cfg.SecretAccessKey = existing.SecretAccessKey
+		}
+	}
+
+	if cfg.BucketName == "" || cfg.AccessKeyID == "" || cfg.SecretAccessKey == "" {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "bucket_name, access_key_id, and secret_access_key are required to test connection"})
+	}
+
+	if h.storageTester == nil {
+		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{"error": "storage tester not configured"})
+	}
+
+	if err := h.storageTester(c.UserContext(), cfg); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	return c.JSON(fiber.Map{
+		"success": true,
+		"message": "Connection to cloud storage bucket verified successfully",
+	})
 }

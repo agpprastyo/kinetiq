@@ -30,6 +30,30 @@
     retentionCount: 10,
     backupDir: "./backups",
   });
+  interface WorkspaceStorageConfig {
+    provider: "s3" | "r2" | "gcs" | "minio";
+    bucket_name: string;
+    endpoint_url: string;
+    region: string;
+    access_key_id: string;
+    secret_access_key: string;
+    prefix_path: string;
+    configured?: boolean;
+  }
+
+  let storage = $state<WorkspaceStorageConfig>({
+    provider: "s3",
+    bucket_name: "",
+    endpoint_url: "",
+    region: "us-east-1",
+    access_key_id: "",
+    secret_access_key: "",
+    prefix_path: "kinetiq",
+    configured: false,
+  });
+  let savingStorage = $state(false);
+  let testingStorage = $state(false);
+
   let files = $state<BackupFile[]>([]);
   let loading = $state(true);
   let saving = $state(false);
@@ -39,9 +63,10 @@
   async function loadData() {
     loading = true;
     try {
-      const [polRes, filesRes] = await Promise.all([
+      const [polRes, filesRes, storageRes] = await Promise.all([
         fetch("/api/v1/admin/backup/policy", { credentials: "include" }),
         fetch("/api/v1/admin/backup/files", { credentials: "include" }),
+        fetch("/api/v1/admin/storage", { credentials: "include" }),
       ]);
       if (polRes.ok) {
         policy = await polRes.json();
@@ -50,10 +75,72 @@
         const data = await filesRes.json();
         files = data.items ?? [];
       }
+      if (storageRes.ok) {
+        const s = await storageRes.json();
+        if (s) {
+          storage = {
+            provider: s.provider || "s3",
+            bucket_name: s.bucket_name || "",
+            endpoint_url: s.endpoint_url || "",
+            region: s.region || "us-east-1",
+            access_key_id: s.access_key_id || "",
+            secret_access_key: s.secret_access_key || "",
+            prefix_path: s.prefix_path || "kinetiq",
+            configured: Boolean(s.configured),
+          };
+        }
+      }
     } catch {
       feedback = { type: "error", message: "Failed to load backup settings" };
     } finally {
       loading = false;
+    }
+  }
+
+  async function saveStorageConfig(e: Event) {
+    e.preventDefault();
+    savingStorage = true;
+    feedback = null;
+    try {
+      const res = await fetch("/api/v1/admin/storage", {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(storage),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to save storage configuration");
+      }
+      storage = await res.json();
+      feedback = { type: "success", message: "Workspace object storage configuration saved" };
+    } catch (err: any) {
+      feedback = { type: "error", message: err.message || "Failed to save storage configuration" };
+    } finally {
+      savingStorage = false;
+    }
+  }
+
+  async function testStorageConfig() {
+    testingStorage = true;
+    feedback = null;
+    try {
+      const res = await fetch("/api/v1/admin/storage/test", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(storage),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Storage connection test failed");
+      }
+      const data = await res.json();
+      feedback = { type: "success", message: data.message || "Storage connection verified" };
+    } catch (err: any) {
+      feedback = { type: "error", message: err.message || "Storage connection test failed" };
+    } finally {
+      testingStorage = false;
     }
   }
 
@@ -288,5 +375,112 @@
         </table>
       </div>
     {/if}
+  </Card>
+
+  <Card class="p-6 space-y-5">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <div>
+        <h3 class="text-base font-semibold text-[var(--text-primary)]">Object Storage (S3 / R2 / GCS / MinIO)</h3>
+        <p class="text-xs text-[var(--text-secondary)]">
+          Shared workspace storage credentials used by both Postgres backups and project event exports.
+        </p>
+      </div>
+      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium {storage.configured ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]'}">
+        {storage.configured ? "Configured" : "Not configured"}
+      </span>
+    </div>
+
+    <form onsubmit={saveStorageConfig} class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="space-y-1">
+        <label for="wsStorageProvider" class="text-xs font-medium text-[var(--text-secondary)]">Storage Provider</label>
+        <select
+          id="wsStorageProvider"
+          bind:value={storage.provider}
+          class="w-full px-3 py-2 text-sm rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+        >
+          <option value="s3">Amazon S3</option>
+          <option value="r2">Cloudflare R2</option>
+          <option value="gcs">Google Cloud Storage (S3 API)</option>
+          <option value="minio">MinIO / Self-Hosted</option>
+        </select>
+      </div>
+
+      <div class="space-y-1">
+        <label for="wsStorageBucket" class="text-xs font-medium text-[var(--text-secondary)]">Bucket Name</label>
+        <input
+          id="wsStorageBucket"
+          type="text"
+          bind:value={storage.bucket_name}
+          placeholder="my-kinetiq-storage"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono"
+        />
+      </div>
+
+      <div class="space-y-1">
+        <label for="wsStorageRegion" class="text-xs font-medium text-[var(--text-secondary)]">Region</label>
+        <input
+          id="wsStorageRegion"
+          type="text"
+          bind:value={storage.region}
+          placeholder="us-east-1"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono"
+        />
+      </div>
+
+      <div class="space-y-1">
+        <label for="wsStorageEndpoint" class="text-xs font-medium text-[var(--text-secondary)]">
+          Custom Endpoint URL {storage.provider === "r2" || storage.provider === "minio" ? "(Required)" : "(Optional)"}
+        </label>
+        <input
+          id="wsStorageEndpoint"
+          type="text"
+          bind:value={storage.endpoint_url}
+          placeholder="https://<account-id>.r2.cloudflarestorage.com"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono"
+        />
+      </div>
+
+      <div class="space-y-1">
+        <label for="wsStorageAccessKey" class="text-xs font-medium text-[var(--text-secondary)]">Access Key ID</label>
+        <input
+          id="wsStorageAccessKey"
+          type="text"
+          bind:value={storage.access_key_id}
+          placeholder="AKIAIOSFODNN7EXAMPLE"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono"
+        />
+      </div>
+
+      <div class="space-y-1">
+        <label for="wsStorageSecretKey" class="text-xs font-medium text-[var(--text-secondary)]">Secret Access Key</label>
+        <input
+          id="wsStorageSecretKey"
+          type="password"
+          bind:value={storage.secret_access_key}
+          placeholder="••••••••••••••••••••••••"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono"
+        />
+      </div>
+
+      <div class="space-y-1 md:col-span-2">
+        <label for="wsStoragePrefix" class="text-xs font-medium text-[var(--text-secondary)]">Prefix Path</label>
+        <input
+          id="wsStoragePrefix"
+          type="text"
+          bind:value={storage.prefix_path}
+          placeholder="kinetiq"
+          class="w-full px-3 py-2 text-sm rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] font-mono"
+        />
+      </div>
+
+      <div class="md:col-span-2 flex flex-wrap gap-2 pt-2">
+        <Button type="button" variant="secondary" onclick={testStorageConfig} disabled={testingStorage}>
+          {testingStorage ? "Testing..." : "Test Connection"}
+        </Button>
+        <Button type="submit" variant="primary" disabled={savingStorage}>
+          {savingStorage ? "Saving..." : "Save Storage Config"}
+        </Button>
+      </div>
+    </form>
   </Card>
 </div>

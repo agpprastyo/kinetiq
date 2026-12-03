@@ -244,6 +244,11 @@ func SetupWithContainer(c *Container) *fiber.App {
 		backupAdmin.Post("/run", c.BackupHandler.RunNow)
 		backupAdmin.Post("/prune", c.BackupHandler.Prune)
 		backupAdmin.Delete("/files/:filename", c.BackupHandler.DeleteFile)
+
+		storageAdmin := protected.Group("/admin/storage", auth.RequirePlatformStaff("ops"))
+		storageAdmin.Get("/", c.BackupHandler.GetStorageConfig)
+		storageAdmin.Put("/", c.BackupHandler.UpdateStorageConfig)
+		storageAdmin.Post("/test", c.BackupHandler.TestStorageConfig)
 	}
 
 	// Protected billing & quota endpoints

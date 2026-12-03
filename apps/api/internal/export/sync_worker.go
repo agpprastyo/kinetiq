@@ -32,9 +32,15 @@ type ProjectStorageSync struct {
 }
 
 type SyncWorker struct {
-	pool   *pgxpool.Pool
-	driver StorageDriver
-	logger *slog.Logger
+	pool                     *pgxpool.Pool
+	driver                   StorageDriver
+	workspaceStorageProvider WorkspaceStorageProvider
+	logger                   *slog.Logger
+}
+
+// SetWorkspaceStorageProvider sets the workspace-level storage configuration provider.
+func (w *SyncWorker) SetWorkspaceStorageProvider(provider WorkspaceStorageProvider) {
+	w.workspaceStorageProvider = provider
 }
 
 func NewSyncWorker(pool *pgxpool.Pool, driver StorageDriver, logger *slog.Logger) *SyncWorker {
@@ -158,6 +164,11 @@ func (w *SyncWorker) ExecuteProjectSync(ctx context.Context, syncCfg ProjectStor
 		AccessKeyID:     syncCfg.AccessKeyID,
 		SecretAccessKey: syncCfg.SecretAccessKey,
 		PrefixPath:      syncCfg.PrefixPath,
+	}
+	if w.workspaceStorageProvider != nil {
+		if wsCfg, ok := w.workspaceStorageProvider(); ok {
+			storageCfg = wsCfg
+		}
 	}
 
 	if err := w.CompressAndUpload(ctx, storageCfg, key, eventLines); err != nil {
