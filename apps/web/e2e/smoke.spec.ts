@@ -70,7 +70,7 @@ test.describe.serial("Kinetiq E2E Smoke Suite", () => {
 			const configForm = page.getByTestId("setup-config");
 			await expect(configForm).toBeVisible();
 			await configForm.locator("#workspaceName").fill(WORKSPACE_NAME);
-			await configForm.getByRole("button", { type: "submit" }).click();
+			await configForm.getByRole("button", { name: /create instance/i }).click();
 
 			await page.waitForURL(/\/(app|login)/, { timeout: 20_000 });
 		}
