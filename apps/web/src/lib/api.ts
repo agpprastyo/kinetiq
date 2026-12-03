@@ -1179,6 +1179,7 @@ export interface ProjectStorageSync {
   prefix_path: string;
   frequency: "hourly" | "daily";
   is_enabled: boolean;
+  workspace_storage_configured?: boolean;
   last_sync_at?: string | null;
   last_sync_status?: "idle" | "syncing" | "success" | "failed";
   last_error_message?: string | null;

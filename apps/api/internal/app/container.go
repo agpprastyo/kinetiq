@@ -189,6 +189,33 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	backupDir := os.Getenv("KINETIQ_BACKUP_DIR")
 	backupService := backup.NewService(backupDir, cfg.DatabaseURL)
 	backupHandler := backup.NewHandler(backupService)
+	s3Driver := export.NewS3StorageDriver()
+	backupHandler.SetStorageTester(func(ctx context.Context, cfg backup.StorageConfig) error {
+		return s3Driver.TestConnection(ctx, export.StorageConfig{
+			Provider:        cfg.Provider,
+			BucketName:      cfg.BucketName,
+			EndpointURL:     cfg.EndpointURL,
+			Region:          cfg.Region,
+			AccessKeyID:     cfg.AccessKeyID,
+			SecretAccessKey: cfg.SecretAccessKey,
+			PrefixPath:      cfg.PrefixPath,
+		})
+	})
+	exportHandler.SetWorkspaceStorageProvider(func() (export.StorageConfig, bool) {
+		cfg, err := backupService.GetRawStorageConfig()
+		if err != nil || !cfg.Configured {
+			return export.StorageConfig{}, false
+		}
+		return export.StorageConfig{
+			Provider:        cfg.Provider,
+			BucketName:      cfg.BucketName,
+			EndpointURL:     cfg.EndpointURL,
+			Region:          cfg.Region,
+			AccessKeyID:     cfg.AccessKeyID,
+			SecretAccessKey: cfg.SecretAccessKey,
+			PrefixPath:      cfg.PrefixPath,
+		}, true
+	})
 
 	c := &Container{
 		TracerShutdown:      tracerShutdown,
