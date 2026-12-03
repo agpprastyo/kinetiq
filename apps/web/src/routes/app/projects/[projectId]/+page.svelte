@@ -85,6 +85,11 @@
   let sessionsLoading = $state(false);
 
   let selectedRange = $state("24h");
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const weekAgoStr = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  let customFrom = $state(weekAgoStr);
+  let customTo = $state(todayStr);
+  const rangeLabel = $derived(selectedRange === "custom" ? `${customFrom} – ${customTo}` : selectedRange);
   let queryExtras = $state<QueryExtras>({});
   let funnelStep1 = $state("page_view");
   let funnelStep2 = $state("signup");
@@ -165,10 +170,21 @@
     { id: "1h", label: "1h" },
     { id: "24h", label: "24h" },
     { id: "7d", label: "7d" },
-    { id: "30d", label: "30d" }
+    { id: "30d", label: "30d" },
+    { id: "custom", label: "Custom" }
   ];
 
   function getDateRange(range: string): { from: string; to: string } {
+    if (range === "custom" && customFrom && customTo) {
+      const startStr = customFrom <= customTo ? customFrom : customTo;
+      const endStr = customFrom <= customTo ? customTo : customFrom;
+      const from = new Date(`${startStr}T00:00:00`);
+      const to = new Date(`${endStr}T23:59:59.999`);
+      return {
+        from: from.toISOString(),
+        to: to.toISOString(),
+      };
+    }
     const to = new Date();
     const from = new Date();
     if (range === "1h") {
@@ -399,6 +415,12 @@
     loadData();
   }
 
+  function handleCustomDateChange() {
+    if (selectedRange === "custom" && customFrom && customTo) {
+      loadData();
+    }
+  }
+
   async function copyProjectId() {
     const success = await copyToClipboard(projectId);
     if (success) {
@@ -512,9 +534,30 @@
 
     <!-- Right Pill Controls (Date Range Pill + Action Pills) -->
     <div class="flex flex-wrap items-center gap-2.5">
-      <div class="inline-flex items-center gap-2 pl-3 pr-1 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-pill)]">
+      <div class="inline-flex flex-wrap items-center gap-2 pl-3 pr-1 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-pill)]">
         <Calendar class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
         <Tabs items={timeRanges} selected={selectedRange} onSelect={handleRangeChange} />
+        {#if selectedRange === "custom"}
+          <div class="flex items-center gap-1.5 pl-1 pr-2 text-xs">
+            <input
+              type="date"
+              aria-label="Start date"
+              bind:value={customFrom}
+              max={customTo}
+              onchange={handleCustomDateChange}
+              class="px-2 py-0.5 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+            />
+            <span class="text-[var(--text-muted)]">–</span>
+            <input
+              type="date"
+              aria-label="End date"
+              bind:value={customTo}
+              min={customFrom}
+              onchange={handleCustomDateChange}
+              class="px-2 py-0.5 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+            />
+          </div>
+        {/if}
       </div>
 
       <a href="/app/projects/new">
@@ -681,7 +724,7 @@
           </div>
 
           <div>
-            <div class="text-[11px] text-emerald-100/75">Total Recorded Activity ({selectedRange})</div>
+            <div class="text-[11px] text-emerald-100/75">Total Recorded Activity ({rangeLabel})</div>
             <div class="text-3xl font-extrabold tracking-tight mt-0.5 font-sans">
               {summary ? summary.total_events.toLocaleString() : "..."}
             </div>
@@ -716,7 +759,7 @@
         <div class="flex items-center justify-between">
           <div>
             <span class="text-xs font-semibold text-[var(--text-secondary)] block">Active People</span>
-            <span class="text-[11px] text-[var(--text-muted)]">Unique visitors in the last {selectedRange}</span>
+            <span class="text-[11px] text-[var(--text-muted)]">Unique visitors ({rangeLabel})</span>
           </div>
           <div class="w-9 h-9 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] flex items-center justify-center">
             <Users class="w-4 h-4" />
@@ -790,7 +833,7 @@
               Most Frequent Actions
             </h2>
             <p class="text-xs text-[var(--text-muted)]">
-              Top user activities recorded in the last {selectedRange}
+              Top user activities ({rangeLabel})
             </p>
           </div>
           <Badge variant="neutral">{topEvents.length} actions</Badge>
@@ -833,7 +876,7 @@
                       </div>
                     </td>
                     <td class="py-3 px-3 text-[11px] text-[var(--text-secondary)]">
-                      Last {selectedRange}
+                      {rangeLabel}
                     </td>
                     <td class="py-3 px-3">
                       <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--brand-primary)]">
@@ -880,7 +923,7 @@
           </div>
           <div class="flex items-center gap-2 mt-1">
             <Badge variant="emerald">Step-to-step</Badge>
-            <span class="text-[11px] text-[var(--text-muted)]">in the last {selectedRange}</span>
+            <span class="text-[11px] text-[var(--text-muted)]">{selectedRange === "custom" ? "in selected range" : `in the last ${selectedRange}`}</span>
           </div>
         </div>
 

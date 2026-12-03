@@ -59,6 +59,24 @@
 
   let showStep4 = $state(false);
   let showStep5 = $state(false);
+  let activeStepDropdown = $state<number | null>(null);
+
+  function getFilteredEvents(query: string): string[] {
+    const q = query.trim().toLowerCase();
+    const list = q
+      ? availableEvents.filter((ev) => ev.toLowerCase().includes(q))
+      : availableEvents;
+    return list.slice(0, 50);
+  }
+
+  function selectStepEvent(stepNum: number, ev: string) {
+    if (stepNum === 1) step1 = ev;
+    else if (stepNum === 2) step2 = ev;
+    else if (stepNum === 3) step3 = ev;
+    else if (stepNum === 4) step4 = ev;
+    else if (stepNum === 5) step5 = ev;
+    activeStepDropdown = null;
+  }
 
   function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
@@ -104,54 +122,104 @@
     </div>
   </div>
 
-  <!-- Datalist for fast event selection -->
-  <datalist id="funnel-events-list">
-    {#each availableEvents as ev}
-      <option value={ev}></option>
-    {/each}
-  </datalist>
-
   <!-- Funnel Configuration Form -->
   <form onsubmit={handleSubmit} class="p-3.5 rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] space-y-3">
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-      <div class="space-y-1">
+      <div class="relative space-y-1">
         <label for="funnel-s1" class="text-[11px] font-medium text-[var(--text-muted)]">Step 1</label>
         <input
           id="funnel-s1"
           type="text"
-          list="funnel-events-list"
+          autocomplete="off"
           bind:value={step1}
+          onfocus={() => (activeStepDropdown = 1)}
+          onblur={() => setTimeout(() => { if (activeStepDropdown === 1) activeStepDropdown = null; }, 150)}
+          onkeydown={(e) => { if (e.key === "Escape") activeStepDropdown = null; }}
           placeholder="e.g. page_view"
           class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
           required
         />
+        {#if activeStepDropdown === 1}
+          {@const suggestions = getFilteredEvents(step1)}
+          {#if suggestions.length > 0}
+            <div class="absolute left-0 right-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-lg py-1">
+              {#each suggestions as ev}
+                <button
+                  type="button"
+                  onmousedown={(e) => { e.preventDefault(); selectStepEvent(1, ev); }}
+                  class="w-full text-left px-3 py-1.5 text-xs text-[var(--text-primary)] hover:bg-emerald-500/10 hover:text-emerald-500 transition-colors truncate"
+                >
+                  {ev}
+                </button>
+              {/each}
+            </div>
+          {/if}
+        {/if}
       </div>
-      <div class="space-y-1">
+      <div class="relative space-y-1">
         <label for="funnel-s2" class="text-[11px] font-medium text-[var(--text-muted)]">Step 2</label>
         <input
           id="funnel-s2"
           type="text"
-          list="funnel-events-list"
+          autocomplete="off"
           bind:value={step2}
+          onfocus={() => (activeStepDropdown = 2)}
+          onblur={() => setTimeout(() => { if (activeStepDropdown === 2) activeStepDropdown = null; }, 150)}
+          onkeydown={(e) => { if (e.key === "Escape") activeStepDropdown = null; }}
           placeholder="e.g. signup"
           class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
           required
         />
+        {#if activeStepDropdown === 2}
+          {@const suggestions = getFilteredEvents(step2)}
+          {#if suggestions.length > 0}
+            <div class="absolute left-0 right-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-lg py-1">
+              {#each suggestions as ev}
+                <button
+                  type="button"
+                  onmousedown={(e) => { e.preventDefault(); selectStepEvent(2, ev); }}
+                  class="w-full text-left px-3 py-1.5 text-xs text-[var(--text-primary)] hover:bg-emerald-500/10 hover:text-emerald-500 transition-colors truncate"
+                >
+                  {ev}
+                </button>
+              {/each}
+            </div>
+          {/if}
+        {/if}
       </div>
-      <div class="space-y-1">
+      <div class="relative space-y-1">
         <label for="funnel-s3" class="text-[11px] font-medium text-[var(--text-muted)]">Step 3 (Opsional)</label>
         <input
           id="funnel-s3"
           type="text"
-          list="funnel-events-list"
+          autocomplete="off"
           bind:value={step3}
+          onfocus={() => (activeStepDropdown = 3)}
+          onblur={() => setTimeout(() => { if (activeStepDropdown === 3) activeStepDropdown = null; }, 150)}
+          onkeydown={(e) => { if (e.key === "Escape") activeStepDropdown = null; }}
           placeholder="e.g. checkout"
           class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
         />
+        {#if activeStepDropdown === 3}
+          {@const suggestions = getFilteredEvents(step3)}
+          {#if suggestions.length > 0}
+            <div class="absolute left-0 right-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-lg py-1">
+              {#each suggestions as ev}
+                <button
+                  type="button"
+                  onmousedown={(e) => { e.preventDefault(); selectStepEvent(3, ev); }}
+                  class="w-full text-left px-3 py-1.5 text-xs text-[var(--text-primary)] hover:bg-emerald-500/10 hover:text-emerald-500 transition-colors truncate"
+                >
+                  {ev}
+                </button>
+              {/each}
+            </div>
+          {/if}
+        {/if}
       </div>
 
       {#if showStep4}
-        <div class="space-y-1">
+        <div class="relative space-y-1">
           <div class="flex items-center justify-between">
             <label for="funnel-s4" class="text-[11px] font-medium text-[var(--text-muted)]">Step 4 (Opsional)</label>
             <button
@@ -165,16 +233,35 @@
           <input
             id="funnel-s4"
             type="text"
-            list="funnel-events-list"
+            autocomplete="off"
             bind:value={step4}
+            onfocus={() => (activeStepDropdown = 4)}
+            onblur={() => setTimeout(() => { if (activeStepDropdown === 4) activeStepDropdown = null; }, 150)}
+            onkeydown={(e) => { if (e.key === "Escape") activeStepDropdown = null; }}
             placeholder="e.g. payment_success"
             class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
           />
+          {#if activeStepDropdown === 4}
+            {@const suggestions = getFilteredEvents(step4)}
+            {#if suggestions.length > 0}
+              <div class="absolute left-0 right-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-lg py-1">
+                {#each suggestions as ev}
+                  <button
+                    type="button"
+                    onmousedown={(e) => { e.preventDefault(); selectStepEvent(4, ev); }}
+                    class="w-full text-left px-3 py-1.5 text-xs text-[var(--text-primary)] hover:bg-emerald-500/10 hover:text-emerald-500 transition-colors truncate"
+                  >
+                    {ev}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          {/if}
         </div>
       {/if}
 
       {#if showStep5}
-        <div class="space-y-1">
+        <div class="relative space-y-1">
           <div class="flex items-center justify-between">
             <label for="funnel-s5" class="text-[11px] font-medium text-[var(--text-muted)]">Step 5 (Opsional)</label>
             <button
@@ -188,11 +275,30 @@
           <input
             id="funnel-s5"
             type="text"
-            list="funnel-events-list"
+            autocomplete="off"
             bind:value={step5}
+            onfocus={() => (activeStepDropdown = 5)}
+            onblur={() => setTimeout(() => { if (activeStepDropdown === 5) activeStepDropdown = null; }, 150)}
+            onkeydown={(e) => { if (e.key === "Escape") activeStepDropdown = null; }}
             placeholder="e.g. referral"
             class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
           />
+          {#if activeStepDropdown === 5}
+            {@const suggestions = getFilteredEvents(step5)}
+            {#if suggestions.length > 0}
+              <div class="absolute left-0 right-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-lg py-1">
+                {#each suggestions as ev}
+                  <button
+                    type="button"
+                    onmousedown={(e) => { e.preventDefault(); selectStepEvent(5, ev); }}
+                    class="w-full text-left px-3 py-1.5 text-xs text-[var(--text-primary)] hover:bg-emerald-500/10 hover:text-emerald-500 transition-colors truncate"
+                  >
+                    {ev}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          {/if}
         </div>
       {/if}
     </div>

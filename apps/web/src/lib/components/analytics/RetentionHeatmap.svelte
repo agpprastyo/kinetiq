@@ -10,6 +10,35 @@
 
   let { data, loading, onRefresh }: Props = $props();
 
+  const PAGE_SIZE = 10;
+  let currentPage = $state(1);
+
+  $effect(() => {
+    data;
+    currentPage = 1;
+  });
+
+  const totalCohorts = $derived(data?.cohorts.length ?? 0);
+  const totalPages = $derived(Math.max(1, Math.ceil(totalCohorts / PAGE_SIZE)));
+  const paginatedCohorts = $derived(
+    (data?.cohorts ?? []).slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+  );
+
+  function formatCohortDate(dateStr: string): string {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+    if (!match) {
+      const parsed = new Date(dateStr);
+      if (Number.isNaN(parsed.getTime())) return dateStr;
+      return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]) - 1;
+    const day = Number(match[3]);
+    const d = new Date(year, month, day);
+    if (Number.isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  }
+
   function getRetentionColor(pct: number): string {
     if (pct >= 80) return "bg-emerald-600 text-white font-bold";
     if (pct >= 60) return "bg-emerald-500/80 text-white font-semibold";
@@ -68,10 +97,10 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-[var(--border-subtle)]">
-          {#each data.cohorts as c}
+          {#each paginatedCohorts as c}
             <tr class="hover:bg-zinc-500/5 transition-colors">
               <td class="py-2.5 px-3 text-[var(--text-primary)] font-medium whitespace-nowrap">
-                {c.cohort_date}
+                {formatCohortDate(c.cohort_date)}
               </td>
               <td class="py-2.5 px-3 text-right text-[var(--text-secondary)] font-bold">
                 {c.total_users.toLocaleString()}
@@ -91,5 +120,34 @@
         </tbody>
       </table>
     </div>
+
+    {#if totalPages > 1}
+      <div class="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
+        <span>
+          Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, totalCohorts)} of {totalCohorts} cohorts
+        </span>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick={() => (currentPage = Math.max(1, currentPage - 1))}
+            disabled={currentPage === 1}
+            class="px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-emerald-500/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            Previous
+          </button>
+          <span class="font-mono text-[11px]">
+            {currentPage} / {totalPages}
+          </span>
+          <button
+            type="button"
+            onclick={() => (currentPage = Math.min(totalPages, currentPage + 1))}
+            disabled={currentPage === totalPages}
+            class="px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-emerald-500/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    {/if}
   {/if}
 </div>
