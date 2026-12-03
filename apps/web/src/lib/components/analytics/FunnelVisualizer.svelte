@@ -252,7 +252,7 @@
     </div>
   </form>
 
-  {#if !funnel || funnel.steps.length === 0}
+  {#if !funnel || !funnel.steps || funnel.steps.length === 0}
     <div class="py-8 text-center text-xs text-[var(--text-muted)]">
       Masukkan tahapan event di atas untuk menganalisis rasio konversi.
     </div>
@@ -323,7 +323,7 @@
           </button>
         </div>
         {#if dropoff && pg}
-          {#if dropoff.items.length === 0}
+          {#if !dropoff.items || dropoff.items.length === 0}
             <p class="text-[11px] text-[var(--text-muted)]">No users.</p>
           {:else}
             <ul class="divide-y divide-[var(--border-subtle)] text-[11px]">
