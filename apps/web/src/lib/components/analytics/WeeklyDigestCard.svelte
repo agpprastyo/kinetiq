@@ -10,6 +10,7 @@
     CheckCircle2
   } from "lucide-svelte";
   import type { WeeklyDigestReport } from "$lib/api";
+  import { formatDigestCount, formatDigestConversion } from "$lib/weekly-digest";
   import Button from "$lib/components/ui/Button.svelte";
   import Card from "$lib/components/ui/Card.svelte";
   import Badge from "$lib/components/ui/Badge.svelte";
@@ -95,7 +96,7 @@
           <Zap class="w-3.5 h-3.5 text-emerald-500" />
         </div>
         <div class="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] font-mono">
-          {digest.total_events.toLocaleString()}
+          {formatDigestCount(digest.total_events)}
         </div>
         <span class="text-[11px] text-[var(--text-muted)]">Total telemetry events</span>
       </div>
@@ -106,7 +107,7 @@
           <Users class="w-3.5 h-3.5 text-teal-500" />
         </div>
         <div class="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] font-mono">
-          {digest.unique_users.toLocaleString()}
+          {formatDigestCount(digest.unique_users)}
         </div>
         <span class="text-[11px] text-[var(--text-muted)]">Unique user identifiers</span>
       </div>
@@ -117,7 +118,7 @@
           <TrendingUp class="w-3.5 h-3.5 text-amber-500" />
         </div>
         <div class="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] font-mono">
-          {digest.conversion_rate > 0 ? `${digest.conversion_rate}%` : "N/A"}
+          {formatDigestConversion(digest.conversion_rate)}
         </div>
         <span class="text-[11px] text-[var(--text-muted)]">Step-to-step completion</span>
       </div>
