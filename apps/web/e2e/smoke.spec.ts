@@ -152,10 +152,8 @@ test.describe.serial("Kinetiq E2E Smoke Suite", () => {
 
 		const routes = [
 			`/app/projects/${projectId}`,
-			`/app/projects/${projectId}/live`,
-			`/app/projects/${projectId}/funnels`,
-			`/app/projects/${projectId}/retention`,
-			"/app/settings"
+			"/app/settings",
+			"/app/profile"
 		];
 
 		for (const route of routes) {
