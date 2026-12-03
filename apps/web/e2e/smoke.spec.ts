@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
+const API_BASE_URL = process.env.E2E_API_URL || "http://localhost:18080";
 const ADMIN_NAME = "E2E Admin";
 const ADMIN_EMAIL = "e2e-admin@kinetiq.local";
 const ADMIN_PASSWORD = "E2ePassword123!";
@@ -100,7 +101,7 @@ test.describe.serial("Kinetiq E2E Smoke Suite", () => {
 		}
 
 		// Create project via API request context
-		const createRes = await page.request.post("/api/v1/projects", {
+		const createRes = await page.request.post(`${API_BASE_URL}/api/v1/projects`, {
 			data: {
 				name: "E2E Smoke Project",
 				domain: "e2e.kinetiq.local"
@@ -113,7 +114,7 @@ test.describe.serial("Kinetiq E2E Smoke Suite", () => {
 
 		const apiKey = created.api_key ?? created.apiKey ?? created.data?.api_key;
 		if (apiKey) {
-			const ingestRes = await page.request.post("/api/v1/ingest", {
+			const ingestRes = await page.request.post(`${API_BASE_URL}/api/v1/ingest`, {
 				headers: {
 					"x-api-key": apiKey
 				},
@@ -176,7 +177,7 @@ test.describe.serial("Kinetiq E2E Smoke Suite", () => {
 			await page.waitForURL(/\/app/, { timeout: 20_000 });
 		}
 
-		const createRes = await page.request.post("/api/v1/projects", {
+		const createRes = await page.request.post(`${API_BASE_URL}/api/v1/projects`, {
 			data: {
 				name: "E2E Empty Project",
 				domain: "empty.kinetiq.local"
