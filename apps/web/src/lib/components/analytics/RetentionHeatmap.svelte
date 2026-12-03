@@ -49,7 +49,7 @@
       <RefreshCw class="w-5 h-5 animate-spin text-emerald-500" />
       <span class="text-xs">Computing cohort retention matrix...</span>
     </div>
-  {:else if !data || data.cohorts.length === 0}
+  {:else if !data || !data.cohorts || data.cohorts.length === 0}
     <div class="py-12 text-center text-xs text-[var(--text-muted)]">
       No cohort data recorded in the selected range. Send events with consistent <code class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">distinct_id</code> to generate retention matrices.
     </div>
