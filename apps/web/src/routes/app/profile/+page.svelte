@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import QRCode from "qrcode";
   import { authClient } from "$lib/auth-client";
   import { toSafeUserMessage } from "$lib/api";
   import {
@@ -26,7 +27,9 @@
     Smartphone,
     ZoomIn,
     Move,
-    X
+    X,
+    Copy,
+    Download
   } from "lucide-svelte";
 
   let user = $state<any>(null);
@@ -63,10 +66,80 @@
   // Two-Factor Authentication (2FA) states
   let twoFactorPassword = $state("");
   let totpSetupUri = $state("");
+  let totpQrDataUrl = $state("");
   let totpBackupCodes = $state<string[]>([]);
   let totpVerifyCode = $state("");
   let twoFactorLoading = $state(false);
   let twoFactorMsg = $state<{ type: "success" | "error"; text: string } | null>(null);
+  let copiedSecret = $state(false);
+  let copiedBackupCodes = $state(false);
+
+  const totpSetupSecret = $derived.by(() => {
+    if (!totpSetupUri) return "";
+    try {
+      return new URL(totpSetupUri).searchParams.get("secret") || "";
+    } catch {
+      const match = totpSetupUri.match(/[?&]secret=([^&]+)/i);
+      return match ? decodeURIComponent(match[1]) : "";
+    }
+  });
+
+  $effect(() => {
+    if (!totpSetupUri) {
+      totpQrDataUrl = "";
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(totpSetupUri, {
+      width: 192,
+      margin: 2,
+      color: { dark: "#0f172a", light: "#ffffff" },
+    })
+      .then((url) => {
+        if (!cancelled) totpQrDataUrl = url;
+      })
+      .catch(() => {
+        if (!cancelled) totpQrDataUrl = "";
+      });
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  async function copyToClipboard(text: string, kind: "secret" | "backup") {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (kind === "secret") {
+        copiedSecret = true;
+        setTimeout(() => (copiedSecret = false), 2000);
+      } else {
+        copiedBackupCodes = true;
+        setTimeout(() => (copiedBackupCodes = false), 2000);
+      }
+    } catch {
+      twoFactorMsg = { type: "error", text: "Failed to copy to clipboard." };
+    }
+  }
+
+  function downloadBackupCodes() {
+    if (totpBackupCodes.length === 0) return;
+    const content = [
+      "Kinetiq 2FA Backup Recovery Codes",
+      "Keep these codes in a safe place. Each code can only be used once.",
+      "",
+      ...totpBackupCodes,
+    ].join("\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "kinetiq-2fa-backup-codes.txt";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 
   // Sessions states
   let revokingToken = $state<string | null>(null);
@@ -809,20 +882,76 @@
 
           {#if totpSetupUri}
             <div class="p-4 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] space-y-4">
-              <div>
+              <div class="space-y-3">
                 <div class="text-xs font-bold text-[var(--text-primary)]">1. Connect Your Authenticator App</div>
-                <p class="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                  Copy and add this setup link into your authenticator app:
+                <p class="text-[11px] text-[var(--text-secondary)]">
+                  Scan this QR code with Google Authenticator, 1Password, or Authy, or enter the setup key manually.
                 </p>
-                <code class="block mt-2 p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--brand-primary)] break-all select-all">
-                  {totpSetupUri}
-                </code>
+
+                <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                  {#if totpQrDataUrl}
+                    <div class="p-2.5 rounded-2xl bg-white border border-[var(--border-subtle)] shrink-0">
+                      <img
+                        src={totpQrDataUrl}
+                        alt="2FA Authenticator QR Code"
+                        class="w-40 h-40 block"
+                      />
+                    </div>
+                  {/if}
+
+                  {#if totpSetupSecret}
+                    <div class="flex-1 min-w-0 space-y-1.5 w-full">
+                      <div class="text-[11px] font-semibold text-[var(--text-secondary)]">
+                        Setup Key (Manual Entry)
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <code class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--brand-primary)] break-all select-all">
+                          {totpSetupSecret}
+                        </code>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onclick={() => copyToClipboard(totpSetupSecret, "secret")}
+                        >
+                          {#if copiedSecret}
+                            <Check class="w-3.5 h-3.5" />
+                            Copied
+                          {:else}
+                            <Copy class="w-3.5 h-3.5" />
+                            Copy
+                          {/if}
+                        </Button>
+                      </div>
+                    </div>
+                  {/if}
+                </div>
               </div>
 
               {#if totpBackupCodes.length > 0}
-                <div>
-                  <div class="text-xs font-bold text-[var(--text-primary)]">2. Save Your Backup Recovery Codes</div>
-                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+                <div class="space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs font-bold text-[var(--text-primary)]">2. Save Your Backup Recovery Codes</div>
+                    <div class="flex items-center gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onclick={() => copyToClipboard(totpBackupCodes.join("\n"), "backup")}
+                      >
+                        {#if copiedBackupCodes}
+                          <Check class="w-3.5 h-3.5" />
+                          Copied
+                        {:else}
+                          <Copy class="w-3.5 h-3.5" />
+                          Copy All
+                        {/if}
+                      </Button>
+                      <Button variant="secondary" size="sm" onclick={downloadBackupCodes}>
+                        <Download class="w-3.5 h-3.5" />
+                        Download (.txt)
+                      </Button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {#each totpBackupCodes as code}
                       <code class="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-mono text-center text-[var(--text-primary)]">
                         {code}
