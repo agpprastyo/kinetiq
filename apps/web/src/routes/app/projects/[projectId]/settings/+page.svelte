@@ -829,9 +829,9 @@
                   bind:value={retentionDays}
                   class="w-full px-4 py-2.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-sm font-medium text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
                 >
-                  <option value={30}>30 Days (Starter)</option>
+                  <option value={30}>30 Days</option>
                   <option value={90}>90 Days (Standard Default)</option>
-                  <option value={180}>180 Days (Growth)</option>
+                  <option value={180}>180 Days</option>
                   <option value={365}>365 Days (1 Full Year)</option>
                 </select>
               </div>
