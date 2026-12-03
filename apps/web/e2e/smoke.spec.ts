@@ -101,9 +101,10 @@ test.describe.serial("Kinetiq E2E Smoke Suite", () => {
 		}
 
 		// Create project via API request context
+		const projectName = `E2E Smoke Project ${Date.now()}`;
 		const createRes = await page.request.post(`${API_BASE_URL}/api/v1/projects`, {
 			data: {
-				name: "E2E Smoke Project",
+				name: projectName,
 				domain: "e2e.kinetiq.local"
 			}
 		});
@@ -133,7 +134,7 @@ test.describe.serial("Kinetiq E2E Smoke Suite", () => {
 		// Navigate to project dashboard and verify it renders
 		await page.goto(`/app/projects/${projectId}`);
 		await page.waitForLoadState("networkidle");
-		await expect(page.locator("body")).toContainText("E2E Smoke Project");
+		await expect(page.locator("body")).toContainText(projectName);
 
 		assertNoDiagnostics(diag, `/app/projects/${projectId}`);
 	});
@@ -177,9 +178,10 @@ test.describe.serial("Kinetiq E2E Smoke Suite", () => {
 			await page.waitForURL(/\/app/, { timeout: 20_000 });
 		}
 
+		const emptyProjectName = `E2E Empty Project ${Date.now()}`;
 		const createRes = await page.request.post(`${API_BASE_URL}/api/v1/projects`, {
 			data: {
-				name: "E2E Empty Project",
+				name: emptyProjectName,
 				domain: "empty.kinetiq.local"
 			}
 		});
@@ -190,7 +192,7 @@ test.describe.serial("Kinetiq E2E Smoke Suite", () => {
 
 		await page.goto(`/app/projects/${emptyProjectId}`);
 		await page.waitForLoadState("networkidle");
-		await expect(page.locator("body")).toContainText("E2E Empty Project");
+		await expect(page.locator("body")).toContainText(emptyProjectName);
 
 		assertNoDiagnostics(diag, `/app/projects/${emptyProjectId} (empty state)`);
 	});
