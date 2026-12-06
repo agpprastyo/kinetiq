@@ -1,6 +1,13 @@
 <script lang="ts">
   import { onMount, onDestroy, untrack } from "svelte";
   import type { FunnelOrder } from "$lib/funnel";
+  import {
+    MAX_CUSTOM_RANGE_DAYS,
+    addDaysToLocalDate,
+    buildCsvFilename,
+    formatLocalDate,
+    validateCustomDateRange
+  } from "$lib/date-range";
   import { page } from "$app/state";
   import { authClient } from "$lib/auth-client";
   import {
@@ -85,11 +92,24 @@
   let sessionsLoading = $state(false);
 
   let selectedRange = $state("24h");
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const weekAgoStr = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const now = new Date();
+  const todayStr = formatLocalDate(now);
+  const weekAgoDate = new Date(now);
+  weekAgoDate.setDate(weekAgoDate.getDate() - 7);
+  const weekAgoStr = formatLocalDate(weekAgoDate);
   let customFrom = $state(weekAgoStr);
   let customTo = $state(todayStr);
-  const rangeLabel = $derived(selectedRange === "custom" ? `${customFrom} – ${customTo}` : selectedRange);
+  const customRangeValidation = $derived(
+    selectedRange === "custom" ? validateCustomDateRange(customFrom, customTo) : null
+  );
+  const customDateError = $derived(
+    customRangeValidation && !customRangeValidation.valid ? customRangeValidation.error : null
+  );
+  const rangeLabel = $derived(
+    selectedRange === "custom"
+      ? (customFrom && customTo ? `${customFrom} – ${customTo}` : "Custom")
+      : selectedRange
+  );
   let queryExtras = $state<QueryExtras>({});
   let funnelStep1 = $state("page_view");
   let funnelStep2 = $state("signup");
@@ -174,16 +194,10 @@
     { id: "custom", label: "Custom" }
   ];
 
-  function getDateRange(range: string): { from: string; to: string } {
-    if (range === "custom" && customFrom && customTo) {
-      const startStr = customFrom <= customTo ? customFrom : customTo;
-      const endStr = customFrom <= customTo ? customTo : customFrom;
-      const from = new Date(`${startStr}T00:00:00`);
-      const to = new Date(`${endStr}T23:59:59.999`);
-      return {
-        from: from.toISOString(),
-        to: to.toISOString(),
-      };
+  function getDateRange(range: string): { from: string; to: string } | null {
+    if (range === "custom") {
+      const res = validateCustomDateRange(customFrom, customTo);
+      return res.valid ? { from: res.from, to: res.to } : null;
     }
     const to = new Date();
     const from = new Date();
@@ -223,7 +237,9 @@
       if (e?.name !== "AbortError") errs[key] = e?.message || "Failed to load.";
       return fallback;
     };
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
 
     try {
       const [projData, keysData, sumData, topData, volData] = await Promise.all([
@@ -287,7 +303,9 @@
     }
     if (steps.length >= 2) {
       funnelLoading = true;
-      const { from, to } = getDateRange(selectedRange);
+      const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
       try {
         funnelSteps = steps;
         funnel = await api
@@ -304,7 +322,9 @@
   }
 
   function loadFunnelDropoff(step: number, offset: number, limit: number) {
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return Promise.resolve(null);
+    const { from, to } = range;
     return api
       .getFunnelDropoff(projectId, from, to, funnelSteps, step, offset, limit, undefined, { filter: queryExtras.filter }, { window: funnelWindow, order: funnelOrder })
       .catch(() => null);
@@ -313,7 +333,9 @@
   async function loadBreakdown(evName: string, propName: string, signal?: AbortSignal) {
     if (!evName || !propName) return;
     breakdownLoading = true;
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
     try {
       const res = await api
         .getPropertyBreakdown(projectId, evName, propName, from, to, 10, signal, { filter: queryExtras.filter })
@@ -328,7 +350,9 @@
 
   async function loadDeviceAndGeo(signal?: AbortSignal) {
     deviceGeoLoading = true;
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
     try {
       const [devRes, geoRes] = await Promise.all([
         api.getDeviceBreakdown(projectId, from, to, signal).catch(() => []),
@@ -345,7 +369,9 @@
 
   async function loadSessions(signal?: AbortSignal) {
     sessionsLoading = true;
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
     try {
       sessions = await api.getSessions(projectId, from, to, 50, signal).catch(() => null);
     } finally {
@@ -357,7 +383,9 @@
 
   async function loadRetention(signal?: AbortSignal) {
     retentionLoading = true;
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
     try {
       retention = await api.getRetention(projectId, from, to, "signup", "app_opened", "day", signal, { filter: queryExtras.filter }).catch(() => null);
     } finally {
@@ -417,7 +445,7 @@
   }
 
   function handleCustomDateChange() {
-    if (selectedRange === "custom" && customFrom && customTo) {
+    if (selectedRange === "custom" && getDateRange("custom")) {
       loadData();
     }
   }
@@ -433,14 +461,16 @@
   }
 
   async function handleExportCsv() {
+    const range = getDateRange(selectedRange);
+    if (!range) return;
     exporting = true;
-    const { from, to } = getDateRange(selectedRange);
+    const { from, to } = range;
     try {
       const blob = await api.exportEventsCsv(projectId, from, to);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `kinetiq-${projectId}-${selectedRange}.csv`;
+      a.download = buildCsvFilename(projectId, selectedRange, customFrom, customTo);
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
@@ -539,24 +569,31 @@
         <Calendar class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
         <Tabs items={timeRanges} selected={selectedRange} onSelect={handleRangeChange} />
         {#if selectedRange === "custom"}
-          <div class="flex items-center gap-1.5 pl-1 pr-2 text-xs">
-            <input
-              type="date"
-              aria-label="Start date"
-              bind:value={customFrom}
-              max={customTo}
-              onchange={handleCustomDateChange}
-              class="px-2 py-0.5 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
-            />
-            <span class="text-[var(--text-muted)]">–</span>
-            <input
-              type="date"
-              aria-label="End date"
-              bind:value={customTo}
-              min={customFrom}
-              onchange={handleCustomDateChange}
-              class="px-2 py-0.5 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
-            />
+          <div class="flex flex-col gap-1 pl-1 pr-2 text-xs">
+            <div class="flex items-center gap-1.5">
+              <input
+                type="date"
+                aria-label="Start date"
+                bind:value={customFrom}
+                min={customTo ? addDaysToLocalDate(customTo, -(MAX_CUSTOM_RANGE_DAYS - 1)) : undefined}
+                max={customTo || undefined}
+                onchange={handleCustomDateChange}
+                class="px-2 py-0.5 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+              />
+              <span class="text-[var(--text-muted)]">–</span>
+              <input
+                type="date"
+                aria-label="End date"
+                bind:value={customTo}
+                min={customFrom || undefined}
+                max={customFrom ? addDaysToLocalDate(customFrom, MAX_CUSTOM_RANGE_DAYS - 1) : undefined}
+                onchange={handleCustomDateChange}
+                class="px-2 py-0.5 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+              />
+            </div>
+            {#if customDateError}
+              <p class="text-[11px] text-rose-500" role="alert">{customDateError}</p>
+            {/if}
           </div>
         {/if}
       </div>
@@ -724,8 +761,8 @@
             </span>
           </div>
 
-          <div>
-            <div class="text-[11px] text-emerald-100/75">Total Recorded Activity ({rangeLabel})</div>
+          <div class="min-w-0">
+            <div class="text-[11px] text-emerald-100/75 truncate" title={`Total Recorded Activity (${rangeLabel})`}>Total Recorded Activity ({rangeLabel})</div>
             <div class="text-3xl font-extrabold tracking-tight mt-0.5 font-sans">
               {summary ? summary.total_events.toLocaleString() : "..."}
             </div>
