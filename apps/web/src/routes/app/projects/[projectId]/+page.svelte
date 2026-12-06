@@ -315,9 +315,10 @@
     breakdownLoading = true;
     const { from, to } = getDateRange(selectedRange);
     try {
-      breakdown = await api
+      const res = await api
         .getPropertyBreakdown(projectId, evName, propName, from, to, 10, signal, { filter: queryExtras.filter })
         .catch(() => []);
+      breakdown = Array.isArray(res) ? res : [];
     } finally {
       if (!signal?.aborted) {
         breakdownLoading = false;
@@ -333,8 +334,8 @@
         api.getDeviceBreakdown(projectId, from, to, signal).catch(() => []),
         api.getGeoBreakdown(projectId, from, to, 10, signal).catch(() => []),
       ]);
-      devices = devRes;
-      geo = geoRes;
+      devices = Array.isArray(devRes) ? devRes : [];
+      geo = Array.isArray(geoRes) ? geoRes : [];
     } finally {
       if (!signal?.aborted) {
         deviceGeoLoading = false;
@@ -803,7 +804,7 @@
 
           <div class="flex items-center gap-2">
             <Badge variant="emerald">
-              {volume ? volume.points.reduce((a, b) => a + b.count, 0).toLocaleString() : 0} total
+              {volume?.points?.length ? volume.points.reduce((a, b) => a + b.count, 0).toLocaleString() : 0} total
             </Badge>
             <a
               href="/app/projects/{projectId}/live"
