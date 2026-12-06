@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { RetentionData } from "$lib/api";
-  import { Users, Calendar, ArrowRight, RefreshCw } from "lucide-svelte";
+  import { formatCohortDate, paginateCohorts } from "$lib/retention";
+  import { Users, RefreshCw } from "lucide-svelte";
 
   interface Props {
     data: RetentionData | null;
@@ -13,31 +14,12 @@
   const PAGE_SIZE = 10;
   let currentPage = $state(1);
 
-  $effect(() => {
-    data;
-    currentPage = 1;
-  });
-
-  const totalCohorts = $derived(data?.cohorts.length ?? 0);
+  const totalCohorts = $derived(data?.cohorts?.length ?? 0);
   const totalPages = $derived(Math.max(1, Math.ceil(totalCohorts / PAGE_SIZE)));
+  const effectivePage = $derived(Math.max(1, Math.min(currentPage, totalPages)));
   const paginatedCohorts = $derived(
-    (data?.cohorts ?? []).slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+    paginateCohorts(data?.cohorts, effectivePage, PAGE_SIZE).items
   );
-
-  function formatCohortDate(dateStr: string): string {
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
-    if (!match) {
-      const parsed = new Date(dateStr);
-      if (Number.isNaN(parsed.getTime())) return dateStr;
-      return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-    }
-    const year = Number(match[1]);
-    const month = Number(match[2]) - 1;
-    const day = Number(match[3]);
-    const d = new Date(year, month, day);
-    if (Number.isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-  }
 
   function getRetentionColor(pct: number): string {
     if (pct >= 80) return "bg-emerald-600 text-white font-bold";
@@ -124,24 +106,24 @@
     {#if totalPages > 1}
       <div class="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
         <span>
-          Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, totalCohorts)} of {totalCohorts} cohorts
+          Showing {(effectivePage - 1) * PAGE_SIZE + 1}–{Math.min(effectivePage * PAGE_SIZE, totalCohorts)} of {totalCohorts} cohorts
         </span>
         <div class="flex items-center gap-2">
           <button
             type="button"
-            onclick={() => (currentPage = Math.max(1, currentPage - 1))}
-            disabled={currentPage === 1}
+            onclick={() => (currentPage = Math.max(1, effectivePage - 1))}
+            disabled={effectivePage === 1}
             class="px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-emerald-500/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             Previous
           </button>
           <span class="font-mono text-[11px]">
-            {currentPage} / {totalPages}
+            {effectivePage} / {totalPages}
           </span>
           <button
             type="button"
-            onclick={() => (currentPage = Math.min(totalPages, currentPage + 1))}
-            disabled={currentPage === totalPages}
+            onclick={() => (currentPage = Math.min(totalPages, effectivePage + 1))}
+            disabled={effectivePage === totalPages}
             class="px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-emerald-500/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             Next
