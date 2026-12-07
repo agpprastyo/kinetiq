@@ -14,7 +14,7 @@
 </script>
 
 {#snippet list(items: SessionCount[], empty: string)}
-  {#if items.length === 0}
+  {#if !items || items.length === 0}
     <div class="py-4 text-center text-xs text-[var(--text-muted)]">{empty}</div>
   {:else}
     {#each items.slice(0, 5) as item}

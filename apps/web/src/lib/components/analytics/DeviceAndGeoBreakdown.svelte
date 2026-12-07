@@ -12,12 +12,15 @@
 
   let { devices = [], geo = [], loading = false }: Props = $props();
 
+  const safeDevices = $derived(Array.isArray(devices) ? devices : []);
+  const safeGeo = $derived(Array.isArray(geo) ? geo : []);
+
   const totalDeviceCount = $derived(
-    devices.reduce((acc, curr) => acc + curr.count, 0) || 1
+    safeDevices.reduce((acc, curr) => acc + curr.count, 0) || 1
   );
 
   const totalGeoCount = $derived(
-    geo.reduce((acc, curr) => acc + curr.count, 0) || 1
+    safeGeo.reduce((acc, curr) => acc + curr.count, 0) || 1
   );
 
   function getDeviceIcon(deviceType: string) {
@@ -80,9 +83,9 @@
     </div>
 
     <!-- Multi-segment progress bar -->
-    {#if !loading && devices.length > 0}
+    {#if !loading && safeDevices.length > 0}
       <div class="h-2.5 w-full bg-[var(--bg-surface-muted)] rounded-full overflow-hidden flex">
-        {#each devices as dev}
+        {#each safeDevices as dev}
           {@const pct = (dev.count / totalDeviceCount) * 100}
           <div
             style="width: {pct}%"
@@ -99,12 +102,12 @@
           <div class="w-5 h-5 rounded-full border-2 border-emerald-500/20 border-t-[var(--brand-primary)] animate-spin mx-auto mb-2"></div>
           Loading device breakdown...
         </div>
-      {:else if devices.length === 0}
+      {:else if safeDevices.length === 0}
         <div class="py-6 text-center text-xs text-[var(--text-muted)]">
           No device data recorded in this period.
         </div>
       {:else}
-        {#each devices as dev}
+        {#each safeDevices as dev}
           {@const pct = (dev.count / totalDeviceCount) * 100}
           {@const Icon = getDeviceIcon(dev.device_type)}
           <div class="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-surface-muted)]/60 text-xs">
@@ -145,12 +148,12 @@
           <div class="w-5 h-5 rounded-full border-2 border-emerald-500/20 border-t-[var(--brand-primary)] animate-spin mx-auto mb-2"></div>
           Loading locations...
         </div>
-      {:else if geo.length === 0}
+      {:else if safeGeo.length === 0}
         <div class="py-6 text-center text-xs text-[var(--text-muted)]">
           No location data recorded in this period.
         </div>
       {:else}
-        {#each geo as g}
+        {#each safeGeo as g}
           {@const pct = (g.count / totalGeoCount) * 100}
           <div class="space-y-1">
             <div class="flex items-center justify-between text-xs">

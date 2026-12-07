@@ -59,6 +59,101 @@
 
   let showStep4 = $state(false);
   let showStep5 = $state(false);
+  let activeStepDropdown = $state<number | null>(null);
+  let highlightedIndex = $state(-1);
+
+  function getStepValue(num: number): string {
+    if (num === 1) return step1;
+    if (num === 2) return step2;
+    if (num === 3) return step3;
+    if (num === 4) return step4;
+    return step5;
+  }
+
+  function setStepValue(num: number, val: string) {
+    if (num === 1) step1 = val;
+    else if (num === 2) step2 = val;
+    else if (num === 3) step3 = val;
+    else if (num === 4) step4 = val;
+    else step5 = val;
+  }
+
+  const visibleSteps = $derived([
+    { num: 1, id: "funnel-s1", label: "Step 1", placeholder: "e.g. page_view", required: true, removable: false },
+    { num: 2, id: "funnel-s2", label: "Step 2", placeholder: "e.g. signup", required: true, removable: false },
+    { num: 3, id: "funnel-s3", label: "Step 3 (Opsional)", placeholder: "e.g. purchase", required: false, removable: false },
+    ...(showStep4 ? [{ num: 4, id: "funnel-s4", label: "Step 4 (Opsional)", placeholder: "e.g. payment_success", required: false, removable: true }] : []),
+    ...(showStep5 ? [{ num: 5, id: "funnel-s5", label: "Step 5 (Opsional)", placeholder: "e.g. referral", required: false, removable: true }] : [])
+  ]);
+
+  function openDropdown(stepNum: number) {
+    activeStepDropdown = stepNum;
+    highlightedIndex = -1;
+  }
+
+  function closeDropdown() {
+    activeStepDropdown = null;
+    highlightedIndex = -1;
+  }
+
+  function getFilteredEvents(query: string): string[] {
+    const q = query.trim().toLowerCase();
+    const list = q
+      ? availableEvents.filter((ev) => ev.toLowerCase().includes(q))
+      : availableEvents;
+    return list.slice(0, 50);
+  }
+
+  function selectStepEvent(stepNum: number, ev: string) {
+    setStepValue(stepNum, ev);
+    closeDropdown();
+  }
+
+  function handleStepKeydown(e: KeyboardEvent, stepNum: number, suggestions: string[]) {
+    if (e.key === "Escape") {
+      if (activeStepDropdown === stepNum) {
+        e.preventDefault();
+        closeDropdown();
+      }
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (activeStepDropdown !== stepNum) {
+        openDropdown(stepNum);
+      } else if (suggestions.length > 0) {
+        highlightedIndex = (highlightedIndex + 1) % suggestions.length;
+      }
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (activeStepDropdown !== stepNum) {
+        openDropdown(stepNum);
+      } else if (suggestions.length > 0) {
+        highlightedIndex = highlightedIndex <= 0 ? suggestions.length - 1 : highlightedIndex - 1;
+      }
+      return;
+    }
+    if (e.key === "Enter" && activeStepDropdown === stepNum && highlightedIndex >= 0 && highlightedIndex < suggestions.length) {
+      e.preventDefault();
+      selectStepEvent(stepNum, suggestions[highlightedIndex]);
+    }
+  }
+
+  function removeOptionalStep(stepNum: number) {
+    if (stepNum === 4) {
+      showStep4 = false;
+      step4 = "";
+      if (showStep5) {
+        showStep5 = false;
+        step5 = "";
+      }
+    } else if (stepNum === 5) {
+      showStep5 = false;
+      step5 = "";
+    }
+  }
 
   function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
@@ -104,97 +199,69 @@
     </div>
   </div>
 
-  <!-- Datalist for fast event selection -->
-  <datalist id="funnel-events-list">
-    {#each availableEvents as ev}
-      <option value={ev}></option>
-    {/each}
-  </datalist>
-
   <!-- Funnel Configuration Form -->
   <form onsubmit={handleSubmit} class="p-3.5 rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] space-y-3">
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-      <div class="space-y-1">
-        <label for="funnel-s1" class="text-[11px] font-medium text-[var(--text-muted)]">Step 1</label>
-        <input
-          id="funnel-s1"
-          type="text"
-          list="funnel-events-list"
-          bind:value={step1}
-          placeholder="e.g. page_view"
-          class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
-          required
-        />
-      </div>
-      <div class="space-y-1">
-        <label for="funnel-s2" class="text-[11px] font-medium text-[var(--text-muted)]">Step 2</label>
-        <input
-          id="funnel-s2"
-          type="text"
-          list="funnel-events-list"
-          bind:value={step2}
-          placeholder="e.g. signup"
-          class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
-          required
-        />
-      </div>
-      <div class="space-y-1">
-        <label for="funnel-s3" class="text-[11px] font-medium text-[var(--text-muted)]">Step 3 (Opsional)</label>
-        <input
-          id="funnel-s3"
-          type="text"
-          list="funnel-events-list"
-          bind:value={step3}
-          placeholder="e.g. checkout"
-          class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
-        />
-      </div>
-
-      {#if showStep4}
-        <div class="space-y-1">
-          <div class="flex items-center justify-between">
-            <label for="funnel-s4" class="text-[11px] font-medium text-[var(--text-muted)]">Step 4 (Opsional)</label>
-            <button
-              type="button"
-              onclick={() => { showStep4 = false; step4 = ""; if (showStep5) { showStep5 = false; step5 = ""; } }}
-              class="text-[10px] text-rose-500 hover:underline"
-            >
-              Hapus
-            </button>
-          </div>
+      {#each visibleSteps as step (step.num)}
+        {@const value = getStepValue(step.num)}
+        {@const suggestions = getFilteredEvents(value)}
+        {@const isOpen = activeStepDropdown === step.num && suggestions.length > 0}
+        <div class="relative space-y-1">
+          {#if step.removable}
+            <div class="flex items-center justify-between">
+              <label for={step.id} class="text-[11px] font-medium text-[var(--text-muted)]">{step.label}</label>
+              <button
+                type="button"
+                onclick={() => removeOptionalStep(step.num)}
+                class="text-[10px] text-rose-500 hover:underline"
+              >
+                Hapus
+              </button>
+            </div>
+          {:else}
+            <label for={step.id} class="text-[11px] font-medium text-[var(--text-muted)]">{step.label}</label>
+          {/if}
           <input
-            id="funnel-s4"
+            id={step.id}
             type="text"
-            list="funnel-events-list"
-            bind:value={step4}
-            placeholder="e.g. payment_success"
+            role="combobox"
+            autocomplete="off"
+            aria-autocomplete="list"
+            aria-expanded={isOpen}
+            aria-controls={isOpen ? `${step.id}-listbox` : undefined}
+            aria-activedescendant={isOpen && highlightedIndex >= 0 ? `${step.id}-opt-${highlightedIndex}` : undefined}
+            value={value}
+            oninput={(e) => { setStepValue(step.num, e.currentTarget.value); openDropdown(step.num); }}
+            onfocus={() => openDropdown(step.num)}
+            onclick={() => openDropdown(step.num)}
+            onblur={() => { if (activeStepDropdown === step.num) closeDropdown(); }}
+            onkeydown={(e) => handleStepKeydown(e, step.num, suggestions)}
+            placeholder={step.placeholder}
             class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
+            required={step.required}
           />
-        </div>
-      {/if}
-
-      {#if showStep5}
-        <div class="space-y-1">
-          <div class="flex items-center justify-between">
-            <label for="funnel-s5" class="text-[11px] font-medium text-[var(--text-muted)]">Step 5 (Opsional)</label>
-            <button
-              type="button"
-              onclick={() => { showStep5 = false; step5 = ""; }}
-              class="text-[10px] text-rose-500 hover:underline"
+          {#if isOpen}
+            <div
+              id={`${step.id}-listbox`}
+              role="listbox"
+              class="absolute left-0 right-0 top-full mt-1 z-30 max-h-48 overflow-y-auto rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-lg py-1"
             >
-              Hapus
-            </button>
-          </div>
-          <input
-            id="funnel-s5"
-            type="text"
-            list="funnel-events-list"
-            bind:value={step5}
-            placeholder="e.g. referral"
-            class="w-full px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary-emerald)] transition-colors"
-          />
+              {#each suggestions as ev, idx}
+                <button
+                  id={`${step.id}-opt-${idx}`}
+                  type="button"
+                  role="option"
+                  aria-selected={highlightedIndex === idx}
+                  onmousedown={(e) => { e.preventDefault(); selectStepEvent(step.num, ev); }}
+                  class="w-full text-left px-3 py-1.5 text-xs transition-colors truncate {highlightedIndex === idx ? 'bg-emerald-500/10 text-emerald-500' : 'text-[var(--text-primary)] hover:bg-emerald-500/10 hover:text-emerald-500'}"
+                >
+                  {ev}
+                </button>
+              {/each}
+            </div>
+          {/if}
         </div>
-      {/if}
+      {/each}
     </div>
 
     <div class="grid grid-cols-2 gap-2.5">
@@ -252,7 +319,7 @@
     </div>
   </form>
 
-  {#if !funnel || funnel.steps.length === 0}
+  {#if !funnel || !funnel.steps || funnel.steps.length === 0}
     <div class="py-8 text-center text-xs text-[var(--text-muted)]">
       Masukkan tahapan event di atas untuk menganalisis rasio konversi.
     </div>
@@ -323,7 +390,7 @@
           </button>
         </div>
         {#if dropoff && pg}
-          {#if dropoff.items.length === 0}
+          {#if !dropoff.items || dropoff.items.length === 0}
             <p class="text-[11px] text-[var(--text-muted)]">No users.</p>
           {:else}
             <ul class="divide-y divide-[var(--border-subtle)] text-[11px]">

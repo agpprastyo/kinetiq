@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { RetentionData } from "$lib/api";
-  import { Users, Calendar, ArrowRight, RefreshCw } from "lucide-svelte";
+  import { formatCohortDate, paginateCohorts } from "$lib/retention";
+  import { Users, RefreshCw } from "lucide-svelte";
 
   interface Props {
     data: RetentionData | null;
@@ -9,6 +10,16 @@
   }
 
   let { data, loading, onRefresh }: Props = $props();
+
+  const PAGE_SIZE = 10;
+  let currentPage = $state(1);
+
+  const totalCohorts = $derived(data?.cohorts?.length ?? 0);
+  const totalPages = $derived(Math.max(1, Math.ceil(totalCohorts / PAGE_SIZE)));
+  const effectivePage = $derived(Math.max(1, Math.min(currentPage, totalPages)));
+  const paginatedCohorts = $derived(
+    paginateCohorts(data?.cohorts, effectivePage, PAGE_SIZE).items
+  );
 
   function getRetentionColor(pct: number): string {
     if (pct >= 80) return "bg-emerald-600 text-white font-bold";
@@ -49,7 +60,7 @@
       <RefreshCw class="w-5 h-5 animate-spin text-emerald-500" />
       <span class="text-xs">Computing cohort retention matrix...</span>
     </div>
-  {:else if !data || data.cohorts.length === 0}
+  {:else if !data || !data.cohorts || data.cohorts.length === 0}
     <div class="py-12 text-center text-xs text-[var(--text-muted)]">
       No cohort data recorded in the selected range. Send events with consistent <code class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">distinct_id</code> to generate retention matrices.
     </div>
@@ -68,10 +79,10 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-[var(--border-subtle)]">
-          {#each data.cohorts as c}
+          {#each paginatedCohorts as c}
             <tr class="hover:bg-zinc-500/5 transition-colors">
               <td class="py-2.5 px-3 text-[var(--text-primary)] font-medium whitespace-nowrap">
-                {c.cohort_date}
+                {formatCohortDate(c.cohort_date)}
               </td>
               <td class="py-2.5 px-3 text-right text-[var(--text-secondary)] font-bold">
                 {c.total_users.toLocaleString()}
@@ -91,5 +102,34 @@
         </tbody>
       </table>
     </div>
+
+    {#if totalPages > 1}
+      <div class="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
+        <span>
+          Showing {(effectivePage - 1) * PAGE_SIZE + 1}–{Math.min(effectivePage * PAGE_SIZE, totalCohorts)} of {totalCohorts} cohorts
+        </span>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick={() => (currentPage = Math.max(1, effectivePage - 1))}
+            disabled={effectivePage === 1}
+            class="px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-emerald-500/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            Previous
+          </button>
+          <span class="font-mono text-[11px]">
+            {effectivePage} / {totalPages}
+          </span>
+          <button
+            type="button"
+            onclick={() => (currentPage = Math.min(totalPages, effectivePage + 1))}
+            disabled={effectivePage === totalPages}
+            class="px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-emerald-500/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    {/if}
   {/if}
 </div>

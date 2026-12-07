@@ -98,7 +98,7 @@
         <div class="h-32 rounded-2xl bg-[var(--bg-surface-muted)] animate-pulse border border-[var(--border-subtle)]"></div>
       {/each}
     </div>
-  {:else if insights.length === 0}
+  {:else if !insights || insights.length === 0}
     <div class="rounded-2xl border border-dashed border-[var(--border-subtle)] p-8 text-center bg-[var(--bg-surface-elevated)]/40">
       <div class="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-500 mx-auto flex items-center justify-center mb-3">
         <Sparkles class="w-6 h-6" />
