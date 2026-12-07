@@ -63,12 +63,33 @@ jobs:
           echo "API failed to become healthy within timeout" >&2
           exit 1
 
-      - name: Run Smoke Test
+      - name: Setup Bun
         if: steps.filter.outputs.has_code_changes == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Playwright & Dependencies
+        if: steps.filter.outputs.has_code_changes == 'true'
+        working-directory: apps/web
         run: |
-          curl -fsS http://localhost:18080/healthz
-          curl -fsS http://localhost:3000 >/dev/null
-          echo "Smoke test passed"
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E Smoke Suite
+        if: steps.filter.outputs.has_code_changes == 'true'
+        working-directory: apps/web
+        env:
+          E2E_BASE_URL: http://localhost:3000
+        run: bun run test:e2e
+
+      - name: Upload Playwright Report
+        if: failure() && steps.filter.outputs.has_code_changes == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 7
 
       - name: Teardown
         if: always() && steps.filter.outputs.has_code_changes == 'true'

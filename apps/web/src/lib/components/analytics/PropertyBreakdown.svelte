@@ -26,8 +26,10 @@
     onFetchBreakdown(eventName.trim(), propertyName.trim());
   }
 
+  const safeBreakdown = $derived(Array.isArray(breakdown) ? breakdown : []);
+
   const totalCount = $derived(
-    breakdown.reduce((acc, curr) => acc + curr.count, 0) || 1
+    safeBreakdown.reduce((acc, curr) => acc + curr.count, 0) || 1
   );
 
   const commonProperties = ["browser", "os", "device", "plan", "country", "referrer"];
@@ -44,7 +46,7 @@
         <p class="text-[11px] text-[var(--text-muted)]">Distribution by JSON event payload properties</p>
       </div>
     </div>
-    <Badge variant="neutral">{breakdown.length} values</Badge>
+    <Badge variant="neutral">{safeBreakdown.length} values</Badge>
   </div>
 
   <form onsubmit={handleSubmit} class="p-3.5 rounded-2xl bg-[var(--bg-surface-elevated)] border border-[var(--border-subtle)] space-y-3">
@@ -102,13 +104,13 @@
     <div class="py-8 text-center text-xs text-[var(--text-muted)] animate-pulse">
       Menghitung distribusi properti...
     </div>
-  {:else if breakdown.length === 0}
+  {:else if safeBreakdown.length === 0}
     <div class="py-8 text-center text-xs text-[var(--text-muted)]">
       Belum ada data untuk event "{eventName}" pada properti "{propertyName}".
     </div>
   {:else}
     <div class="space-y-3 pt-1">
-      {#each breakdown as item}
+      {#each safeBreakdown as item}
         {@const pct = (item.count / totalCount) * 100}
         <div class="space-y-1.5 group">
           <div class="flex items-center justify-between text-xs">
