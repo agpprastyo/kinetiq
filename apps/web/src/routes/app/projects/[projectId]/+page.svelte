@@ -1,6 +1,13 @@
 <script lang="ts">
   import { onMount, onDestroy, untrack } from "svelte";
   import type { FunnelOrder } from "$lib/funnel";
+  import {
+    MAX_CUSTOM_RANGE_DAYS,
+    addDaysToLocalDate,
+    buildCsvFilename,
+    formatLocalDate,
+    validateCustomDateRange
+  } from "$lib/date-range";
   import { page } from "$app/state";
   import { authClient } from "$lib/auth-client";
   import {
@@ -85,6 +92,24 @@
   let sessionsLoading = $state(false);
 
   let selectedRange = $state("24h");
+  const now = new Date();
+  const todayStr = formatLocalDate(now);
+  const weekAgoDate = new Date(now);
+  weekAgoDate.setDate(weekAgoDate.getDate() - 7);
+  const weekAgoStr = formatLocalDate(weekAgoDate);
+  let customFrom = $state(weekAgoStr);
+  let customTo = $state(todayStr);
+  const customRangeValidation = $derived(
+    selectedRange === "custom" ? validateCustomDateRange(customFrom, customTo) : null
+  );
+  const customDateError = $derived(
+    customRangeValidation && !customRangeValidation.valid ? customRangeValidation.error : null
+  );
+  const rangeLabel = $derived(
+    selectedRange === "custom"
+      ? (customFrom && customTo ? `${customFrom} – ${customTo}` : "Custom")
+      : selectedRange
+  );
   let queryExtras = $state<QueryExtras>({});
   let funnelStep1 = $state("page_view");
   let funnelStep2 = $state("signup");
@@ -165,10 +190,15 @@
     { id: "1h", label: "1h" },
     { id: "24h", label: "24h" },
     { id: "7d", label: "7d" },
-    { id: "30d", label: "30d" }
+    { id: "30d", label: "30d" },
+    { id: "custom", label: "Custom" }
   ];
 
-  function getDateRange(range: string): { from: string; to: string } {
+  function getDateRange(range: string): { from: string; to: string } | null {
+    if (range === "custom") {
+      const res = validateCustomDateRange(customFrom, customTo);
+      return res.valid ? { from: res.from, to: res.to } : null;
+    }
     const to = new Date();
     const from = new Date();
     if (range === "1h") {
@@ -207,7 +237,9 @@
       if (e?.name !== "AbortError") errs[key] = e?.message || "Failed to load.";
       return fallback;
     };
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
 
     try {
       const [projData, keysData, sumData, topData, volData] = await Promise.all([
@@ -271,7 +303,9 @@
     }
     if (steps.length >= 2) {
       funnelLoading = true;
-      const { from, to } = getDateRange(selectedRange);
+      const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
       try {
         funnelSteps = steps;
         funnel = await api
@@ -288,7 +322,9 @@
   }
 
   function loadFunnelDropoff(step: number, offset: number, limit: number) {
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return Promise.resolve(null);
+    const { from, to } = range;
     return api
       .getFunnelDropoff(projectId, from, to, funnelSteps, step, offset, limit, undefined, { filter: queryExtras.filter }, { window: funnelWindow, order: funnelOrder })
       .catch(() => null);
@@ -297,7 +333,9 @@
   async function loadBreakdown(evName: string, propName: string, signal?: AbortSignal) {
     if (!evName || !propName) return;
     breakdownLoading = true;
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
     try {
       const res = await api
         .getPropertyBreakdown(projectId, evName, propName, from, to, 10, signal, { filter: queryExtras.filter })
@@ -312,7 +350,9 @@
 
   async function loadDeviceAndGeo(signal?: AbortSignal) {
     deviceGeoLoading = true;
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
     try {
       const [devRes, geoRes] = await Promise.all([
         api.getDeviceBreakdown(projectId, from, to, signal).catch(() => []),
@@ -329,7 +369,9 @@
 
   async function loadSessions(signal?: AbortSignal) {
     sessionsLoading = true;
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
     try {
       sessions = await api.getSessions(projectId, from, to, 50, signal).catch(() => null);
     } finally {
@@ -341,7 +383,9 @@
 
   async function loadRetention(signal?: AbortSignal) {
     retentionLoading = true;
-    const { from, to } = getDateRange(selectedRange);
+    const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
     try {
       retention = await api.getRetention(projectId, from, to, "signup", "app_opened", "day", signal, { filter: queryExtras.filter }).catch(() => null);
     } finally {
@@ -400,6 +444,12 @@
     loadData();
   }
 
+  function handleCustomDateChange() {
+    if (selectedRange === "custom" && getDateRange("custom")) {
+      loadData();
+    }
+  }
+
   async function copyProjectId() {
     const success = await copyToClipboard(projectId);
     if (success) {
@@ -411,14 +461,16 @@
   }
 
   async function handleExportCsv() {
+    const range = getDateRange(selectedRange);
+    if (!range) return;
     exporting = true;
-    const { from, to } = getDateRange(selectedRange);
+    const { from, to } = range;
     try {
       const blob = await api.exportEventsCsv(projectId, from, to);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `kinetiq-${projectId}-${selectedRange}.csv`;
+      a.download = buildCsvFilename(projectId, selectedRange, customFrom, customTo);
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
@@ -513,9 +565,37 @@
 
     <!-- Right Pill Controls (Date Range Pill + Action Pills) -->
     <div class="flex flex-wrap items-center gap-2.5">
-      <div class="inline-flex items-center gap-2 pl-3 pr-1 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-pill)]">
+      <div class="inline-flex flex-wrap items-center gap-2 pl-3 pr-1 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-pill)]">
         <Calendar class="w-3.5 h-3.5 text-[var(--brand-primary)]" />
         <Tabs items={timeRanges} selected={selectedRange} onSelect={handleRangeChange} />
+        {#if selectedRange === "custom"}
+          <div class="flex flex-col gap-1 pl-1 pr-2 text-xs">
+            <div class="flex items-center gap-1.5">
+              <input
+                type="date"
+                aria-label="Start date"
+                bind:value={customFrom}
+                min={customTo ? addDaysToLocalDate(customTo, -(MAX_CUSTOM_RANGE_DAYS - 1)) : undefined}
+                max={customTo || undefined}
+                onchange={handleCustomDateChange}
+                class="px-2 py-0.5 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+              />
+              <span class="text-[var(--text-muted)]">–</span>
+              <input
+                type="date"
+                aria-label="End date"
+                bind:value={customTo}
+                min={customFrom || undefined}
+                max={customFrom ? addDaysToLocalDate(customFrom, MAX_CUSTOM_RANGE_DAYS - 1) : undefined}
+                onchange={handleCustomDateChange}
+                class="px-2 py-0.5 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+              />
+            </div>
+            {#if customDateError}
+              <p class="text-[11px] text-rose-500" role="alert">{customDateError}</p>
+            {/if}
+          </div>
+        {/if}
       </div>
 
       <a href="/app/projects/new">
@@ -681,8 +761,8 @@
             </span>
           </div>
 
-          <div>
-            <div class="text-[11px] text-emerald-100/75">Total Recorded Activity ({selectedRange})</div>
+          <div class="min-w-0">
+            <div class="text-[11px] text-emerald-100/75 truncate" title={`Total Recorded Activity (${rangeLabel})`}>Total Recorded Activity ({rangeLabel})</div>
             <div class="text-3xl font-extrabold tracking-tight mt-0.5 font-sans">
               {summary ? summary.total_events.toLocaleString() : "..."}
             </div>
@@ -717,7 +797,7 @@
         <div class="flex items-center justify-between">
           <div>
             <span class="text-xs font-semibold text-[var(--text-secondary)] block">Active People</span>
-            <span class="text-[11px] text-[var(--text-muted)]">Unique visitors in the last {selectedRange}</span>
+            <span class="text-[11px] text-[var(--text-muted)]">Unique visitors ({rangeLabel})</span>
           </div>
           <div class="w-9 h-9 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] flex items-center justify-center">
             <Users class="w-4 h-4" />
@@ -791,7 +871,7 @@
               Most Frequent Actions
             </h2>
             <p class="text-xs text-[var(--text-muted)]">
-              Top user activities recorded in the last {selectedRange}
+              Top user activities ({rangeLabel})
             </p>
           </div>
           <Badge variant="neutral">{topEvents.length} actions</Badge>
@@ -834,7 +914,7 @@
                       </div>
                     </td>
                     <td class="py-3 px-3 text-[11px] text-[var(--text-secondary)]">
-                      Last {selectedRange}
+                      {rangeLabel}
                     </td>
                     <td class="py-3 px-3">
                       <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--brand-primary)]">
@@ -881,7 +961,7 @@
           </div>
           <div class="flex items-center gap-2 mt-1">
             <Badge variant="emerald">Step-to-step</Badge>
-            <span class="text-[11px] text-[var(--text-muted)]">in the last {selectedRange}</span>
+            <span class="text-[11px] text-[var(--text-muted)]">{selectedRange === "custom" ? "in selected range" : `in the last ${selectedRange}`}</span>
           </div>
         </div>
 
