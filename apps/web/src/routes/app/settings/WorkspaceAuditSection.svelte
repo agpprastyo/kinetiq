@@ -144,7 +144,7 @@
       <div>
         <h2 class="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
           <ShieldCheck class="w-4 h-4 text-[var(--brand-primary)]" />
-          Enterprise Audit Trail & Compliance Log
+          Workspace Audit Trail & Compliance Log
         </h2>
         <p class="text-xs text-[var(--text-secondary)] mt-0.5">
           Immutable append-only record of all security-sensitive actions across API keys, memberships, and project settings.

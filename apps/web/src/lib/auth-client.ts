@@ -22,10 +22,6 @@ export interface WorkspaceInfo {
   id: string;
   name: string;
   slug: string;
-  plan: "starter" | "growth" | "enterprise";
-  billingProvider: "midtrans" | "stripe";
-  monthlyEventQuota: number;
-  usedEventsThisMonth: number;
   createdAt: string;
 }
 
@@ -107,8 +103,6 @@ export const workspaceApi = {
   updateWorkspace: (payload: {
     name?: string;
     slug?: string;
-    plan?: "starter" | "growth" | "enterprise";
-    billingProvider?: "midtrans" | "stripe";
   }) =>
     authFetch<{ workspace: WorkspaceInfo }>("/api/workspace", {
       method: "PATCH",

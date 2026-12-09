@@ -27,7 +27,6 @@
     Building2,
     Users,
     UserPlus,
-    CreditCard,
     Shield,
     Mail,
     Copy,
@@ -331,7 +330,7 @@
         onclick={() => (activeSection = "general")}
         class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 {activeSection === 'general' ? 'bg-[var(--brand-primary)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
       >
-        <CreditCard class="w-3.5 h-3.5" />
+        <Building2 class="w-3.5 h-3.5" />
         Organization
       </button>
       <button
@@ -755,7 +754,7 @@
         <Card class="space-y-3.5">
           <div class="flex items-center gap-2">
             <Sparkles class="w-4 h-4 text-[var(--brand-primary)]" />
-            <h3 class="text-sm font-bold text-[var(--text-primary)]">3-Tier Settings Architecture</h3>
+            <h3 class="text-sm font-bold text-[var(--text-primary)]">3-Level Settings Architecture</h3>
           </div>
           <div class="space-y-3 text-xs text-[var(--text-secondary)]">
             <div class="p-3 rounded-2xl bg-[var(--brand-soft)]/50 border border-emerald-500/20">
