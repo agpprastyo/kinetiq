@@ -86,3 +86,45 @@ func TestSyncWorker_MaskSecret(t *testing.T) {
 	resp := SerializeSyncResponse(projectSync)
 	assert.Equal(t, "********", resp.SecretAccessKey)
 }
+
+func TestSyncWorker_ResolveStorageConfig_WorkspaceOverride(t *testing.T) {
+	worker := NewSyncWorker(nil, nil, nil)
+	projectSync := ProjectStorageSync{
+		Provider:        "s3",
+		BucketName:      "project-bucket",
+		Region:          "us-west-2",
+		AccessKeyID:     "project-key",
+		SecretAccessKey: "project-secret",
+		PrefixPath:      "project-prefix",
+	}
+
+	// Without workspace provider -> uses project config
+	cfg := worker.resolveStorageConfig(projectSync)
+	assert.Equal(t, "project-bucket", cfg.BucketName)
+	assert.Equal(t, "project-key", cfg.AccessKeyID)
+
+	// With workspace provider returning unconfigured -> falls back to project config
+	worker.SetWorkspaceStorageProvider(func() (StorageConfig, bool) {
+		return StorageConfig{}, false
+	})
+	cfg = worker.resolveStorageConfig(projectSync)
+	assert.Equal(t, "project-bucket", cfg.BucketName)
+
+	// With workspace provider returning configured -> overrides project config
+	worker.SetWorkspaceStorageProvider(func() (StorageConfig, bool) {
+		return StorageConfig{
+			Provider:        "r2",
+			BucketName:      "workspace-bucket",
+			EndpointURL:     "https://acct.r2.cloudflarestorage.com",
+			Region:          "auto",
+			AccessKeyID:     "ws-key",
+			SecretAccessKey: "ws-secret",
+			PrefixPath:      "kinetiq",
+		}, true
+	})
+	cfg = worker.resolveStorageConfig(projectSync)
+	assert.Equal(t, "r2", cfg.Provider)
+	assert.Equal(t, "workspace-bucket", cfg.BucketName)
+	assert.Equal(t, "ws-key", cfg.AccessKeyID)
+	assert.Equal(t, "ws-secret", cfg.SecretAccessKey)
+}

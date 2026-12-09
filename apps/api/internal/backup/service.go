@@ -50,6 +50,7 @@ type BackupFile struct {
 	SizeBytes int64     `json:"sizeBytes"`
 	CreatedAt time.Time `json:"createdAt"`
 	SHA256    string    `json:"sha256,omitempty"`
+	RemoteKey string    `json:"remoteKey,omitempty"`
 }
 
 // PruneResult summarizes deleted and kept backups after a prune operation.
@@ -63,12 +64,20 @@ type DumpFunc func(ctx context.Context, databaseURL string, w io.Writer) error
 
 // Service manages Postgres backups, retention pruning, and policy persistence.
 type Service struct {
-	mu           sync.Mutex
-	backupDir    string
-	databaseURL  string
-	minFreeBytes int64
-	dumpFn       DumpFunc
-	nowFn        func() time.Time
+	mu              sync.Mutex
+	backupDir       string
+	databaseURL     string
+	minFreeBytes    int64
+	dumpFn          DumpFunc
+	nowFn           func() time.Time
+	storageUploader StorageUploader
+}
+
+// SetStorageUploader sets the callback used to upload .sql.gz backups to workspace object storage.
+func (s *Service) SetStorageUploader(uploader StorageUploader) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.storageUploader = uploader
 }
 
 // NewService creates a new backup Service.
@@ -290,13 +299,45 @@ func (s *Service) RunBackup(ctx context.Context) (*BackupFile, error) {
 		return nil, err
 	}
 
+	remoteKey, err := s.uploadBackupIfConfiguredLocked(ctx, finalPath, name)
+	if err != nil {
+		s.recordRun("failed", err.Error())
+		return nil, err
+	}
+
 	s.recordRun("succeeded", "")
 	return &BackupFile{
 		Name:      name,
 		SizeBytes: info.Size(),
 		CreatedAt: info.ModTime().UTC(),
 		SHA256:    hex.EncodeToString(hasher.Sum(nil)),
+		RemoteKey: remoteKey,
 	}, nil
+}
+
+func (s *Service) uploadBackupIfConfiguredLocked(ctx context.Context, localPath, name string) (string, error) {
+	if s.storageUploader == nil {
+		return "", nil
+	}
+	storageCfg, err := s.loadStorageConfigLocked()
+	if err != nil {
+		return "", fmt.Errorf("load storage config: %w", err)
+	}
+	if !storageCfg.Configured {
+		return "", nil
+	}
+
+	f, err := os.Open(localPath)
+	if err != nil {
+		return "", fmt.Errorf("open backup for upload: %w", err)
+	}
+	defer f.Close()
+
+	key := "backups/postgres/" + name
+	if err := s.storageUploader(ctx, storageCfg, key, f); err != nil {
+		return "", fmt.Errorf("upload backup to workspace storage: %w", err)
+	}
+	return resolveRemoteKey(storageCfg.PrefixPath, key), nil
 }
 
 func (s *Service) recordRun(status, errMsg string) {

@@ -156,20 +156,7 @@ func (w *SyncWorker) ExecuteProjectSync(ctx context.Context, syncCfg ProjectStor
 	}
 
 	key := w.BuildPartitionKey(syncCfg.ProjectID, now)
-	storageCfg := StorageConfig{
-		Provider:        syncCfg.Provider,
-		BucketName:      syncCfg.BucketName,
-		EndpointURL:     syncCfg.EndpointURL,
-		Region:          syncCfg.Region,
-		AccessKeyID:     syncCfg.AccessKeyID,
-		SecretAccessKey: syncCfg.SecretAccessKey,
-		PrefixPath:      syncCfg.PrefixPath,
-	}
-	if w.workspaceStorageProvider != nil {
-		if wsCfg, ok := w.workspaceStorageProvider(); ok {
-			storageCfg = wsCfg
-		}
-	}
+	storageCfg := w.resolveStorageConfig(syncCfg)
 
 	if err := w.CompressAndUpload(ctx, storageCfg, key, eventLines); err != nil {
 		errMsg := err.Error()
@@ -188,6 +175,24 @@ func (w *SyncWorker) ExecuteProjectSync(ctx context.Context, syncCfg ProjectStor
 	}
 
 	return nil
+}
+
+// resolveStorageConfig returns workspace storage config when configured, falling back to project config.
+func (w *SyncWorker) resolveStorageConfig(syncCfg ProjectStorageSync) StorageConfig {
+	if w.workspaceStorageProvider != nil {
+		if wsCfg, ok := w.workspaceStorageProvider(); ok {
+			return wsCfg
+		}
+	}
+	return StorageConfig{
+		Provider:        syncCfg.Provider,
+		BucketName:      syncCfg.BucketName,
+		EndpointURL:     syncCfg.EndpointURL,
+		Region:          syncCfg.Region,
+		AccessKeyID:     syncCfg.AccessKeyID,
+		SecretAccessKey: syncCfg.SecretAccessKey,
+		PrefixPath:      syncCfg.PrefixPath,
+	}
 }
 
 // MaskSecret masks secret access key leaving plain text hidden
