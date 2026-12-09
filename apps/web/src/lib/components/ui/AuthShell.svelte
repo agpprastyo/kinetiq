@@ -24,7 +24,7 @@
 
 const kinetiq = new KinetiqClient({
   apiKey: process.env.KINETIQ_API_KEY,
-  endpoint: 'https://ingest.kinetiq.io'
+  endpoint: 'http://localhost:8080/api/v1/ingest'
 });
 
 await kinetiq.track('checkout.completed', {
@@ -34,7 +34,7 @@ await kinetiq.track('checkout.completed', {
 });`;
 
   const exampleKeyHeader = ["X-API-Key", "<your_project_key>"].join(": ");
-  const curlSnippet = `curl -X POST http://localhost:8080/v1/events \\
+  const curlSnippet = `curl -X POST http://localhost:8080/api/v1/ingest \\
   -H "Content-Type: application/json" \\
   -H "${exampleKeyHeader}" \\
   -d '{
@@ -231,7 +231,7 @@ await kinetiq.track('checkout.completed', {
                   <div class="pl-3"><span class="text-[var(--code-prop)]">apiKey</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-plain)]">process.env.</span><span class="text-[var(--code-accent-str)]">KINETIQ_API_KEY</span><span class="text-[var(--code-punct)]">,</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">5</span>
-                  <div class="pl-3"><span class="text-[var(--code-prop)]">endpoint</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-string)]">'https://ingest.kinetiq.io'</span></div>
+                  <div class="pl-3"><span class="text-[var(--code-prop)]">endpoint</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-string)]">'http://localhost:8080/api/v1/ingest'</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">6</span>
                   <div><span class="text-[var(--code-plain)]">&#125;);</span></div>
@@ -257,7 +257,7 @@ await kinetiq.track('checkout.completed', {
               {:else}
                 <div class="grid grid-cols-[18px_1fr] gap-x-3">
                   <span class="text-[var(--code-lineno)] select-none text-right">1</span>
-                  <div><span class="text-[var(--code-accent-str)]">curl</span> <span class="text-[var(--code-prop)]">-X</span> <span class="text-[var(--code-entity)]">POST</span> <span class="text-[var(--code-string)]">http://localhost:8080/v1/events</span> <span class="text-[var(--code-punct)]">\</span></div>
+                  <div><span class="text-[var(--code-accent-str)]">curl</span> <span class="text-[var(--code-prop)]">-X</span> <span class="text-[var(--code-entity)]">POST</span> <span class="text-[var(--code-string)]">http://localhost:8080/api/v1/ingest</span> <span class="text-[var(--code-punct)]">\</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">2</span>
                   <div class="pl-3"><span class="text-[var(--code-prop)]">-H</span> <span class="text-[var(--code-string)]">"Content-Type: application/json"</span> <span class="text-[var(--code-punct)]">\</span></div>

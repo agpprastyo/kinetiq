@@ -1121,7 +1121,7 @@
     />
   </div>
 
-  <!-- Enterprise Analytics: User Retention & Cohort Heatmap Matrix -->
+  <!-- User Retention & Cohort Heatmap Matrix -->
   <div class="pt-2">
     <svelte:boundary>
       <RetentionHeatmap

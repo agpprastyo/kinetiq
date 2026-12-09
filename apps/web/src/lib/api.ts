@@ -516,9 +516,6 @@ export const api = {
       body: JSON.stringify({ duration_hours: durationHours }),
     }),
 
-  getProjectQuota: (projectId: string, signal?: AbortSignal) =>
-    request<ProjectQuota>(`/projects/${projectId}/quota`, { signal }),
-
   // Phase 9: Custom Insight Widgets
   listInsights: (projectId: string, signal?: AbortSignal) =>
     request<OffsetPage<ProjectInsight> | ProjectInsight[]>(`/projects/${projectId}/insights?limit=${MAX_PAGE}`, { signal }).then(itemsOf),
@@ -648,69 +645,6 @@ export interface SessionsResponse {
   top_referring_domains: SessionCount[];
 }
 
-export interface CheckoutRequest {
-  plan: "growth" | "enterprise" | string;
-  provider: "midtrans" | "stripe" | string;
-  organization_id?: string;
-  success_redirect?: string;
-}
-
-export interface CheckoutResponse {
-  order_id: string;
-  provider: string;
-  plan: string;
-  amount: number;
-  currency: string;
-  payment_url: string;
-  snap_token?: string;
-}
-
-export interface PaymentTransaction {
-  id: string;
-  organization_id?: string | null;
-  user_id: string;
-  order_id: string;
-  provider: string;
-  plan: string;
-  amount: number;
-  currency: string;
-  status: "pending" | "settled" | "paid" | "expired" | "failed" | string;
-  payment_url: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ProjectQuota {
-  project_id: string;
-  plan: string;
-  billing_provider: string;
-  monthly_limit: number;
-  used_this_month: number;
-  remaining: number;
-  usage_pct: number;
-  reset_time: string;
-}
-
-export const billingApi = {
-  createCheckout: (payload: CheckoutRequest) =>
-    request<CheckoutResponse>("/billing/checkout", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
-
-  listTransactions: (organizationId?: string, signal?: AbortSignal) => {
-    const query = organizationId ? `?organization_id=${encodeURIComponent(organizationId)}` : "";
-    const sep = query ? "&" : "?";
-    return request<OffsetPage<PaymentTransaction> | PaymentTransaction[]>(
-      `/billing/transactions${query}${sep}limit=${MAX_PAGE}`,
-      { signal }
-    ).then(itemsOf);
-  },
-
-  getProjectQuota: (projectId: string, signal?: AbortSignal) =>
-    request<ProjectQuota>(`/projects/${projectId}/quota`, { signal }),
-};
-
 export interface DeadLetterItem {
   id: number;
   project_id?: string | null;
@@ -762,87 +696,6 @@ export const dlqApi = {
     }),
 };
 
-export interface PlatformOverview {
-  total_users: number;
-  total_organizations: number;
-  total_projects: number;
-  total_events: number;
-  total_dead_letters: number;
-  live_stream_lag: number;
-  active_workers_count: number;
-  database_stats: {
-    acquired_conns: number;
-    idle_conns: number;
-    total_conns: number;
-    max_conns: number;
-  };
-  system_health: string;
-  timestamp: string;
-}
-
-export interface TenantDetail {
-  organization_id: string;
-  organization_name: string;
-  slug: string;
-  plan: string;
-  monthly_event_quota: number;
-  current_month_usage: number;
-  usage_percentage: number;
-  total_projects: number;
-  owner_user_id?: string;
-  owner_email?: string;
-  two_factor_enabled?: boolean;
-  created_at: string;
-}
-
-export interface FinancialTransaction {
-  id: string;
-  organization_id?: string | null;
-  organization_name?: string | null;
-  user_id: string;
-  order_id: string;
-  provider: string;
-  plan: string;
-  amount: number;
-  currency: string;
-  status: string;
-  created_at: string;
-}
-
-export interface FinancialSummary {
-  total_revenue_idr: number;
-  total_revenue_usd: number;
-  paid_transactions_count: number;
-  pending_transactions_count: number;
-  recent_transactions: FinancialTransaction[];
-}
-
-export interface AuditLogEntry {
-  id: string;
-  actor_id: string;
-  actor_email: string;
-  action: string;
-  target_type: string;
-  target_id: string;
-  details: Record<string, any>;
-  ip_address?: string;
-  user_agent?: string;
-  created_at: string;
-}
-
-export interface PlatformStaffMember {
-  id: string;
-  name: string;
-  email: string;
-  image?: string | null;
-  isPlatformStaff: boolean;
-  staffRole: "superadmin" | "ops" | "finance" | "support" | string;
-  platformRoleId?: string | null;
-  roleName?: string | null;
-  roleDescription?: string | null;
-  createdAt: string;
-}
-
 export interface GranularPermission {
   id?: string;
   resource: string;
@@ -864,51 +717,7 @@ const AUTH_BASE_URL =
   "http://localhost:3001";
 
 export const rbacApi = {
-  // Ops Staff Roles & Granular Permissions
-  listOpsRoles: async () => {
-    const res = await fetch(`${AUTH_BASE_URL}/api/ops/roles`, { credentials: "include" });
-    if (!res.ok) throw new Error("Failed to list platform roles");
-    return res.json() as Promise<{ roles: CustomRole[] }>;
-  },
-  createOpsRole: async (payload: { name: string; description?: string; permissions: GranularPermission[] }) => {
-    const res = await fetch(`${AUTH_BASE_URL}/api/ops/roles`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || "Failed to create platform role");
-    }
-    return res.json();
-  },
-  updateOpsRole: async (roleId: string, payload: { name?: string; description?: string; permissions?: GranularPermission[] }) => {
-    const res = await fetch(`${AUTH_BASE_URL}/api/ops/roles/${roleId}`, {
-      method: "PATCH",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || "Failed to update platform role");
-    }
-    return res.json();
-  },
-  deleteOpsRole: async (roleId: string) => {
-    const res = await fetch(`${AUTH_BASE_URL}/api/ops/roles/${roleId}`, {
-      method: "DELETE",
-      credentials: "include",
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || "Failed to delete platform role");
-    }
-    return res.json();
-  },
-
-  // Workspace / Tenant Custom Roles
+  // Workspace Custom Roles
   listWorkspaceRoles: async () => {
     const res = await fetch(`${AUTH_BASE_URL}/api/workspace/roles`, { credentials: "include" });
     if (!res.ok) throw new Error("Failed to list workspace roles");
@@ -963,127 +772,6 @@ export const rbacApi = {
       throw new Error(err?.error?.message || "Failed to update member role");
     }
     return res.json();
-  },
-};
-
-export const superadminApi = {
-  getOverview: (signal?: AbortSignal) =>
-    request<PlatformOverview>("/ops/overview", { signal }),
-
-  listTenants: (limit = 50, page = 1, signal?: AbortSignal) =>
-    request<OffsetPage<TenantDetail>>(`/ops/tenants?limit=${Math.min(limit, MAX_PAGE)}&page=${page}`, { signal }),
-
-  overrideTenantQuota: (orgId: string, payload: { monthly_event_quota: number; plan: string }) =>
-    request<{ updated: boolean; organization_id: string }>(`/ops/tenants/${orgId}/quota`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }),
-
-  setProjectStatus: (projectId: string, payload: { status: "active" | "paused"; reason: string }) =>
-    request<{ updated: boolean; project_id: string; status: string }>(`/ops/projects/${projectId}/status`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }),
-
-  getFinancials: (limit = 50, signal?: AbortSignal) =>
-    request<FinancialSummary>(`/ops/financials?limit=${limit}`, { signal }),
-
-  reconcileTransaction: (txId: string, status: string) =>
-    request<{ reconciled: boolean; transaction_id: string; status: string }>(
-      `/ops/financials/reconcile/${txId}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      }
-    ),
-
-  listAuditLogs: (limit = 50, page = 1, signal?: AbortSignal) =>
-    request<OffsetPage<AuditLogEntry>>(`/ops/audit-logs?limit=${Math.min(limit, MAX_PAGE)}&page=${page}`, { signal }),
-
-  listStaff: async () => {
-    const res = await fetch(`${AUTH_BASE_URL}/api/ops/staff`, {
-      credentials: "include",
-    });
-    if (!res.ok) throw new Error("Failed to list staff");
-    return res.json() as Promise<{ staff: PlatformStaffMember[] }>;
-  },
-
-  grantStaff: async (email: string, staffRole: string) => {
-    const res = await fetch(`${AUTH_BASE_URL}/api/ops/staff/grant`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, staffRole }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || "Failed to grant staff role");
-    }
-    return res.json();
-  },
-
-  revokeStaff: async (userId: string) => {
-    const res = await fetch(`${AUTH_BASE_URL}/api/ops/staff/revoke`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || "Failed to revoke staff role");
-    }
-    return res.json();
-  },
-
-  resetUser2FA: async (userId: string, reason: string) => {
-    const res = await fetch(`${AUTH_BASE_URL}/api/ops/users/${userId}/reset-2fa`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || "Failed to reset 2FA");
-    }
-    return res.json() as Promise<{ status: string; userId: string; twoFactorReset: boolean; message: string }>;
-  },
-
-  impersonateUser: async (userId: string) => {
-    const res = await fetch(`${AUTH_BASE_URL}/api/ops/impersonate`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || "Failed to initiate impersonation");
-    }
-    return res.json() as Promise<{
-      status: string;
-      impersonating: boolean;
-      targetUser: { id: string; name: string; email: string };
-      actor: { id: string; email: string };
-    }>;
-  },
-
-  stopImpersonating: async (targetUserId?: string) => {
-    const res = await fetch(`${AUTH_BASE_URL}/api/ops/stop-impersonating`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ targetUserId }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err?.error?.message || "Failed to conclude impersonation");
-    }
-    return res.json() as Promise<{ status: string; stopped: boolean }>;
   },
 };
 
