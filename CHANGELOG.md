@@ -31,6 +31,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Deprecated, still accepted for one release: `?offset=` (analytics users, `/ops/tenants`, `/ops/audit-logs`, `/ops/dlq`) and timeline `?before=`.
   - Web UI updated (timeline/DLQ "Load more"). See docs `api-reference/pagination`.
 
+### Fixed
+- **Workspace Object Storage & Backup Upload Hardening (Refs #58, PR #76)**:
+  - Centralized workspace object storage configuration (`GET/PUT /api/v1/admin/storage`, `POST /api/v1/admin/storage/test`) shared by automated Postgres `.sql.gz` backups (`<prefix>/backups/postgres/<filename>`, `remoteKey`) and project event exports.
+  - Sanitized `backup.Handler` and `export.Handler.TestStorageSync` error responses to log detailed transport/OS/`pg_dump` errors server-side via `log/slog` while returning safe generic messages to clients.
+  - Enforced allowed storage provider validation (`s3`, `r2`, `gcs`, `minio`) on `PutStorageSync` and slash-boundary matching in `resolveRemoteKey` / `UploadGzip` prefix resolution.
+
 ### Security
 - Retention and GDPR deletion endpoints enforce project ownership (owner/admin) and return `404` for inaccessible projects (PR #165).
 

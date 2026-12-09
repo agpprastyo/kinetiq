@@ -102,4 +102,58 @@ func TestStorageDriver_UploadGzip(t *testing.T) {
 		assert.NoError(t, err)
 		mockClient.AssertExpectations(t)
 	})
+
+	t.Run("prefix boundary does not match partial prefix name", func(t *testing.T) {
+		mockClient := new(mockS3Client)
+		mockClient.On("PutObject", ctx, mock.MatchedBy(func(p *s3.PutObjectInput) bool {
+			return *p.Bucket == "my-bucket" &&
+				*p.Key == "app/app2/events.jsonl.gz"
+		})).Return(&s3.PutObjectOutput{}, nil)
+
+		driver := NewS3StorageDriverWithClient(mockClient)
+		cfg := StorageConfig{
+			BucketName: "my-bucket",
+			PrefixPath: "app",
+		}
+
+		err := driver.UploadGzip(ctx, cfg, "app2/events.jsonl.gz", strings.NewReader("dummy"))
+		assert.NoError(t, err)
+		mockClient.AssertExpectations(t)
+	})
+
+	t.Run("prefix with trailing slash boundary is not duplicated", func(t *testing.T) {
+		mockClient := new(mockS3Client)
+		mockClient.On("PutObject", ctx, mock.MatchedBy(func(p *s3.PutObjectInput) bool {
+			return *p.Bucket == "my-bucket" &&
+				*p.Key == "app/events.jsonl.gz"
+		})).Return(&s3.PutObjectOutput{}, nil)
+
+		driver := NewS3StorageDriverWithClient(mockClient)
+		cfg := StorageConfig{
+			BucketName: "my-bucket",
+			PrefixPath: "/app/",
+		}
+
+		err := driver.UploadGzip(ctx, cfg, "/app/events.jsonl.gz", strings.NewReader("dummy"))
+		assert.NoError(t, err)
+		mockClient.AssertExpectations(t)
+	})
+
+	t.Run("exact prefix match is not duplicated", func(t *testing.T) {
+		mockClient := new(mockS3Client)
+		mockClient.On("PutObject", ctx, mock.MatchedBy(func(p *s3.PutObjectInput) bool {
+			return *p.Bucket == "my-bucket" &&
+				*p.Key == "app"
+		})).Return(&s3.PutObjectOutput{}, nil)
+
+		driver := NewS3StorageDriverWithClient(mockClient)
+		cfg := StorageConfig{
+			BucketName: "my-bucket",
+			PrefixPath: "app",
+		}
+
+		err := driver.UploadGzip(ctx, cfg, "app", strings.NewReader("dummy"))
+		assert.NoError(t, err)
+		mockClient.AssertExpectations(t)
+	})
 }

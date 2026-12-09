@@ -142,9 +142,31 @@ const (
 	maxExportRange = 90 * 24 * time.Hour
 )
 
+func (h *Handler) logError(c *fiber.Ctx, msg string, err error, attrs ...slog.Attr) {
+	logger := h.logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	args := make([]any, 0, len(attrs)+1)
+	args = append(args, slog.String("error", err.Error()))
+	for _, attr := range attrs {
+		args = append(args, attr)
+	}
+	logger.ErrorContext(c.UserContext(), msg, args...)
+}
+
 func (h *Handler) exportFail(c *fiber.Ctx, err error) error {
-	h.logger.ErrorContext(c.UserContext(), "export query failed", slog.String("error", err.Error()))
+	h.logError(c, "export query failed", err)
 	return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Export failed")
+}
+
+func isValidStorageProvider(provider string) bool {
+	switch provider {
+	case "s3", "r2", "gcs", "minio":
+		return true
+	default:
+		return false
+	}
 }
 
 // GetStorageSync retrieves project cloud storage sync configuration with secret masked
@@ -191,6 +213,7 @@ func (h *Handler) GetStorageSync(c *fiber.Ctx) error {
 				"workspace_storage_configured": workspaceConfigured,
 			})
 		}
+		h.logError(c, "failed to query storage sync", err, slog.String("project_id", projectID.String()))
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to query storage sync")
 	}
 
@@ -264,21 +287,32 @@ func (h *Handler) PutStorageSync(c *fiber.Ctx) error {
 	}
 
 	if err := validateEndpointURL(req.EndpointURL); err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "UNSAFE_ENDPOINT_URL", err.Error())
+		h.logError(c, "unsafe storage endpoint url rejected", err, slog.String("project_id", projectID.String()))
+		return response.Error(c, fiber.StatusBadRequest, "UNSAFE_ENDPOINT_URL", "endpoint_url is invalid or targets a restricted network address")
+	}
+
+	reqProvider := strings.ToLower(strings.TrimSpace(req.Provider))
+	if reqProvider != "" && !isValidStorageProvider(reqProvider) {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", fmt.Sprintf("unsupported storage provider %q", reqProvider))
 	}
 
 	// Preserve existing project storage sync columns when toggle/frequency-only updates omit them.
 	var existing ProjectStorageSync
-	_ = h.pool.QueryRow(c.UserContext(), `
-		SELECT provider, bucket_name, endpoint_url, region, access_key_id, secret_access_key, prefix_path, frequency
-		FROM project_storage_sync
-		WHERE project_id = $1
-	`, projectID).Scan(
-		&existing.Provider, &existing.BucketName, &existing.EndpointURL, &existing.Region,
-		&existing.AccessKeyID, &existing.SecretAccessKey, &existing.PrefixPath, &existing.Frequency,
-	)
+	if h.pool != nil {
+		_ = h.pool.QueryRow(c.UserContext(), `
+			SELECT provider, bucket_name, endpoint_url, region, access_key_id, secret_access_key, prefix_path, frequency
+			FROM project_storage_sync
+			WHERE project_id = $1
+		`, projectID).Scan(
+			&existing.Provider, &existing.BucketName, &existing.EndpointURL, &existing.Region,
+			&existing.AccessKeyID, &existing.SecretAccessKey, &existing.PrefixPath, &existing.Frequency,
+		)
+	}
 
-	provider := firstNonEmpty(strings.TrimSpace(req.Provider), existing.Provider, "s3")
+	provider := strings.ToLower(firstNonEmpty(reqProvider, existing.Provider, "s3"))
+	if !isValidStorageProvider(provider) {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", fmt.Sprintf("unsupported storage provider %q", provider))
+	}
 	bucketName := firstNonEmpty(strings.TrimSpace(req.BucketName), existing.BucketName)
 	endpointURL := firstNonEmpty(strings.TrimSpace(req.EndpointURL), existing.EndpointURL)
 	region := firstNonEmpty(strings.TrimSpace(req.Region), existing.Region, "us-east-1")
@@ -331,6 +365,7 @@ func (h *Handler) PutStorageSync(c *fiber.Ctx) error {
 		&syncCfg.CreatedAt, &syncCfg.UpdatedAt,
 	)
 	if err != nil {
+		h.logError(c, "failed to save storage sync", err, slog.String("project_id", projectID.String()))
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to save storage sync")
 	}
 
@@ -368,7 +403,13 @@ func (h *Handler) TestStorageSync(c *fiber.Ctx) error {
 	_ = c.BodyParser(&req)
 
 	if err := validateEndpointURL(req.EndpointURL); err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "UNSAFE_ENDPOINT_URL", err.Error())
+		h.logError(c, "unsafe storage endpoint url rejected", err, slog.String("project_id", projectID.String()))
+		return response.Error(c, fiber.StatusBadRequest, "UNSAFE_ENDPOINT_URL", "endpoint_url is invalid or targets a restricted network address")
+	}
+
+	reqProvider := strings.ToLower(strings.TrimSpace(req.Provider))
+	if reqProvider != "" && !isValidStorageProvider(reqProvider) {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", fmt.Sprintf("unsupported storage provider %q", reqProvider))
 	}
 
 	var cfg StorageConfig
@@ -380,7 +421,7 @@ func (h *Handler) TestStorageSync(c *fiber.Ctx) error {
 
 	if cfg.BucketName == "" {
 		secret := req.SecretAccessKey
-		if secret == "" || secret == "********" {
+		if (secret == "" || secret == "********") && h.pool != nil {
 			_ = h.pool.QueryRow(c.UserContext(), `SELECT secret_access_key FROM project_storage_sync WHERE project_id = $1`, projectID).Scan(&secret)
 		}
 
@@ -388,8 +429,13 @@ func (h *Handler) TestStorageSync(c *fiber.Ctx) error {
 			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "bucket_name, access_key_id, and secret_access_key are required to test connection")
 		}
 
+		provider := reqProvider
+		if provider == "" {
+			provider = "s3"
+		}
+
 		cfg = StorageConfig{
-			Provider:        req.Provider,
+			Provider:        provider,
 			BucketName:      req.BucketName,
 			EndpointURL:     req.EndpointURL,
 			Region:          req.Region,
@@ -400,7 +446,12 @@ func (h *Handler) TestStorageSync(c *fiber.Ctx) error {
 	}
 
 	if err := h.storageDriver.TestConnection(c.UserContext(), cfg); err != nil {
-		return response.Error(c, fiber.StatusBadRequest, "STORAGE_CONNECTION_FAILED", err.Error())
+		h.logError(c, "storage sync connection test failed", err,
+			slog.String("project_id", projectID.String()),
+			slog.String("provider", cfg.Provider),
+			slog.String("bucket", cfg.BucketName),
+		)
+		return response.Error(c, fiber.StatusBadRequest, "STORAGE_CONNECTION_FAILED", "Failed to connect to cloud storage bucket. Please verify your bucket, credentials, and endpoint settings.")
 	}
 
 	return response.Success(c, fiber.StatusOK, fiber.Map{
@@ -415,8 +466,5 @@ func validateEndpointURL(endpoint string) error {
 	if endpoint == "" {
 		return nil
 	}
-	if err := webhook.IsSafeTargetURL(endpoint); err != nil {
-		return fmt.Errorf("endpoint_url rejected: %w", err)
-	}
-	return nil
+	return webhook.IsSafeTargetURL(endpoint)
 }

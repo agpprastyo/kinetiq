@@ -221,7 +221,7 @@ func (s *Service) GetPolicy() (Policy, error) {
 // SavePolicy validates and persists the backup policy.
 func (s *Service) SavePolicy(p Policy) (Policy, error) {
 	if p.RetentionDays < 0 || p.RetentionCount < 0 {
-		return p, errors.New("retentionDays and retentionCount must be non-negative")
+		return p, newValidationError("retentionDays and retentionCount must be non-negative", nil)
 	}
 	if p.Schedule == "" {
 		p.Schedule = "daily"
