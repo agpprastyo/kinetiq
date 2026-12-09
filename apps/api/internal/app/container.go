@@ -190,6 +190,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	backupDir := os.Getenv("KINETIQ_BACKUP_DIR")
 	backupService := backup.NewService(backupDir, cfg.DatabaseURL)
 	backupHandler := backup.NewHandler(backupService)
+	backupHandler.SetLogger(logger)
 	s3Driver := export.NewS3StorageDriver()
 	backupHandler.SetStorageTester(func(ctx context.Context, cfg backup.StorageConfig) error {
 		return s3Driver.TestConnection(ctx, toExportStorageConfig(cfg))

@@ -133,11 +133,8 @@ func (d *S3StorageDriver) UploadGzip(ctx context.Context, cfg StorageConfig, key
 	}
 
 	cleanKey := strings.TrimPrefix(key, "/")
-	if cfg.PrefixPath != "" {
-		prefix := strings.Trim(cfg.PrefixPath, "/")
-		if !strings.HasPrefix(cleanKey, prefix) {
-			cleanKey = prefix + "/" + cleanKey
-		}
+	if prefix := strings.Trim(cfg.PrefixPath, "/"); prefix != "" && cleanKey != prefix && !strings.HasPrefix(cleanKey, prefix+"/") {
+		cleanKey = prefix + "/" + cleanKey
 	}
 
 	_, err = client.PutObject(ctx, &s3.PutObjectInput{

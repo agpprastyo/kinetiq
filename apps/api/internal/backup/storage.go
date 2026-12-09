@@ -13,6 +13,23 @@ import (
 	"kinetiq/internal/webhook"
 )
 
+type validationError struct {
+	msg   string
+	cause error
+}
+
+func (e *validationError) Error() string {
+	return e.msg
+}
+
+func (e *validationError) Unwrap() error {
+	return e.cause
+}
+
+func newValidationError(msg string, cause error) error {
+	return &validationError{msg: msg, cause: cause}
+}
+
 const storageConfigFileName = "storage-config.json"
 
 // StorageConfig defines the unified workspace S3/R2/GCS/MinIO storage configuration
@@ -94,7 +111,7 @@ func (s *Service) SaveStorageConfig(cfg StorageConfig) (StorageConfig, error) {
 		normalized.SecretAccessKey = existing.SecretAccessKey
 	}
 	if normalized.SecretAccessKey == "" {
-		return StorageConfig{}, errors.New("secret_access_key is required")
+		return StorageConfig{}, newValidationError("secret_access_key is required", nil)
 	}
 
 	normalized.Configured = true
@@ -124,7 +141,7 @@ func normalizeAndValidateStorageConfig(cfg StorageConfig) (StorageConfig, error)
 	switch cfg.Provider {
 	case "s3", "r2", "gcs", "minio":
 	default:
-		return StorageConfig{}, fmt.Errorf("unsupported storage provider %q", cfg.Provider)
+		return StorageConfig{}, newValidationError(fmt.Sprintf("unsupported storage provider %q", cfg.Provider), nil)
 	}
 
 	cfg.BucketName = strings.TrimSpace(cfg.BucketName)
@@ -143,17 +160,17 @@ func normalizeAndValidateStorageConfig(cfg StorageConfig) (StorageConfig, error)
 		return StorageConfig{}, err
 	}
 	if (cfg.Provider == "r2" || cfg.Provider == "minio") && cfg.EndpointURL == "" {
-		return StorageConfig{}, fmt.Errorf("endpoint_url is required for %s provider", cfg.Provider)
+		return StorageConfig{}, newValidationError(fmt.Sprintf("endpoint_url is required for %s provider", cfg.Provider), nil)
 	}
 	if cfg.BucketName == "" || cfg.AccessKeyID == "" {
-		return StorageConfig{}, errors.New("bucket_name and access_key_id are required")
+		return StorageConfig{}, newValidationError("bucket_name and access_key_id are required", nil)
 	}
 	return cfg, nil
 }
 
 func resolveRemoteKey(prefixPath, key string) string {
 	cleanKey := strings.TrimPrefix(key, "/")
-	if prefix := strings.Trim(prefixPath, "/"); prefix != "" && !strings.HasPrefix(cleanKey, prefix) {
+	if prefix := strings.Trim(prefixPath, "/"); prefix != "" && cleanKey != prefix && !strings.HasPrefix(cleanKey, prefix+"/") {
 		return prefix + "/" + cleanKey
 	}
 	return cleanKey
@@ -165,7 +182,7 @@ func validateStorageEndpointURL(endpoint string) error {
 		return nil
 	}
 	if err := webhook.IsSafeTargetURL(endpoint); err != nil {
-		return fmt.Errorf("endpoint_url rejected: %w", err)
+		return newValidationError("endpoint_url is invalid or targets a restricted network address", err)
 	}
 	return nil
 }

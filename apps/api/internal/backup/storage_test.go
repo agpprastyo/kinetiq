@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -239,7 +240,7 @@ func TestStorageHandler_Endpoints(t *testing.T) {
 		t.Fatalf("expected 400 on SSRF endpoint, got %d", resp.StatusCode)
 	}
 
-	// 7. POST /test propagates tester error as 400
+	// 7. POST /test propagates tester error as sanitized 400 without leaking raw error
 	testErr = errors.New("403 Forbidden")
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/admin/storage/test", nil)
 	resp, err = app.Test(req)
@@ -248,6 +249,155 @@ func TestStorageHandler_Endpoints(t *testing.T) {
 	}
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("expected 400 when tester fails, got %d", resp.StatusCode)
+	}
+	errBody, _ := io.ReadAll(resp.Body)
+	if strings.Contains(string(errBody), "403 Forbidden") {
+		t.Fatalf("expected raw tester error to be sanitized, got %s", string(errBody))
+	}
+}
+
+func TestStorageHandler_ErrorSanitizationAndLogging(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewService(dir, "postgres://user:secret@10.20.30.40:5432/kinetiq")
+	svc.minFreeBytes = 0
+	svc.dumpFn = func(ctx context.Context, databaseURL string, w io.Writer) error {
+		return errors.New(`pg_dump failed: connection to server at "10.20.30.40", port 5432 failed`)
+	}
+
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+
+	h := NewHandler(svc)
+	h.SetLogger(logger)
+	h.SetStorageTester(func(ctx context.Context, cfg StorageConfig) error {
+		return errors.New(`Head "https://internal-minio.corp:9000/bucket": dial tcp 10.0.12.5:9000: connect: connection refused`)
+	})
+
+	app := fiber.New()
+	app.Post("/api/v1/admin/backup/run", h.RunNow)
+	app.Put("/api/v1/admin/storage", h.UpdateStorageConfig)
+	app.Post("/api/v1/admin/storage/test", h.TestStorageConfig)
+
+	// 1. RunNow sanitizes pg_dump/host/port details
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/backup/run", nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("RunNow failed: %v", err)
+	}
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("expected 500 from RunNow, got %d", resp.StatusCode)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	for _, secret := range []string{"pg_dump", "10.20.30.40", "5432"} {
+		if strings.Contains(string(body), secret) {
+			t.Fatalf("RunNow leaked %q in response: %s", secret, string(body))
+		}
+	}
+	if !strings.Contains(logBuf.String(), "10.20.30.40") {
+		t.Fatalf("expected server-side log to capture pg_dump error, got %s", logBuf.String())
+	}
+
+	// 2. TestStorageConfig sanitizes transport/host/port error
+	logBuf.Reset()
+	testBody := `{"provider":"s3","bucket_name":"ws-bucket","region":"us-east-1","access_key_id":"AKIA","secret_access_key":"sec"}`
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/admin/storage/test", strings.NewReader(testBody))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatalf("TestStorageConfig failed: %v", err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 from TestStorageConfig, got %d", resp.StatusCode)
+	}
+	body, _ = io.ReadAll(resp.Body)
+	for _, secret := range []string{"10.0.12.5", "9000", "internal-minio.corp", "connection refused"} {
+		if strings.Contains(string(body), secret) {
+			t.Fatalf("TestStorageConfig leaked %q in response: %s", secret, string(body))
+		}
+	}
+	if !strings.Contains(logBuf.String(), "10.0.12.5:9000") {
+		t.Fatalf("expected server-side log to capture transport error, got %s", logBuf.String())
+	}
+
+	// 3. UpdateStorageConfig preserves user-safe validation messages and sanitizes SSRF/DNS details
+	logBuf.Reset()
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/admin/storage", strings.NewReader(`{"provider":"s3","bucket_name":"","access_key_id":""}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatalf("UpdateStorageConfig validation failed: %v", err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 on missing required fields, got %d", resp.StatusCode)
+	}
+	body, _ = io.ReadAll(resp.Body)
+	if !strings.Contains(string(body), "bucket_name and access_key_id are required") {
+		t.Fatalf("expected user-safe validation message, got %s", string(body))
+	}
+
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/admin/storage", strings.NewReader(`{"provider":"minio","bucket_name":"b","endpoint_url":"http://169.254.169.254/","access_key_id":"a","secret_access_key":"s"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = app.Test(req)
+	if err != nil {
+		t.Fatalf("UpdateStorageConfig SSRF failed: %v", err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 on SSRF endpoint, got %d", resp.StatusCode)
+	}
+	body, _ = io.ReadAll(resp.Body)
+	if !strings.Contains(string(body), "endpoint_url is invalid or targets a restricted network address") {
+		t.Fatalf("expected safe SSRF message, got %s", string(body))
+	}
+	if !strings.Contains(logBuf.String(), "169.254.169.254") {
+		t.Fatalf("expected server-side log to record blocked IP, got %s", logBuf.String())
+	}
+
+	// 4. UpdateStorageConfig sanitizes OS filesystem errors
+	logBuf.Reset()
+	fileAsDir := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(fileAsDir, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	badSvc := NewService(fileAsDir, "")
+	badHandler := NewHandler(badSvc)
+	badHandler.SetLogger(logger)
+	badApp := fiber.New()
+	badApp.Put("/api/v1/admin/storage", badHandler.UpdateStorageConfig)
+	req = httptest.NewRequest(http.MethodPut, "/api/v1/admin/storage", strings.NewReader(`{"provider":"s3","bucket_name":"b","access_key_id":"a","secret_access_key":"s"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = badApp.Test(req)
+	if err != nil {
+		t.Fatalf("UpdateStorageConfig OS error test failed: %v", err)
+	}
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("expected 500 on OS write error, got %d", resp.StatusCode)
+	}
+	body, _ = io.ReadAll(resp.Body)
+	if strings.Contains(string(body), fileAsDir) || strings.Contains(string(body), "not a directory") {
+		t.Fatalf("UpdateStorageConfig leaked OS error in response: %s", string(body))
+	}
+	if !strings.Contains(logBuf.String(), "create backup dir") {
+		t.Fatalf("expected server-side log to record OS error, got %s", logBuf.String())
+	}
+}
+
+func TestResolveRemoteKey_PrefixBoundary(t *testing.T) {
+	cases := []struct {
+		prefix string
+		key    string
+		want   string
+	}{
+		{prefix: "app", key: "app2/backups/postgres/b.sql.gz", want: "app/app2/backups/postgres/b.sql.gz"},
+		{prefix: "app", key: "app/backups/postgres/b.sql.gz", want: "app/backups/postgres/b.sql.gz"},
+		{prefix: "app", key: "app", want: "app"},
+		{prefix: "/app/", key: "/backups/postgres/b.sql.gz", want: "app/backups/postgres/b.sql.gz"},
+		{prefix: "/", key: "/backups/postgres/b.sql.gz", want: "backups/postgres/b.sql.gz"},
+	}
+
+	for _, tc := range cases {
+		if got := resolveRemoteKey(tc.prefix, tc.key); got != tc.want {
+			t.Errorf("resolveRemoteKey(%q, %q) = %q, want %q", tc.prefix, tc.key, got, tc.want)
+		}
 	}
 }
 

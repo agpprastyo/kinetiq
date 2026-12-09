@@ -80,12 +80,20 @@ Kinetiq also includes built-in CLI subcommands and an admin API/UI for scheduled
 
 ### Configuration
 
-Set `KINETIQ_BACKUP_DIR` (defaults to `./backups`) to control where timestamped `.sql.gz` archives and `backup-policy.json` are stored.
+Set `KINETIQ_BACKUP_DIR` (defaults to `./backups`) to control where timestamped `.sql.gz` archives, `backup-policy.json`, and `storage-config.json` are stored.
+
+### Automatic Workspace Object Storage Upload
+
+When workspace object storage is configured in **Settings** (`/app/settings`), Postgres `.sql.gz` backups created by `kinetiq backup run`, `POST /api/v1/admin/backup/run`, or the automated scheduler are automatically uploaded to your shared S3-compatible bucket (`s3`, `r2`, `gcs`, or `minio`):
+
+- **Remote key format**: `<prefix>/backups/postgres/<filename>` (where `<prefix>` defaults to `kinetiq` if `prefix_path` is empty).
+- **Response field**: `POST /api/v1/admin/backup/run` returns `remoteKey` with the resolved object key when uploaded.
+- **Resilience**: If the remote upload fails, the backup run is recorded as `failed` while the local `.sql.gz` archive remains preserved on disk.
 
 ### CLI Usage
 
 ```bash
-# Run a manual backup (creates kinetiq-pg-YYYYMMDD-HHMMSS.sql.gz + SHA-256)
+# Run a manual backup (creates kinetiq-pg-YYYYMMDD-HHMMSS.sql.gz + SHA-256, and uploads to workspace storage if configured)
 kinetiq backup run --dir /var/backups/kinetiq --keep-days 14 --keep-count 10
 
 # Prune old backups according to retention policy
@@ -103,11 +111,14 @@ gunzip -c /var/backups/kinetiq/kinetiq-pg-20261129-020000.sql.gz | psql "$DATABA
 
 ### Admin API & UI
 
-- **UI**: Configure schedule (`daily`, `weekly`, or 5-field cron), `retentionDays`, `retentionCount`, trigger **Backup Now**, or prune/delete backups from **Settings** (`/app/settings`).
+- **UI**: Configure schedule (`daily`, `weekly`, or 5-field cron), `retentionDays`, `retentionCount`, shared workspace **Object Storage (S3 / R2 / GCS / MinIO)** credentials, trigger **Backup Now**, or prune/delete backups from **Settings** (`/app/settings`).
 - **API Endpoints** (admin-protected):
   - `GET /api/v1/admin/backup/policy` — read current backup & retention policy
   - `PUT /api/v1/admin/backup/policy` — update schedule and retention settings
   - `GET /api/v1/admin/backup/files` — list `.sql.gz` backups with size, timestamp, and SHA-256
-  - `POST /api/v1/admin/backup/run` — trigger an immediate backup
+  - `POST /api/v1/admin/backup/run` — trigger an immediate backup (returns `remoteKey` when uploaded to workspace object storage)
   - `POST /api/v1/admin/backup/prune` — apply retention policy immediately
   - `DELETE /api/v1/admin/backup/files/:filename` — delete a specific backup archive
+  - `GET /api/v1/admin/storage` — read workspace object storage configuration (`secret_access_key` masked as `********`)
+  - `PUT /api/v1/admin/storage` — save workspace object storage configuration shared by Postgres backups and project event exports
+  - `POST /api/v1/admin/storage/test` — verify connectivity to the workspace object storage bucket
