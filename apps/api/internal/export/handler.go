@@ -181,10 +181,7 @@ func (h *Handler) GetStorageSync(c *fiber.Ctx) error {
 		&syncCfg.IsEnabled, &syncCfg.LastSyncAt, &syncCfg.LastSyncStatus, &syncCfg.LastErrorMessage,
 		&syncCfg.CreatedAt, &syncCfg.UpdatedAt,
 	)
-	workspaceConfigured := false
-	if h.workspaceStorageProvider != nil {
-		_, workspaceConfigured = h.workspaceStorageProvider()
-	}
+	workspaceConfigured := h.isWorkspaceStorageConfigured()
 
 	if err != nil {
 		if err == pgx.ErrNoRows {
@@ -197,9 +194,20 @@ func (h *Handler) GetStorageSync(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to query storage sync")
 	}
 
-	// Always mask secret_access_key
+	return response.Success(c, fiber.StatusOK, serializeSyncResponseMap(syncCfg, workspaceConfigured))
+}
+
+func (h *Handler) isWorkspaceStorageConfigured() bool {
+	if h.workspaceStorageProvider == nil {
+		return false
+	}
+	_, configured := h.workspaceStorageProvider()
+	return configured
+}
+
+func serializeSyncResponseMap(syncCfg ProjectStorageSync, workspaceConfigured bool) map[string]any {
 	resp := SerializeSyncResponse(syncCfg)
-	respMap := map[string]any{
+	return map[string]any{
 		"id":                           resp.ID,
 		"project_id":                   resp.ProjectID,
 		"provider":                     resp.Provider,
@@ -218,7 +226,6 @@ func (h *Handler) GetStorageSync(c *fiber.Ctx) error {
 		"updated_at":                   resp.UpdatedAt,
 		"workspace_storage_configured": workspaceConfigured,
 	}
-	return response.Success(c, fiber.StatusOK, respMap)
 }
 
 type UpdateStorageSyncRequest struct {
@@ -260,26 +267,38 @@ func (h *Handler) PutStorageSync(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "UNSAFE_ENDPOINT_URL", err.Error())
 	}
 
-	if req.Provider == "" {
-		req.Provider = "s3"
-	}
-	if req.Region == "" {
-		req.Region = "us-east-1"
-	}
-	if req.Frequency == "" {
-		req.Frequency = "daily"
-	}
-	if req.PrefixPath == "" {
-		req.PrefixPath = "kinetiq-events"
-	}
+	// Preserve existing project storage sync columns when toggle/frequency-only updates omit them.
+	var existing ProjectStorageSync
+	_ = h.pool.QueryRow(c.UserContext(), `
+		SELECT provider, bucket_name, endpoint_url, region, access_key_id, secret_access_key, prefix_path, frequency
+		FROM project_storage_sync
+		WHERE project_id = $1
+	`, projectID).Scan(
+		&existing.Provider, &existing.BucketName, &existing.EndpointURL, &existing.Region,
+		&existing.AccessKeyID, &existing.SecretAccessKey, &existing.PrefixPath, &existing.Frequency,
+	)
 
-	// Fetch existing to preserve secret if user didn't change it (e.g. sent masked or empty)
-	var existingSecret string
-	_ = h.pool.QueryRow(c.UserContext(), `SELECT secret_access_key FROM project_storage_sync WHERE project_id = $1`, projectID).Scan(&existingSecret)
+	provider := firstNonEmpty(strings.TrimSpace(req.Provider), existing.Provider, "s3")
+	bucketName := firstNonEmpty(strings.TrimSpace(req.BucketName), existing.BucketName)
+	endpointURL := firstNonEmpty(strings.TrimSpace(req.EndpointURL), existing.EndpointURL)
+	region := firstNonEmpty(strings.TrimSpace(req.Region), existing.Region, "us-east-1")
+	accessKeyID := firstNonEmpty(strings.TrimSpace(req.AccessKeyID), existing.AccessKeyID)
+	prefixPath := firstNonEmpty(strings.TrimSpace(req.PrefixPath), existing.PrefixPath, "kinetiq-events")
+	frequency := firstNonEmpty(strings.TrimSpace(req.Frequency), existing.Frequency, "daily")
+
+	if frequency != "hourly" && frequency != "daily" {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "frequency must be 'hourly' or 'daily'")
+	}
 
 	secretToSave := req.SecretAccessKey
 	if secretToSave == "" || secretToSave == "********" {
-		secretToSave = existingSecret
+		secretToSave = existing.SecretAccessKey
+	}
+
+	workspaceConfigured := h.isWorkspaceStorageConfigured()
+	hasProjectCredentials := bucketName != "" && accessKeyID != "" && secretToSave != ""
+	if req.IsEnabled && !workspaceConfigured && !hasProjectCredentials {
+		return response.Error(c, fiber.StatusBadRequest, "WORKSPACE_STORAGE_NOT_CONFIGURED", "Workspace object storage must be configured before enabling automated event export")
 	}
 
 	var syncCfg ProjectStorageSync
@@ -303,7 +322,7 @@ func (h *Handler) PutStorageSync(c *fiber.Ctx) error {
 		          access_key_id, secret_access_key, prefix_path, frequency,
 		          is_enabled, last_sync_at, last_sync_status, last_error_message,
 		          created_at, updated_at
-	`, projectID, req.Provider, req.BucketName, req.EndpointURL, req.Region, req.AccessKeyID, secretToSave, req.PrefixPath, req.Frequency, req.IsEnabled)
+	`, projectID, provider, bucketName, endpointURL, region, accessKeyID, secretToSave, prefixPath, frequency, req.IsEnabled)
 
 	err = row.Scan(
 		&syncCfg.ID, &syncCfg.ProjectID, &syncCfg.Provider, &syncCfg.BucketName, &syncCfg.EndpointURL, &syncCfg.Region,
@@ -315,7 +334,16 @@ func (h *Handler) PutStorageSync(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to save storage sync")
 	}
 
-	return response.Success(c, fiber.StatusOK, SerializeSyncResponse(syncCfg))
+	return response.Success(c, fiber.StatusOK, serializeSyncResponseMap(syncCfg, workspaceConfigured))
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // TestStorageSync tests the provided credentials or existing credentials
@@ -343,23 +371,32 @@ func (h *Handler) TestStorageSync(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "UNSAFE_ENDPOINT_URL", err.Error())
 	}
 
-	secret := req.SecretAccessKey
-	if secret == "" || secret == "********" {
-		_ = h.pool.QueryRow(c.UserContext(), `SELECT secret_access_key FROM project_storage_sync WHERE project_id = $1`, projectID).Scan(&secret)
+	var cfg StorageConfig
+	if req.BucketName == "" && req.AccessKeyID == "" && req.SecretAccessKey == "" && h.workspaceStorageProvider != nil {
+		if wsCfg, ok := h.workspaceStorageProvider(); ok {
+			cfg = wsCfg
+		}
 	}
 
-	if req.BucketName == "" || req.AccessKeyID == "" || secret == "" {
-		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "bucket_name, access_key_id, and secret_access_key are required to test connection")
-	}
+	if cfg.BucketName == "" {
+		secret := req.SecretAccessKey
+		if secret == "" || secret == "********" {
+			_ = h.pool.QueryRow(c.UserContext(), `SELECT secret_access_key FROM project_storage_sync WHERE project_id = $1`, projectID).Scan(&secret)
+		}
 
-	cfg := StorageConfig{
-		Provider:        req.Provider,
-		BucketName:      req.BucketName,
-		EndpointURL:     req.EndpointURL,
-		Region:          req.Region,
-		AccessKeyID:     req.AccessKeyID,
-		SecretAccessKey: secret,
-		PrefixPath:      req.PrefixPath,
+		if req.BucketName == "" || req.AccessKeyID == "" || secret == "" {
+			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "bucket_name, access_key_id, and secret_access_key are required to test connection")
+		}
+
+		cfg = StorageConfig{
+			Provider:        req.Provider,
+			BucketName:      req.BucketName,
+			EndpointURL:     req.EndpointURL,
+			Region:          req.Region,
+			AccessKeyID:     req.AccessKeyID,
+			SecretAccessKey: secret,
+			PrefixPath:      req.PrefixPath,
+		}
 	}
 
 	if err := h.storageDriver.TestConnection(c.UserContext(), cfg); err != nil {

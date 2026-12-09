@@ -21,6 +21,7 @@
     sizeBytes: number;
     createdAt: string;
     sha256?: string;
+    remoteKey?: string;
   }
 
   let policy = $state<BackupPolicy>({
@@ -179,7 +180,12 @@
         throw new Error(err.error || "Backup failed");
       }
       const created: BackupFile = await res.json();
-      feedback = { type: "success", message: `Backup created: ${created.name}` };
+      feedback = {
+        type: "success",
+        message: created.remoteKey
+          ? `Backup created and uploaded to storage: ${created.name}`
+          : `Backup created: ${created.name}`,
+      };
       await loadData();
     } catch (err: any) {
       feedback = { type: "error", message: err.message || "Backup failed" };

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"os"
 	"sync"
@@ -191,30 +192,17 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	backupHandler := backup.NewHandler(backupService)
 	s3Driver := export.NewS3StorageDriver()
 	backupHandler.SetStorageTester(func(ctx context.Context, cfg backup.StorageConfig) error {
-		return s3Driver.TestConnection(ctx, export.StorageConfig{
-			Provider:        cfg.Provider,
-			BucketName:      cfg.BucketName,
-			EndpointURL:     cfg.EndpointURL,
-			Region:          cfg.Region,
-			AccessKeyID:     cfg.AccessKeyID,
-			SecretAccessKey: cfg.SecretAccessKey,
-			PrefixPath:      cfg.PrefixPath,
-		})
+		return s3Driver.TestConnection(ctx, toExportStorageConfig(cfg))
+	})
+	backupService.SetStorageUploader(func(ctx context.Context, cfg backup.StorageConfig, key string, data io.Reader) error {
+		return s3Driver.UploadGzip(ctx, toExportStorageConfig(cfg), key, data)
 	})
 	exportHandler.SetWorkspaceStorageProvider(func() (export.StorageConfig, bool) {
 		cfg, err := backupService.GetRawStorageConfig()
 		if err != nil || !cfg.Configured {
 			return export.StorageConfig{}, false
 		}
-		return export.StorageConfig{
-			Provider:        cfg.Provider,
-			BucketName:      cfg.BucketName,
-			EndpointURL:     cfg.EndpointURL,
-			Region:          cfg.Region,
-			AccessKeyID:     cfg.AccessKeyID,
-			SecretAccessKey: cfg.SecretAccessKey,
-			PrefixPath:      cfg.PrefixPath,
-		}, true
+		return toExportStorageConfig(cfg), true
 	})
 
 	c := &Container{
@@ -278,4 +266,16 @@ func (c *Container) StreamContext() context.Context {
 func (c *Container) StopStreams() {
 	c.StreamContext()
 	c.stopStream()
+}
+
+func toExportStorageConfig(cfg backup.StorageConfig) export.StorageConfig {
+	return export.StorageConfig{
+		Provider:        cfg.Provider,
+		BucketName:      cfg.BucketName,
+		EndpointURL:     cfg.EndpointURL,
+		Region:          cfg.Region,
+		AccessKeyID:     cfg.AccessKeyID,
+		SecretAccessKey: cfg.SecretAccessKey,
+		PrefixPath:      cfg.PrefixPath,
+	}
 }

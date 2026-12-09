@@ -226,6 +226,9 @@
         is_enabled: storageIsEnabled,
       });
       storageSync = updated;
+      if (typeof updated.workspace_storage_configured === "boolean") {
+        workspaceStorageConfigured = updated.workspace_storage_configured;
+      }
       storageStatusMessage = { type: "success", text: "Automated Event Export settings saved." };
     } catch (err: any) {
       storageStatusMessage = { type: "error", text: toSafeUserMessage(err, "Failed to save event export settings.") };

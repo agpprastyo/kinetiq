@@ -123,20 +123,27 @@ func (h *Handler) UpdateStorageConfig(c *fiber.Ctx) error {
 // TestStorageConfig handles POST /api/v1/admin/storage/test.
 func (h *Handler) TestStorageConfig(c *fiber.Ctx) error {
 	var cfg StorageConfig
-	_ = c.BodyParser(&cfg)
-
-	if err := validateStorageEndpointURL(cfg.EndpointURL); err != nil {
-		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	if len(c.Body()) > 0 {
+		if err := c.BodyParser(&cfg); err != nil {
+			return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid request body"})
+		}
 	}
 
-	if cfg.SecretAccessKey == "" || cfg.SecretAccessKey == "********" {
-		existing, err := h.service.GetRawStorageConfig()
-		if err == nil {
+	if cfg.BucketName == "" && cfg.AccessKeyID == "" && cfg.EndpointURL == "" && cfg.SecretAccessKey == "" {
+		if existing, err := h.service.GetRawStorageConfig(); err == nil && existing.Configured {
+			cfg = existing
+		}
+	} else if cfg.SecretAccessKey == "" || cfg.SecretAccessKey == "********" {
+		if existing, err := h.service.GetRawStorageConfig(); err == nil {
 			cfg.SecretAccessKey = existing.SecretAccessKey
 		}
 	}
 
-	if cfg.BucketName == "" || cfg.AccessKeyID == "" || cfg.SecretAccessKey == "" {
+	normalized, err := normalizeAndValidateStorageConfig(cfg)
+	if err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
+	if normalized.SecretAccessKey == "" {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "bucket_name, access_key_id, and secret_access_key are required to test connection"})
 	}
 
@@ -144,7 +151,7 @@ func (h *Handler) TestStorageConfig(c *fiber.Ctx) error {
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{"error": "storage tester not configured"})
 	}
 
-	if err := h.storageTester(c.UserContext(), cfg); err != nil {
+	if err := h.storageTester(c.UserContext(), normalized); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 	}
 

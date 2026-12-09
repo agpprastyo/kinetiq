@@ -4,9 +4,11 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 
 	"kinetiq/internal/backup"
+	"kinetiq/internal/export"
 )
 
 func runBackupCmd(args []string) {
@@ -27,12 +29,27 @@ func runBackupCmd(args []string) {
 
 		dbURL := requireDatabaseURL()
 		svc := backup.NewService(*dir, dbURL)
+		s3Driver := export.NewS3StorageDriver()
+		svc.SetStorageUploader(func(ctx context.Context, cfg backup.StorageConfig, key string, data io.Reader) error {
+			return s3Driver.UploadGzip(ctx, export.StorageConfig{
+				Provider:        cfg.Provider,
+				BucketName:      cfg.BucketName,
+				EndpointURL:     cfg.EndpointURL,
+				Region:          cfg.Region,
+				AccessKeyID:     cfg.AccessKeyID,
+				SecretAccessKey: cfg.SecretAccessKey,
+				PrefixPath:      cfg.PrefixPath,
+			}, key, data)
+		})
 		bf, err := svc.RunBackup(context.Background())
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
 		}
 		fmt.Printf("Backup created: %s (%d bytes)\nSHA256: %s\n", bf.Name, bf.SizeBytes, bf.SHA256)
+		if bf.RemoteKey != "" {
+			fmt.Printf("Uploaded to workspace storage: %s\n", bf.RemoteKey)
+		}
 		if *keepDays > 0 || *keepCount > 0 {
 			res, err := svc.Prune(*keepDays, *keepCount)
 			if err != nil {
