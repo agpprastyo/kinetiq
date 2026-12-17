@@ -19,7 +19,7 @@
   <title>{status} Error — Kinetiq</title>
 </svelte:head>
 
-<div class="min-h-screen flex items-center justify-center p-6 bg-[var(--bg-app)] text-[var(--text-primary)]">
+<div class="min-h-screen flex items-center justify-center p-6 bg-canvas-mesh text-[var(--text-primary)]">
   <div class="max-w-md w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-3xl p-8 shadow-xl text-center space-y-6">
     <div class="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center justify-center mx-auto">
       <AlertTriangle class="w-7 h-7" />

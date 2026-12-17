@@ -60,7 +60,7 @@ await kinetiq.track('checkout.completed', {
   });
 </script>
 
-<div class="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col justify-between selection:bg-emerald-500/20">
+<div class="min-h-screen bg-canvas-mesh text-[var(--text-primary)] flex flex-col justify-between selection:bg-emerald-500/20">
   <!-- Minimal Architectural Top Bar -->
   <header class="w-full max-w-[1120px] mx-auto px-6 pt-6 pb-2 flex items-center justify-between">
     <a href="/" class="flex items-center gap-2.5 group">
