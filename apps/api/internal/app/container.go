@@ -183,6 +183,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	}
 	auditHandler := compliance.NewHandler(auditService, projectAccess, logger)
 	projectHandler.SetAuditService(auditService)
+	ingestionHandler.SetProjectAccess(projectAccess)
 
 	retentionService := retention.NewRetentionService(dbRouter.Writer(), logger)
 	retentionHandler := retention.NewHandler(retentionService, projectAccess, logger)
