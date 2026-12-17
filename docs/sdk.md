@@ -65,23 +65,26 @@ await kinetiq.flush();
 
 ## 4. Direct HTTP REST API (`POST /api/v1/ingest`)
 
-If you are sending events from Go, Python, Rust, or any backend service without the JS SDK, send a JSON array to `/api/v1/ingest` with your project API key:
+If you are sending events from Go, Python, Rust, or any backend service without the JS SDK, send a JSON object (`{"events": [...]}` or a single event object) to `/api/v1/ingest` with your project API key:
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/ingest \
   -H "Authorization: Bearer <API_KEY>" \
   -H "Content-Type: application/json" \
-  -d '[
-    {
-      "event": "order_completed",
-      "user_id": "usr_99812",
-      "properties": {
-        "currency": "USD",
-        "amount": 49.99
-      },
-      "timestamp": "2026-11-27T09:00:00Z"
-    }
-  ]'
+  -d '{
+    "events": [
+      {
+        "event_id": "evt_order_99812",
+        "event_name": "order_completed",
+        "distinct_id": "usr_99812",
+        "occurred_at": "2026-11-27T09:00:00Z",
+        "properties": {
+          "currency": "USD",
+          "amount": 49.99
+        }
+      }
+    ]
+  }'
 ```
 
 A successful request returns `202 Accepted` and queues the batch into Redis Streams for asynchronous processing into PostgreSQL.

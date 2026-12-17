@@ -49,6 +49,9 @@ RUN printf 'server {\n\
         set $api_upstream http://kinetiq-api:8080;\n\
         proxy_pass $api_upstream;\n\
         proxy_http_version 1.1;\n\
+        proxy_buffering off;\n\
+        proxy_cache off;\n\
+        proxy_read_timeout 3600s;\n\
         proxy_set_header Host $host;\n\
         proxy_set_header X-Real-IP $remote_addr;\n\
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n\

@@ -1,9 +1,11 @@
 package alerting
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -75,7 +77,12 @@ func (h *Handler) ListRules(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to retrieve alert rules")
 	}
 
-	return response.Success(c, fiber.StatusOK, response.PaginateSlice(rules, response.ParseOffsetParams(c, false)))
+	sanitized := make([]AlertRule, len(rules))
+	for i, r := range rules {
+		sanitized[i] = sanitizeRuleForResponse(r, proj.Role)
+	}
+
+	return response.Success(c, fiber.StatusOK, response.PaginateSlice(sanitized, response.ParseOffsetParams(c, false)))
 }
 
 // CreateRule registers a new alert notification rule
@@ -173,7 +180,7 @@ func (h *Handler) CreateRule(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Failed to create alert rule")
 	}
 
-	return response.Success(c, fiber.StatusCreated, created)
+	return response.Success(c, fiber.StatusCreated, sanitizeRuleForResponse(*created, proj.Role))
 }
 
 // UpdateRule modifies an existing alert rule
@@ -200,8 +207,8 @@ func (h *Handler) UpdateRule(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Viewers cannot modify alert rules")
 	}
 
-	existing, err := h.service.GetRule(c.UserContext(), ruleID)
-	if err != nil || existing == nil {
+	existing, err := h.getOwnedRule(c.UserContext(), projectID, ruleID)
+	if err != nil {
 		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Alert rule not found")
 	}
 
@@ -279,7 +286,7 @@ func (h *Handler) UpdateRule(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Failed to update alert rule")
 	}
 
-	return response.Success(c, fiber.StatusOK, updated)
+	return response.Success(c, fiber.StatusOK, sanitizeRuleForResponse(*updated, proj.Role))
 }
 
 // DeleteRule removes an alert rule
@@ -304,6 +311,10 @@ func (h *Handler) DeleteRule(c *fiber.Ctx) error {
 	}
 	if strings.ToLower(proj.Role) == "viewer" {
 		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Viewers cannot delete alert rules")
+	}
+
+	if _, err := h.getOwnedRule(c.UserContext(), projectID, ruleID); err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Alert rule not found")
 	}
 
 	if err := h.service.DeleteRule(c.UserContext(), ruleID); err != nil {
@@ -335,6 +346,13 @@ func (h *Handler) TestRule(c *fiber.Ctx) error {
 	proj, err := h.projectSvc.Get(c.UserContext(), userID, projectID)
 	if err != nil || proj == nil {
 		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+	if strings.ToLower(proj.Role) == "viewer" {
+		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Viewers cannot test alert rules")
+	}
+
+	if _, err := h.getOwnedRule(c.UserContext(), projectID, ruleID); err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Alert rule not found")
 	}
 
 	if err := h.service.TestRule(c.UserContext(), ruleID); err != nil {
@@ -369,6 +387,10 @@ func (h *Handler) SnoozeRule(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Viewers cannot snooze alert rules")
 	}
 
+	if _, err := h.getOwnedRule(c.UserContext(), projectID, ruleID); err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Alert rule not found")
+	}
+
 	var req SnoozeRuleRequest
 	if err := c.BodyParser(&req); err != nil {
 		return response.Error(c, fiber.StatusBadRequest, "INVALID_REQUEST_BODY", "Invalid JSON body")
@@ -383,7 +405,34 @@ func (h *Handler) SnoozeRule(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to snooze alert rule")
 	}
 
-	return response.Success(c, fiber.StatusOK, updatedRule)
+	return response.Success(c, fiber.StatusOK, sanitizeRuleForResponse(*updatedRule, proj.Role))
+}
+
+func (h *Handler) getOwnedRule(ctx context.Context, projectID, ruleID uuid.UUID) (*AlertRule, error) {
+	rule, err := h.service.GetRule(ctx, ruleID)
+	if err != nil || rule == nil || rule.ProjectID != projectID.String() {
+		return nil, ErrAlertRuleNotFound
+	}
+	return rule, nil
+}
+
+func sanitizeRuleForResponse(rule AlertRule, role string) AlertRule {
+	rule.WebhookSecret = ""
+	rule.SMTPPass = ""
+	if strings.ToLower(rule.ChannelType) == "telegram" && rule.WebhookURL != "" {
+		if len(rule.WebhookURL) > 8 {
+			rule.WebhookURL = "****" + rule.WebhookURL[len(rule.WebhookURL)-4:]
+		} else {
+			rule.WebhookURL = "****"
+		}
+	} else if strings.ToLower(role) == "viewer" && rule.WebhookURL != "" {
+		if u, err := url.Parse(rule.WebhookURL); err == nil && u.Scheme != "" && u.Host != "" {
+			rule.WebhookURL = u.Scheme + "://" + u.Host + "/***"
+		} else {
+			rule.WebhookURL = "****"
+		}
+	}
+	return rule
 }
 
 func isValidChannel(channel string) bool {

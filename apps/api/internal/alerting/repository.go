@@ -299,7 +299,7 @@ func (r *SQLRepository) UpdateRule(ctx context.Context, rule AlertRule) (*AlertR
 		    is_active = $16,
 		    cooldown_minutes = $17,
 		    updated_at = NOW()
-		WHERE id = $1
+		WHERE id = $1 AND project_id = $18
 		RETURNING id, project_id, name, event_name, condition,
 		          threshold_count, window_minutes, webhook_url, webhook_secret,
 		          channel_type, telegram_chat_id, smtp_host, smtp_port, smtp_user, smtp_pass_enc, smtp_to,
@@ -308,7 +308,7 @@ func (r *SQLRepository) UpdateRule(ctx context.Context, rule AlertRule) (*AlertR
 	`, ruleUUID, rule.Name, rule.EventName, rule.Condition,
 		rule.ThresholdCount, window, rule.WebhookURL, rule.WebhookSecret,
 		channelType, rule.TelegramChatID, rule.SMTPHost, rule.SMTPPort, rule.SMTPUser, rule.SMTPPass, rule.SMTPTo,
-		rule.IsActive, cooldown).Scan(
+		rule.IsActive, cooldown, rule.ProjectID).Scan(
 		&updated.ID,
 		&updated.ProjectID,
 		&updated.Name,

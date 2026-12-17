@@ -13,7 +13,7 @@ type AlertRule struct {
 	ThresholdCount  int64      `json:"threshold_count"`
 	WindowMinutes   int        `json:"window_minutes"`
 	WebhookURL      string     `json:"webhook_url"`
-	WebhookSecret   string     `json:"webhook_secret"`
+	WebhookSecret   string     `json:"-"`
 	ChannelType     string     `json:"channel_type"` // slack, discord, telegram, webhook, smtp
 	TelegramChatID  string     `json:"telegram_chat_id"`
 	SMTPHost        string     `json:"smtp_host,omitempty"`

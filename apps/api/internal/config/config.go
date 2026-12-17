@@ -104,8 +104,7 @@ func (c *Config) Validate() error {
 	if c.AppEnv != "production" {
 		return nil
 	}
-	switch c.AuthInternalSecret {
-	case "", "test-internal-secret":
+	if c.AuthInternalSecret == "" || c.AuthInternalSecret == "test-internal-secret" || strings.HasPrefix(c.AuthInternalSecret, "changeme_") {
 		return errors.New("AUTH_INTERNAL_SECRET must be set to a non-default value in production")
 	}
 	return nil

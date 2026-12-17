@@ -9,7 +9,7 @@ export function assertProductionSecrets(env: Record<string, string | undefined> 
   if (env.NODE_ENV !== "production" && env.APP_ENV !== "production") return;
   for (const name of ["AUTH_INTERNAL_SECRET", "BETTER_AUTH_SECRET"]) {
     const v = env[name];
-    if (!v || DEFAULT_SECRETS.has(v)) {
+    if (!v || DEFAULT_SECRETS.has(v) || v.startsWith("changeme_")) {
       throw new Error(`${name} must be set to a non-default value in production`);
     }
   }

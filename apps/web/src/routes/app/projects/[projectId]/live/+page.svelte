@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
   import { page } from "$app/state";
-  import { api, type Project } from "$lib/api";
+  import { api, resolveIngestEndpoint, type Project } from "$lib/api";
   import { connectLiveStream, type LiveEvent } from "$lib/live-stream";
   import JsonViewer from "$lib/components/ui/JsonViewer.svelte";
   import Button from "$lib/components/ui/Button.svelte";
@@ -125,11 +125,13 @@
   async function copyAsCurl(evt: LiveEvent, id: string, e: MouseEvent) {
     e.stopPropagation();
     const payload = JSON.stringify({
+      event_id: evt.event_id || `evt_${Date.now()}`,
       event_name: evt.name,
       distinct_id: evt.distinct_id || undefined,
+      occurred_at: evt.timestamp || undefined,
       properties: evt.properties || {},
     });
-    const curl = `curl -X POST http://localhost:8080/api/v1/projects/${projectId}/events \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer <YOUR_API_KEY>" \\\n  -d '${payload}'`;
+    const curl = `curl -X POST ${resolveIngestEndpoint()} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer <YOUR_API_KEY>" \\\n  -d '${payload}'`;
     await navigator.clipboard.writeText(curl);
     copiedCurlId = id;
     setTimeout(() => {
