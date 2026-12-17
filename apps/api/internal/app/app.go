@@ -158,6 +158,8 @@ func SetupWithContainer(c *Container) *fiber.App {
 	protected := api.Group("", auth.SessionMiddleware(c.AuthClient))
 	protected.Post("/projects", c.ProjectHandler.CreateProject)
 	protected.Get("/projects", c.ProjectHandler.ListProjects)
+	protected.Post("/projects/bulk-archive", c.ProjectHandler.BulkArchiveProjects)
+	protected.Post("/projects/bulk-delete", c.ProjectHandler.BulkDeleteProjects)
 	protected.Get("/projects/:projectID", c.ProjectHandler.GetProject)
 	protected.Patch("/projects/:projectID", c.ProjectHandler.UpdateProject)
 	protected.Delete("/projects/:projectID", c.ProjectHandler.DeleteProject)

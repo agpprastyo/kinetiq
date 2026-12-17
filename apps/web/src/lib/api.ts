@@ -25,6 +25,7 @@ export interface Project {
   anonymize_ip?: boolean;
   created_at: string;
   updated_at: string;
+  archived_at?: string | null;
 }
 
 export interface AlertRule {
@@ -50,6 +51,7 @@ export interface AlertRule {
   status?: "healthy" | "firing" | "snoozed" | string;
   created_at: string;
   updated_at: string;
+  archived_at?: string | null;
 }
 
 export interface CreateAlertRulePayload {
@@ -350,6 +352,18 @@ export const api = {
   deleteProject: (projectId: string) =>
     request<{ deleted: boolean; id: string }>(`/projects/${projectId}`, {
       method: "DELETE",
+    }),
+
+  bulkArchiveProjects: (projectIds: string[], status: "archived" | "active" = "archived") =>
+    request<{ updated: number; status: string }>("/projects/bulk-archive", {
+      method: "POST",
+      body: JSON.stringify({ project_ids: projectIds, status }),
+    }),
+
+  bulkDeleteProjects: (projectIds: string[]) =>
+    request<{ deleted: number }>("/projects/bulk-delete", {
+      method: "POST",
+      body: JSON.stringify({ project_ids: projectIds }),
     }),
 
   purgeEvents: (projectId: string) =>
@@ -807,6 +821,7 @@ export interface ProjectInsight {
   computed_value: number;
   created_at: string;
   updated_at: string;
+  archived_at?: string | null;
 }
 
 export interface CreateInsightPayload {
