@@ -195,10 +195,14 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET || "test-secret-at-least-32-characters-long",
   baseURL: process.env.AUTH_BASE_URL || "http://localhost:3001",
   trustedOrigins: [
-    webOrigin,
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:3001",
-    "http://localhost:8080",
+    ...new Set([
+      webOrigin,
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      "http://localhost:3001",
+      "http://localhost:8080",
+    ]),
   ],
 });
