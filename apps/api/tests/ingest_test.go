@@ -210,4 +210,79 @@ func TestIngestSeam(t *testing.T) {
 			t.Errorf("expected status 400 for batch with invalid event, got %d", respBatch.StatusCode)
 		}
 	})
+
+	t.Run("quickstart batch payload succeeds while bare JSON array is rejected", func(t *testing.T) {
+		projBody, _ := json.Marshal(map[string]string{"name": "Quickstart Contract Project " + uuid.NewString()[:8]})
+		createReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(projBody))
+		createReq.Header.Set("Content-Type", "application/json")
+		createReq.Header.Set("Cookie", "user1_session_cookie")
+		createResp, err := server.Test(createReq)
+		if err != nil {
+			t.Fatalf("create project failed: %v", err)
+		}
+
+		var projectWrapper struct {
+			Data struct {
+				ID     string `json:"id"`
+				APIKey string `json:"api_key"`
+			} `json:"data"`
+		}
+		if err := json.NewDecoder(createResp.Body).Decode(&projectWrapper); err != nil {
+			t.Fatal(err)
+		}
+		projectID := projectWrapper.Data.ID
+		apiKey := projectWrapper.Data.APIKey
+
+		// Bare array (legacy broken quickstart format) must be rejected with 400
+		bareArray := []byte(`[{"event":"quickstart_test","user_id":"user_001","properties":{"source":"curl"}}]`)
+		reqBare := httptest.NewRequest(http.MethodPost, "/api/v1/ingest", bytes.NewReader(bareArray))
+		reqBare.Header.Set("Content-Type", "application/json")
+		reqBare.Header.Set("Authorization", "Bearer "+apiKey)
+		respBare, err := server.Test(reqBare)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if respBare.StatusCode != http.StatusBadRequest {
+			t.Errorf("expected 400 for bare array payload, got %d", respBare.StatusCode)
+		}
+
+		// Quickstart batch object format must return 202 Accepted
+		validBatch := []byte(`{"events":[{"event_id":"evt_quickstart_001","event_name":"quickstart_test","distinct_id":"user_001","occurred_at":"2026-11-27T09:00:00Z","properties":{"source":"curl"}}]}`)
+		reqValid := httptest.NewRequest(http.MethodPost, "/api/v1/ingest", bytes.NewReader(validBatch))
+		reqValid.Header.Set("Content-Type", "application/json")
+		reqValid.Header.Set("Authorization", "Bearer "+apiKey)
+		respValid, err := server.Test(reqValid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if respValid.StatusCode != http.StatusAccepted {
+			t.Errorf("expected 202 Accepted for quickstart batch payload, got %d", respValid.StatusCode)
+		}
+
+		// Session-authenticated test-event endpoint
+		testEventURL := "/api/v1/projects/" + projectID + "/test-event"
+		reqUnauth := httptest.NewRequest(http.MethodPost, testEventURL, bytes.NewReader([]byte(`{"event_name":"first_ping"}`)))
+		reqUnauth.Header.Set("Content-Type", "application/json")
+		if respUnauth, err := server.Test(reqUnauth); err != nil || respUnauth.StatusCode != http.StatusUnauthorized {
+			t.Errorf("expected 401 for unauthenticated test-event, got status=%v err=%v", respUnauth.StatusCode, err)
+		}
+
+		reqOther := httptest.NewRequest(http.MethodPost, testEventURL, bytes.NewReader([]byte(`{"event_name":"first_ping"}`)))
+		reqOther.Header.Set("Content-Type", "application/json")
+		reqOther.Header.Set("Cookie", "user2_session_cookie")
+		if respOther, err := server.Test(reqOther); err != nil || respOther.StatusCode != http.StatusNotFound {
+			t.Errorf("expected 404 for cross-user test-event, got status=%v err=%v", respOther.StatusCode, err)
+		}
+
+		reqOwner := httptest.NewRequest(http.MethodPost, testEventURL, bytes.NewReader([]byte(`{"event_name":"first_ping","properties":{"source":"onboarding_detector"}}`)))
+		reqOwner.Header.Set("Content-Type", "application/json")
+		reqOwner.Header.Set("Cookie", "user1_session_cookie")
+		respOwner, err := server.Test(reqOwner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if respOwner.StatusCode != http.StatusAccepted {
+			t.Errorf("expected 202 Accepted for owner test-event, got %d", respOwner.StatusCode)
+		}
+	})
 }

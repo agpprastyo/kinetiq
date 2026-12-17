@@ -1,7 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { API_BASE_URL } from "$lib/api";
   import Card from "$lib/components/ui/Card.svelte";
   import Button from "$lib/components/ui/Button.svelte";
+
+  function extractErrorMessage(err: any, fallback: string): string {
+    if (!err) return fallback;
+    if (typeof err.error === "string" && err.error) return err.error;
+    if (typeof err.error?.message === "string" && err.error.message) return err.error.message;
+    if (typeof err.message === "string" && err.message) return err.message;
+    return fallback;
+  }
 
   let feedback = $state<{ type: "success" | "error"; message: string } | null>(null);
 
@@ -65,9 +74,9 @@
     loading = true;
     try {
       const [polRes, filesRes, storageRes] = await Promise.all([
-        fetch("/api/v1/admin/backup/policy", { credentials: "include" }),
-        fetch("/api/v1/admin/backup/files", { credentials: "include" }),
-        fetch("/api/v1/admin/storage", { credentials: "include" }),
+        fetch(`${API_BASE_URL}/admin/backup/policy`, { credentials: "include" }),
+        fetch(`${API_BASE_URL}/admin/backup/files`, { credentials: "include" }),
+        fetch(`${API_BASE_URL}/admin/storage`, { credentials: "include" }),
       ]);
       if (polRes.ok) {
         policy = await polRes.json();
@@ -103,7 +112,7 @@
     savingStorage = true;
     feedback = null;
     try {
-      const res = await fetch("/api/v1/admin/storage", {
+      const res = await fetch(`${API_BASE_URL}/admin/storage`, {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -111,7 +120,7 @@
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to save storage configuration");
+        throw new Error(extractErrorMessage(err, "Failed to save storage configuration"));
       }
       storage = await res.json();
       feedback = { type: "success", message: "Workspace object storage configuration saved" };
@@ -126,7 +135,7 @@
     testingStorage = true;
     feedback = null;
     try {
-      const res = await fetch("/api/v1/admin/storage/test", {
+      const res = await fetch(`${API_BASE_URL}/admin/storage/test`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -134,7 +143,7 @@
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Storage connection test failed");
+        throw new Error(extractErrorMessage(err, "Storage connection test failed"));
       }
       const data = await res.json();
       feedback = { type: "success", message: data.message || "Storage connection verified" };
@@ -149,7 +158,7 @@
     e.preventDefault();
     saving = true;
     try {
-      const res = await fetch("/api/v1/admin/backup/policy", {
+      const res = await fetch(`${API_BASE_URL}/admin/backup/policy`, {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -157,7 +166,7 @@
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to save policy");
+        throw new Error(extractErrorMessage(err, "Failed to save policy"));
       }
       policy = await res.json();
       feedback = { type: "success", message: "Backup policy saved" };
@@ -171,13 +180,13 @@
   async function runBackupNow() {
     runningBackup = true;
     try {
-      const res = await fetch("/api/v1/admin/backup/run", {
+      const res = await fetch(`${API_BASE_URL}/admin/backup/run`, {
         method: "POST",
         credentials: "include",
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Backup failed");
+        throw new Error(extractErrorMessage(err, "Backup failed"));
       }
       const created: BackupFile = await res.json();
       feedback = {
@@ -197,13 +206,13 @@
   async function pruneNow() {
     pruning = true;
     try {
-      const res = await fetch("/api/v1/admin/backup/prune", {
+      const res = await fetch(`${API_BASE_URL}/admin/backup/prune`, {
         method: "POST",
         credentials: "include",
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Prune failed");
+        throw new Error(extractErrorMessage(err, "Prune failed"));
       }
       const result = await res.json();
       feedback = { type: "success", message: `Pruned ${result.deleted?.length ?? 0} old backup(s)` };
@@ -215,14 +224,38 @@
     }
   }
 
+  async function downloadFile(name: string) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/backup/files/${encodeURIComponent(name)}`, {
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(extractErrorMessage(err, "Failed to download backup"));
+      }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (err: any) {
+      feedback = { type: "error", message: err.message || "Failed to download backup" };
+    }
+  }
+
   async function deleteFile(name: string) {
     try {
-      const res = await fetch(`/api/v1/admin/backup/files/${encodeURIComponent(name)}`, {
+      const res = await fetch(`${API_BASE_URL}/admin/backup/files/${encodeURIComponent(name)}`, {
         method: "DELETE",
         credentials: "include",
       });
       if (!res.ok) {
-        throw new Error("Failed to delete backup");
+        const err = await res.json().catch(() => ({}));
+        throw new Error(extractErrorMessage(err, "Failed to delete backup"));
       }
       feedback = { type: "success", message: `Deleted ${name}` };
       files = files.filter((f) => f.name !== name);
@@ -366,10 +399,17 @@
                 <td class="py-2 pr-3 font-mono text-[var(--text-primary)]">{f.name}</td>
                 <td class="py-2 px-3 text-[var(--text-secondary)]">{formatBytes(f.sizeBytes)}</td>
                 <td class="py-2 px-3 text-[var(--text-secondary)]">{new Date(f.createdAt).toLocaleString()}</td>
-                <td class="py-2 pl-3 text-right">
+                <td class="py-2 pl-3 text-right space-x-3 whitespace-nowrap">
                   <button
                     type="button"
-                    class="text-rose-500 hover:underline font-medium"
+                    class="text-[var(--brand-primary)] hover:underline font-medium cursor-pointer"
+                    onclick={() => downloadFile(f.name)}
+                  >
+                    Download
+                  </button>
+                  <button
+                    type="button"
+                    class="text-rose-500 hover:underline font-medium cursor-pointer"
                     onclick={() => deleteFile(f.name)}
                   >
                     Delete

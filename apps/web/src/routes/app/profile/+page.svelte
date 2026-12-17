@@ -3,6 +3,7 @@
   import QRCode from "qrcode";
   import { authClient } from "$lib/auth-client";
   import { toSafeUserMessage } from "$lib/api";
+  import { getTwoFactorErrorMessage } from "$lib/two-factor";
   import {
     userStore,
     getUserAvatar,
@@ -29,7 +30,9 @@
     Move,
     X,
     Copy,
-    Download
+    Download,
+    Eye,
+    EyeOff
   } from "lucide-svelte";
 
   let user = $state<any>(null);
@@ -64,7 +67,10 @@
   let passwordMsg = $state<{ type: "success" | "error"; text: string } | null>(null);
 
   // Two-Factor Authentication (2FA) states
-  let twoFactorPassword = $state("");
+  let enable2faPassword = $state("");
+  let disable2faPassword = $state("");
+  let showEnable2faPassword = $state(false);
+  let showDisable2faPassword = $state(false);
   let totpSetupUri = $state("");
   let totpQrDataUrl = $state("");
   let totpBackupCodes = $state<string[]>([]);
@@ -145,6 +151,25 @@
   let revokingToken = $state<string | null>(null);
 
   const previewAvatarSrc = $derived(getUserAvatar({ image: avatarUrl }));
+
+  async function refreshUserAndSessions() {
+    try {
+      const [sessionRes, listRes] = await Promise.all([
+        authClient.getSession(),
+        authClient.listSessions(),
+      ]);
+      if (sessionRes?.data?.user) {
+        user = sessionRes.data.user;
+        userStore.set(user);
+        currentSessionToken = sessionRes.data.session?.token || "";
+      }
+      if (listRes?.data && Array.isArray(listRes.data)) {
+        sessions = listRes.data;
+      }
+    } catch (e) {
+      console.error("Failed to refresh sessions", e);
+    }
+  }
 
   async function loadUserAndSessions() {
     loading = true;
@@ -406,7 +431,7 @@
   async function handleEnable2FA(e: SubmitEvent) {
     e.preventDefault();
     twoFactorMsg = null;
-    if (!twoFactorPassword) {
+    if (!enable2faPassword) {
       twoFactorMsg = { type: "error", text: "Enter your current password to set up 2-Step Verification." };
       return;
     }
@@ -414,14 +439,15 @@
     twoFactorLoading = true;
     try {
       const res = await authClient.twoFactor.enable({
-        password: twoFactorPassword,
+        password: enable2faPassword,
       });
       if (res?.error) {
-        twoFactorMsg = { type: "error", text: "Incorrect password. Unable to start 2-Step Verification." };
+        twoFactorMsg = { type: "error", text: getTwoFactorErrorMessage("enable", res.error) };
       } else if (res?.data && "totpURI" in res.data) {
         totpSetupUri = res.data.totpURI || "";
         totpBackupCodes = res.data.backupCodes || [];
-        twoFactorPassword = "";
+        enable2faPassword = "";
+        showEnable2faPassword = false;
         twoFactorMsg = {
           type: "success",
           text: "Add the setup key below to your authenticator app, then enter the 6-digit code to finish."
@@ -443,13 +469,14 @@
         code: totpVerifyCode.trim(),
       });
       if (res?.error) {
-        twoFactorMsg = { type: "error", text: "Invalid 6-digit code. Please check your authenticator app and try again." };
+        twoFactorMsg = { type: "error", text: getTwoFactorErrorMessage("verify", res.error) };
       } else {
         user = { ...user, twoFactorEnabled: true };
         userStore.patch({ twoFactorEnabled: true });
         totpSetupUri = "";
         totpVerifyCode = "";
         twoFactorMsg = { type: "success", text: "2-Step Verification is now active on your account!" };
+        await refreshUserAndSessions();
       }
     } catch {
       twoFactorMsg = { type: "error", text: "Unable to verify the 6-digit code." };
@@ -461,24 +488,26 @@
   async function handleDisable2FA(e: SubmitEvent) {
     e.preventDefault();
     twoFactorMsg = null;
-    if (!twoFactorPassword) {
+    if (!disable2faPassword) {
       twoFactorMsg = { type: "error", text: "Enter your password to turn off 2-Step Verification." };
       return;
     }
     twoFactorLoading = true;
     try {
       const res = await authClient.twoFactor.disable({
-        password: twoFactorPassword,
+        password: disable2faPassword,
       });
       if (res?.error) {
-        twoFactorMsg = { type: "error", text: "Incorrect password. Could not turn off 2-Step Verification." };
+        twoFactorMsg = { type: "error", text: getTwoFactorErrorMessage("disable", res.error) };
       } else {
         user = { ...user, twoFactorEnabled: false };
         userStore.patch({ twoFactorEnabled: false });
-        twoFactorPassword = "";
+        disable2faPassword = "";
+        showDisable2faPassword = false;
         totpSetupUri = "";
         totpBackupCodes = [];
         twoFactorMsg = { type: "success", text: "2-Step Verification has been turned off." };
+        await refreshUserAndSessions();
       }
     } catch {
       twoFactorMsg = { type: "error", text: "Unable to turn off 2-Step Verification right now." };
@@ -792,7 +821,9 @@
                 </label>
                 <input
                   id="currentPwd"
+                  name="currentPassword"
                   type="password"
+                  autocomplete="current-password"
                   bind:value={currentPassword}
                   placeholder="••••••••"
                   class="w-full px-4 py-2.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
@@ -806,7 +837,9 @@
                 </label>
                 <input
                   id="newPwd"
+                  name="newPassword"
                   type="password"
+                  autocomplete="new-password"
                   bind:value={newPassword}
                   placeholder="••••••••"
                   minlength={8}
@@ -821,7 +854,9 @@
                 </label>
                 <input
                   id="confirmPwd"
+                  name="confirmNewPassword"
                   type="password"
+                  autocomplete="new-password"
                   bind:value={confirmPassword}
                   placeholder="••••••••"
                   minlength={8}
@@ -981,14 +1016,31 @@
                 <label for="enable2faPwd" class="text-xs font-semibold text-[var(--text-secondary)]">
                   Enter Your Password to Set Up 2-Step Verification
                 </label>
-                <input
-                  id="enable2faPwd"
-                  type="password"
-                  bind:value={twoFactorPassword}
-                  placeholder="••••••••"
-                  class="w-full px-4 py-2.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
-                  required
-                />
+                <div class="relative">
+                  <input
+                    id="enable2faPwd"
+                    name="enable2faPassword"
+                    type={showEnable2faPassword ? "text" : "password"}
+                    autocomplete="current-password"
+                    bind:value={enable2faPassword}
+                    placeholder="••••••••"
+                    class="w-full pl-4 pr-10 py-2.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onclick={() => (showEnable2faPassword = !showEnable2faPassword)}
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    tabindex={-1}
+                    aria-label={showEnable2faPassword ? "Hide password" : "Show password"}
+                  >
+                    {#if showEnable2faPassword}
+                      <EyeOff class="w-4 h-4" />
+                    {:else}
+                      <Eye class="w-4 h-4" />
+                    {/if}
+                  </button>
+                </div>
               </div>
               <Button type="submit" variant="secondary" size="md" loading={twoFactorLoading}>
                 Set Up 2FA
@@ -1000,14 +1052,31 @@
                 <label for="disable2faPwd" class="text-xs font-semibold text-[var(--text-secondary)]">
                   Enter Your Password to Turn Off 2-Step Verification
                 </label>
-                <input
-                  id="disable2faPwd"
-                  type="password"
-                  bind:value={twoFactorPassword}
-                  placeholder="••••••••"
-                  class="w-full px-4 py-2.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-rose-500"
-                  required
-                />
+                <div class="relative">
+                  <input
+                    id="disable2faPwd"
+                    name="disable2faPassword"
+                    type={showDisable2faPassword ? "text" : "password"}
+                    autocomplete="current-password"
+                    bind:value={disable2faPassword}
+                    placeholder="••••••••"
+                    class="w-full pl-4 pr-10 py-2.5 rounded-2xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-rose-500"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onclick={() => (showDisable2faPassword = !showDisable2faPassword)}
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    tabindex={-1}
+                    aria-label={showDisable2faPassword ? "Hide password" : "Show password"}
+                  >
+                    {#if showDisable2faPassword}
+                      <EyeOff class="w-4 h-4" />
+                    {:else}
+                      <Eye class="w-4 h-4" />
+                    {/if}
+                  </button>
+                </div>
               </div>
               <Button type="submit" variant="danger" size="md" loading={twoFactorLoading}>
                 Turn Off 2FA

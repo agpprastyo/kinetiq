@@ -2,7 +2,9 @@ package insight_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -136,5 +138,37 @@ func TestComputeValue_AdvancedAggregations(t *testing.T) {
 				t.Errorf("expected aggregation %s, got %s", tc.aggregation, result.Aggregation)
 			}
 		})
+	}
+}
+
+func TestInsightService_RejectsInvalidPropertyKey(t *testing.T) {
+	ctx := context.Background()
+	projectID := uuid.New()
+	insightID := uuid.New()
+
+	repo := &mockInsightRepo{
+		getByIDFunc: func(ctx context.Context, pID, iID uuid.UUID) (*insight.ProjectInsight, error) {
+			return &insight.ProjectInsight{ID: iID, ProjectID: pID}, nil
+		},
+	}
+	svc := insight.NewService(repo, nil)
+
+	for _, bad := range []string{"a\nb", strings.Repeat("x", 129), "\xff"} {
+		prop := bad
+		if _, err := svc.CreateInsight(ctx, projectID, &insight.CreateInsightRequest{
+			Title:       "Bad Prop",
+			ChartType:   "metric",
+			EventName:   "purchase",
+			Aggregation: "sum_property",
+			PropertyKey: &prop,
+		}); !errors.Is(err, insight.ErrInvalidPropertyKey) {
+			t.Errorf("CreateInsight(%q): expected ErrInvalidPropertyKey, got %v", bad, err)
+		}
+
+		if _, err := svc.UpdateInsight(ctx, projectID, insightID, &insight.UpdateInsightRequest{
+			PropertyKey: &prop,
+		}); !errors.Is(err, insight.ErrInvalidPropertyKey) {
+			t.Errorf("UpdateInsight(%q): expected ErrInvalidPropertyKey, got %v", bad, err)
+		}
 	}
 }

@@ -53,4 +53,46 @@ func TestOrgRoleEnforcement(t *testing.T) {
 	if !canAdminOwner {
 		t.Errorf("expected owner can manage org, got false")
 	}
+
+	// Better-Auth "member" table with non-UUID org ID ("org_...")
+	for _, uid := range []string{"ba_owner", "ba_admin", "ba_viewer", "ba_proj_admin"} {
+		ensureTestUser(t, ctx, db, uid)
+	}
+	baOrgID := "org_" + uuid.NewString()[:12]
+	if _, err := db.Exec(ctx, `INSERT INTO "organization" (id, name, slug) VALUES ($1, 'BA Org', $1)`, baOrgID); err != nil {
+		t.Fatalf("failed to insert Better-Auth org: %v", err)
+	}
+	defer func() {
+		_, _ = db.Exec(ctx, `DELETE FROM "organization" WHERE id = $1`, baOrgID)
+	}()
+
+	if _, err := db.Exec(ctx, `
+		INSERT INTO "member" (id, "organizationId", "userId", role, "scopeType")
+		VALUES
+			($1, $2, 'ba_owner', 'owner', 'workspace'),
+			($3, $2, 'ba_admin', 'admin', 'workspace'),
+			($4, $2, 'ba_viewer', 'viewer', 'workspace'),
+			($5, $2, 'ba_proj_admin', 'admin', 'project')
+	`, "mem_o_"+uuid.NewString()[:8], baOrgID, "mem_a_"+uuid.NewString()[:8], "mem_v_"+uuid.NewString()[:8], "mem_p_"+uuid.NewString()[:8]); err != nil {
+		t.Fatalf("failed to insert Better-Auth members: %v", err)
+	}
+
+	for _, tc := range []struct {
+		userID string
+		want   bool
+	}{
+		{"ba_owner", true},
+		{"ba_admin", true},
+		{"ba_viewer", false},
+		{"ba_proj_admin", false},
+		{"ba_outsider", false},
+	} {
+		got, err := svc.CanUserManageOrg(ctx, tc.userID, baOrgID)
+		if err != nil {
+			t.Fatalf("CanUserManageOrg(%s): unexpected error %v", tc.userID, err)
+		}
+		if got != tc.want {
+			t.Errorf("CanUserManageOrg(%s): got %v, want %v", tc.userID, got, tc.want)
+		}
+	}
 }

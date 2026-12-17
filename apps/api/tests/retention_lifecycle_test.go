@@ -300,10 +300,31 @@ func TestDataLifecycle_Retention_GDPR_Importer(t *testing.T) {
 			t.Errorf("expected 404 for invalid project ID, got status=%v err=%v", resp, err)
 		}
 
+		// Non-member receives 404 (no existence leak)
+		nonMemberReq := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/v1/projects/%s/compliance/users/u1", projectID), nil)
+		nonMemberReq.Header.Set("Cookie", "user2_session_cookie")
+		if resp, err := server.Test(nonMemberReq); err != nil || resp.StatusCode != http.StatusNotFound {
+			t.Errorf("expected 404 for non-member GDPR delete, got status=%v err=%v", resp, err)
+		}
+
+		// Viewer member receives 403 Forbidden
+		ensureTestUser(t, ctx, container.DBPool, "user-2-id")
+		viewerOrgID := "org_ret_viewer_" + uuid.NewString()[:8]
+		viewerMemID := "mem_ret_viewer_" + uuid.NewString()[:8]
+		if _, err := container.DBPool.Exec(ctx, `INSERT INTO "organization" (id, name, slug) VALUES ($1, 'Ret Viewer Org', $1)`, viewerOrgID); err != nil {
+			t.Fatalf("seed org: %v", err)
+		}
+		if _, err := container.DBPool.Exec(ctx, `INSERT INTO "member" (id, "organizationId", "userId", role, "scopeType", "projectId") VALUES ($1, $2, 'user-2-id', 'viewer', 'project', $3)`, viewerMemID, viewerOrgID, projectID); err != nil {
+			t.Fatalf("seed viewer member: %v", err)
+		}
+		defer func() {
+			_, _ = container.DBPool.Exec(ctx, `DELETE FROM "organization" WHERE id = $1`, viewerOrgID)
+		}()
+
 		forbiddenReq := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/v1/projects/%s/compliance/users/u1", projectID), nil)
 		forbiddenReq.Header.Set("Cookie", "user2_session_cookie")
 		if resp, err := server.Test(forbiddenReq); err != nil || resp.StatusCode != http.StatusForbidden {
-			t.Errorf("expected 403 for non-admin member, got status=%v err=%v", resp, err)
+			t.Errorf("expected 403 for viewer member, got status=%v err=%v", resp, err)
 		}
 
 		badModeReq := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/v1/projects/%s/compliance/users/u1?mode=invalid", projectID), nil)
