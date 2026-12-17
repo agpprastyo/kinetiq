@@ -35,9 +35,10 @@ type Project struct {
 	AllowedOrigins  string    `json:"allowed_origins"`
 	RateLimitPerSec int       `json:"rate_limit_per_sec"`
 	AnonymizeIP     bool      `json:"anonymize_ip"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
-	APIKey          string    `json:"api_key,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+	ArchivedAt      *time.Time `json:"archived_at,omitempty"`
+	APIKey          string     `json:"api_key,omitempty"`
 }
 
 type APIKeyInfo struct {
@@ -68,6 +69,8 @@ type Repository interface {
 	GetProject(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error)
 	UpdateProject(ctx context.Context, ownerUserID string, projectID uuid.UUID, input UpdateProjectInput) (*Project, error)
 	DeleteProject(ctx context.Context, ownerUserID string, projectID uuid.UUID) error
+	BulkUpdateStatus(ctx context.Context, ownerUserID string, projectIDs []uuid.UUID, status string) (int64, error)
+	BulkDeleteProjects(ctx context.Context, ownerUserID string, projectIDs []uuid.UUID) (int64, error)
 	PurgeEvents(ctx context.Context, ownerUserID string, projectID uuid.UUID) (int64, error)
 	RotateAPIKey(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, string, error)
 	ListAPIKeys(ctx context.Context, ownerUserID string, projectID uuid.UUID) ([]APIKeyInfo, error)
@@ -215,7 +218,7 @@ const projectSelectColumns = `
 		       COALESCE(p.allowed_origins, '*'),
 		       COALESCE(p.rate_limit_per_sec, 500),
 		       COALESCE(p.anonymize_ip, true),
-		       p.created_at, p.updated_at,
+		       p.created_at, p.updated_at, p.archived_at,
 		       CASE
 		           WHEN p.owner_user_id = $1 THEN 'owner'
 		           ELSE COALESCE(m.role, 'viewer')
@@ -317,6 +320,7 @@ func (r *SQLCRepository) ListProjects(ctx context.Context, ownerUserID string) (
 			&p.AnonymizeIP,
 			&p.CreatedAt,
 			&p.UpdatedAt,
+			&p.ArchivedAt,
 			&p.Role,
 		); err != nil {
 			return nil, err
@@ -341,6 +345,7 @@ func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, pro
 		&p.AnonymizeIP,
 		&p.CreatedAt,
 		&p.UpdatedAt,
+		&p.ArchivedAt,
 		&p.Role,
 	)
 	if err != nil {
@@ -480,9 +485,13 @@ func (r *SQLCRepository) UpdateProject(ctx context.Context, ownerUserID string, 
 		    allowed_origins = $5,
 		    rate_limit_per_sec = $6,
 		    anonymize_ip = $7,
+		    archived_at = CASE
+		        WHEN $3 = 'archived' THEN COALESCE(archived_at, NOW())
+		        ELSE NULL
+		    END,
 		    updated_at = NOW()
 		WHERE id = $1
-		RETURNING id, owner_user_id, name, status, retention_days, allowed_origins, rate_limit_per_sec, anonymize_ip, created_at, updated_at
+		RETURNING id, owner_user_id, name, status, retention_days, allowed_origins, rate_limit_per_sec, anonymize_ip, created_at, updated_at, archived_at
 	`, projectID, newName, newStatus, newRetention, newOrigins, newRateLimit, newAnonymize).Scan(
 		&updated.ID,
 		&updated.OwnerUserID,
@@ -494,6 +503,7 @@ func (r *SQLCRepository) UpdateProject(ctx context.Context, ownerUserID string, 
 		&updated.AnonymizeIP,
 		&updated.CreatedAt,
 		&updated.UpdatedAt,
+		&updated.ArchivedAt,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "23505") {
@@ -527,6 +537,68 @@ func (r *SQLCRepository) DeleteProject(ctx context.Context, ownerUserID string, 
 		return ErrProjectNotFound
 	}
 	return nil
+}
+
+func (r *SQLCRepository) BulkUpdateStatus(ctx context.Context, ownerUserID string, projectIDs []uuid.UUID, status string) (int64, error) {
+	if len(projectIDs) == 0 {
+		return 0, nil
+	}
+	if status != "active" && status != "archived" {
+		return 0, errors.New("invalid status: must be active or archived")
+	}
+
+	for _, id := range projectIDs {
+		existing, err := r.GetProject(ctx, ownerUserID, id)
+		if err != nil {
+			return 0, err
+		}
+		if existing == nil {
+			return 0, ErrProjectNotFound
+		}
+		if strings.ToLower(existing.Role) != "owner" && strings.ToLower(existing.Role) != "admin" {
+			return 0, ErrForbidden
+		}
+	}
+
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE projects
+		SET status = $2,
+		    archived_at = CASE
+		        WHEN $2 = 'archived' THEN COALESCE(archived_at, NOW())
+		        ELSE NULL
+		    END,
+		    updated_at = NOW()
+		WHERE id = ANY($1)
+	`, projectIDs, status)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+func (r *SQLCRepository) BulkDeleteProjects(ctx context.Context, ownerUserID string, projectIDs []uuid.UUID) (int64, error) {
+	if len(projectIDs) == 0 {
+		return 0, nil
+	}
+
+	for _, id := range projectIDs {
+		existing, err := r.GetProject(ctx, ownerUserID, id)
+		if err != nil {
+			return 0, err
+		}
+		if existing == nil {
+			return 0, ErrProjectNotFound
+		}
+		if strings.ToLower(existing.Role) != "owner" && existing.OwnerUserID != ownerUserID {
+			return 0, ErrForbidden
+		}
+	}
+
+	tag, err := r.pool.Exec(ctx, `DELETE FROM projects WHERE id = ANY($1)`, projectIDs)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }
 
 func (r *SQLCRepository) PurgeEvents(ctx context.Context, ownerUserID string, projectID uuid.UUID) (int64, error) {
