@@ -209,30 +209,44 @@ func (r *SQLCRepository) CreateProject(ctx context.Context, ownerUserID, name st
 	}, nil
 }
 
-func (r *SQLCRepository) ListProjects(ctx context.Context, ownerUserID string) ([]Project, error) {
-	// Query projects owned directly OR shared via Better-Auth "member" table
-	rows, err := r.pool.Query(ctx, `
+const projectSelectColumns = `
 		SELECT p.id, p.owner_user_id, p.name, p.status,
 		       COALESCE(p.retention_days, 90),
 		       COALESCE(p.allowed_origins, '*'),
 		       COALESCE(p.rate_limit_per_sec, 500),
 		       COALESCE(p.anonymize_ip, true),
 		       p.created_at, p.updated_at,
-		       COALESCE(
-		           CASE WHEN p.owner_user_id = $1 THEN 'owner' ELSE NULL END,
-		           m.role,
-		           'viewer'
-		       ) AS user_role
+		       CASE
+		           WHEN p.owner_user_id = $1 THEN 'owner'
+		           ELSE COALESCE(m.role, 'viewer')
+		       END AS user_role
 		FROM projects p
-		LEFT JOIN "member" m ON (
-		    m."userId" = $1 AND (
+		LEFT JOIN LATERAL (
+		    SELECT m.role
+		    FROM "member" m
+		    WHERE m."userId" = $1 AND (
 		        (m."scopeType" = 'project' AND m."projectId" = p.id) OR
-		        (m."scopeType" = 'workspace' AND m."organizationId" IN (
-		            SELECT "id" FROM "organization" WHERE "metadata" ILIKE '%' || p.owner_user_id || '%' OR "id" = m."organizationId"
+		        (m."scopeType" = 'workspace' AND EXISTS (
+		            SELECT 1 FROM "member" om
+		            WHERE om."organizationId" = m."organizationId"
+		              AND om."userId" = p.owner_user_id
+		              AND om."scopeType" = 'workspace'
+		              AND om."role" = 'owner'
 		        ))
 		    )
-		)
-		WHERE p.owner_user_id = $1 OR m."id" IS NOT NULL
+		    ORDER BY CASE LOWER(m.role)
+		        WHEN 'owner' THEN 1
+		        WHEN 'admin' THEN 2
+		        WHEN 'member' THEN 3
+		        ELSE 4
+		    END ASC
+		    LIMIT 1
+		) m ON TRUE`
+
+func (r *SQLCRepository) ListProjects(ctx context.Context, ownerUserID string) ([]Project, error) {
+	// Query projects owned directly OR shared via Better-Auth "member" table
+	rows, err := r.pool.Query(ctx, projectSelectColumns+`
+		WHERE p.owner_user_id = $1 OR m.role IS NOT NULL
 		ORDER BY p.created_at DESC, p.id DESC
 	`, ownerUserID)
 	if err != nil {
@@ -314,29 +328,9 @@ func (r *SQLCRepository) ListProjects(ctx context.Context, ownerUserID string) (
 
 func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error) {
 	var p Project
-	err := r.pool.QueryRow(ctx, `
-		SELECT p.id, p.owner_user_id, p.name, p.status,
-		       COALESCE(p.retention_days, 90),
-		       COALESCE(p.allowed_origins, '*'),
-		       COALESCE(p.rate_limit_per_sec, 500),
-		       COALESCE(p.anonymize_ip, true),
-		       p.created_at, p.updated_at,
-		       COALESCE(
-		           CASE WHEN p.owner_user_id = $2 THEN 'owner' ELSE NULL END,
-		           m.role,
-		           'viewer'
-		       ) AS user_role
-		FROM projects p
-		LEFT JOIN "member" m ON (
-		    m."userId" = $2 AND (
-		        (m."scopeType" = 'project' AND m."projectId" = p.id) OR
-		        (m."scopeType" = 'workspace' AND m."organizationId" IN (
-		            SELECT "id" FROM "organization" WHERE "metadata" ILIKE '%' || p.owner_user_id || '%' OR "id" = m."organizationId"
-		        ))
-		    )
-		)
-		WHERE p.id = $1 AND (p.owner_user_id = $2 OR m."id" IS NOT NULL)
-	`, projectID, ownerUserID).Scan(
+	err := r.pool.QueryRow(ctx, projectSelectColumns+`
+		WHERE p.id = $2 AND (p.owner_user_id = $1 OR m.role IS NOT NULL)
+	`, ownerUserID, projectID).Scan(
 		&p.ID,
 		&p.OwnerUserID,
 		&p.Name,
@@ -350,7 +344,10 @@ func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, pro
 		&p.Role,
 	)
 	if err != nil {
-		// Fallback for simple owner check
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		// Fallback for minimal test databases before member table exists
 		fallbackErr := r.pool.QueryRow(ctx, `
 			SELECT id, owner_user_id, name, status,
 			       COALESCE(retention_days, 90),
@@ -369,31 +366,33 @@ func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, pro
 			p.Role = "owner"
 			return &p, nil
 		}
+		if errors.Is(fallbackErr, pgx.ErrNoRows) {
+			return nil, nil
+		}
 
-		if errors.Is(err, pgx.ErrNoRows) || errors.Is(fallbackErr, pgx.ErrNoRows) {
-			// Fallback to sqlc query
-			row, sqlcErr := r.queries.GetProjectByIDAndOwner(ctx, db.GetProjectByIDAndOwnerParams{
-				ID:          toPgUUID(projectID),
-				OwnerUserID: ownerUserID,
-			})
-			if sqlcErr != nil {
+		row, sqlcErr := r.queries.GetProjectByIDAndOwner(ctx, db.GetProjectByIDAndOwnerParams{
+			ID:          toPgUUID(projectID),
+			OwnerUserID: ownerUserID,
+		})
+		if sqlcErr != nil {
+			if errors.Is(sqlcErr, pgx.ErrNoRows) {
 				return nil, nil
 			}
-			return &Project{
-				ID:              toUUID(row.ID),
-				OwnerUserID:     row.OwnerUserID,
-				Name:            row.Name,
-				Role:            "owner",
-				Status:          row.Status,
-				RetentionDays:   90,
-				AllowedOrigins:  "*",
-				RateLimitPerSec: 500,
-				AnonymizeIP:     true,
-				CreatedAt:       row.CreatedAt.Time,
-				UpdatedAt:       row.UpdatedAt.Time,
-			}, nil
+			return nil, err
 		}
-		return nil, err
+		return &Project{
+			ID:              toUUID(row.ID),
+			OwnerUserID:     row.OwnerUserID,
+			Name:            row.Name,
+			Role:            "owner",
+			Status:          row.Status,
+			RetentionDays:   90,
+			AllowedOrigins:  "*",
+			RateLimitPerSec: 500,
+			AnonymizeIP:     true,
+			CreatedAt:       row.CreatedAt.Time,
+			UpdatedAt:       row.UpdatedAt.Time,
+		}, nil
 	}
 
 	return &p, nil
@@ -731,13 +730,34 @@ func (r *SQLCRepository) CanUserManageOrg(ctx context.Context, userID, orgID str
 	var count int64
 	err := r.pool.QueryRow(ctx, `
 		SELECT COUNT(*)
-		FROM organization_members
-		WHERE organization_id = $1
-		  AND user_id = $2
-		  AND role IN ('owner', 'admin')
+		FROM "member"
+		WHERE "organizationId" = $1
+		  AND "userId" = $2
+		  AND "scopeType" = 'workspace'
+		  AND "role" IN ('owner', 'admin')
 	`, orgID, userID).Scan(&count)
+	if err == nil && count > 0 {
+		return true, nil
+	}
+	// Fallback for legacy UUID organizations/organization_members table
+	if parsedOrgID, parseErr := uuid.Parse(orgID); parseErr == nil {
+		var legacyCount int64
+		legacyErr := r.pool.QueryRow(ctx, `
+			SELECT COUNT(*)
+			FROM organization_members
+			WHERE organization_id = $1
+			  AND user_id = $2
+			  AND role IN ('owner', 'admin')
+		`, parsedOrgID, userID).Scan(&legacyCount)
+		if legacyErr == nil {
+			return legacyCount > 0, nil
+		}
+		if err != nil {
+			return false, legacyErr
+		}
+	}
 	if err != nil {
 		return false, err
 	}
-	return count > 0, nil
+	return false, nil
 }

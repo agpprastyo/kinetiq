@@ -1,11 +1,14 @@
 package insight
 
 import (
+	"errors"
 	"log/slog"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 
+	"kinetiq/internal/analytics"
 	"kinetiq/internal/project"
 	"kinetiq/internal/response"
 	"kinetiq/internal/validator"
@@ -43,6 +46,9 @@ func (h *Handler) CreateInsight(c *fiber.Ctx) error {
 	if err != nil || proj == nil {
 		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
 	}
+	if strings.ToLower(proj.Role) == "viewer" {
+		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Viewers cannot create insights")
+	}
 
 	var req CreateInsightRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -61,9 +67,20 @@ func (h *Handler) CreateInsight(c *fiber.Ctx) error {
 			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Validation failed", details...)
 		}
 	}
+	if req.PropertyKey != nil && *req.PropertyKey != "" {
+		if err := analytics.ValidatePropertyName(*req.PropertyKey); err != nil {
+			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Validation failed", response.ErrorDetail{
+				Field:   "property_key",
+				Message: err.Error(),
+			})
+		}
+	}
 
 	insight, err := h.service.CreateInsight(c.UserContext(), projectID, &req)
 	if err != nil {
+		if errors.Is(err, ErrInvalidPropertyKey) {
+			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+		}
 		h.logger.Error("failed to create insight", slog.String("error", err.Error()), slog.String("project_id", projectID.String()))
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to create insight")
 	}
@@ -119,6 +136,9 @@ func (h *Handler) UpdateInsight(c *fiber.Ctx) error {
 	if err != nil || proj == nil {
 		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
 	}
+	if strings.ToLower(proj.Role) == "viewer" {
+		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Viewers cannot modify insights")
+	}
 
 	var req UpdateInsightRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -137,9 +157,20 @@ func (h *Handler) UpdateInsight(c *fiber.Ctx) error {
 			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Validation failed", details...)
 		}
 	}
+	if req.PropertyKey != nil && *req.PropertyKey != "" {
+		if err := analytics.ValidatePropertyName(*req.PropertyKey); err != nil {
+			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Validation failed", response.ErrorDetail{
+				Field:   "property_key",
+				Message: err.Error(),
+			})
+		}
+	}
 
 	insight, err := h.service.UpdateInsight(c.UserContext(), projectID, insightID, &req)
 	if err != nil {
+		if errors.Is(err, ErrInvalidPropertyKey) {
+			return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+		}
 		h.logger.Error("failed to update insight", slog.String("error", err.Error()), slog.String("insight_id", insightID.String()))
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to update insight")
 	}
@@ -167,6 +198,9 @@ func (h *Handler) DeleteInsight(c *fiber.Ctx) error {
 	proj, err := h.projectSvc.Get(c.UserContext(), userID, projectID)
 	if err != nil || proj == nil {
 		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+	if strings.ToLower(proj.Role) == "viewer" {
+		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Viewers cannot delete insights")
 	}
 
 	if err := h.service.DeleteInsight(c.UserContext(), projectID, insightID); err != nil {

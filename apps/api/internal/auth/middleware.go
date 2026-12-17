@@ -176,11 +176,6 @@ func RequirePlatformPermission(resource, action string) fiber.Handler {
 // RequireOrganizationPermission checks whether the tenant user has a specific granular permission in their workspace
 func RequireOrganizationPermission(resource, action string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		userRole, _ := c.Locals("userRole").(string)
-		if userRole == "owner" {
-			return c.Next()
-		}
-
 		perms, _ := c.Locals("organizationPermissions").([]string)
 		target := resource + ":" + action
 		for _, p := range perms {

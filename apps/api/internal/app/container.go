@@ -182,6 +182,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		return p.Role, nil
 	}
 	auditHandler := compliance.NewHandler(auditService, projectAccess, logger)
+	auditHandler.SetOrgAccess(projectService.CanUserManageOrg)
 	projectHandler.SetAuditService(auditService)
 	ingestionHandler.SetProjectAccess(projectAccess)
 
