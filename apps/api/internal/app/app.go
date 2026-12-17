@@ -166,6 +166,7 @@ func SetupWithContainer(c *Container) *fiber.App {
 	protected.Get("/projects/:projectID/keys", c.ProjectHandler.ListAPIKeys)
 	protected.Post("/projects/:projectID/keys", c.ProjectHandler.CreateAPIKey)
 	protected.Delete("/projects/:projectID/keys/:keyID", c.ProjectHandler.RevokeAPIKey)
+	protected.Post("/projects/:projectID/test-event", c.IngestionHandler.SendTestEvent)
 
 	// Analytics query endpoints (bounded by a per-request deadline -> 504 QUERY_TIMEOUT)
 	qt := analytics.QueryTimeout(20 * time.Second)
@@ -241,6 +242,7 @@ func SetupWithContainer(c *Container) *fiber.App {
 		backupAdmin.Get("/policy", c.BackupHandler.GetPolicy)
 		backupAdmin.Put("/policy", c.BackupHandler.UpdatePolicy)
 		backupAdmin.Get("/files", c.BackupHandler.ListFiles)
+		backupAdmin.Get("/files/:filename", c.BackupHandler.DownloadFile)
 		backupAdmin.Post("/run", c.BackupHandler.RunNow)
 		backupAdmin.Post("/prune", c.BackupHandler.Prune)
 		backupAdmin.Delete("/files/:filename", c.BackupHandler.DeleteFile)

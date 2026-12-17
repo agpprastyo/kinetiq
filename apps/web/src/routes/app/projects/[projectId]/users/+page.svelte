@@ -62,7 +62,7 @@
     error = "";
 
     try {
-      users = await api.listAnalyticsUsers(projectId, searchQuery.trim() || undefined, 100, 0);
+      users = await api.listAnalyticsUsers(projectId, searchQuery.trim() || undefined, 100, 1);
     } catch (err: any) {
       error = err.message || "Failed to load users";
     } finally {
@@ -277,11 +277,11 @@
                   </Badge>
                 </td>
                 <td class="py-3 px-4 text-[var(--text-muted)]">
-                  {formatDate(u.first_seen_at)}
+                  {formatDate(u.first_seen)}
                 </td>
                 <td class="py-3 px-4">
                   <span class="text-[var(--text-secondary)] font-medium">
-                    {formatRelativeTime(u.last_seen_at)}
+                    {formatRelativeTime(u.last_active)}
                   </span>
                 </td>
                 <td class="py-3 px-4 text-right">
@@ -324,7 +324,7 @@
             <div class="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
               <span>{selectedUser.total_events.toLocaleString()} total events</span>
               <span>•</span>
-              <span>Active {formatRelativeTime(selectedUser.last_seen_at)}</span>
+              <span>Active {formatRelativeTime(selectedUser.last_active)}</span>
             </div>
           </div>
         </div>
@@ -356,6 +356,7 @@
         {:else}
           <div class="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-[var(--border-subtle)]">
             {#each timeline as item}
+              {@const eventId = item.event_id ?? ""}
               <div class="relative group">
                 <!-- Dot indicator -->
                 <div class="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-[var(--brand-primary)] ring-4 ring-[var(--bg-surface)]"></div>
@@ -364,10 +365,10 @@
                   <div class="flex items-start justify-between gap-2">
                     <div class="flex items-center gap-2 flex-wrap">
                       <span class="font-bold text-xs text-[var(--text-primary)] font-mono">
-                        {item.name}
+                        {item.event_name}
                       </span>
                       <span class="text-[10px] text-[var(--text-muted)] font-mono">
-                        {item.id.slice(0, 8)}
+                        {eventId.slice(0, 8)}
                       </span>
                     </div>
 
@@ -384,14 +385,14 @@
                   {#if item.properties && Object.keys(item.properties).length > 0}
                     <div class="pt-2 border-t border-[var(--border-subtle)]">
                       <button
-                        onclick={() => toggleEventProperties(item.id)}
+                        onclick={() => toggleEventProperties(eventId)}
                         class="text-[11px] font-medium text-[var(--brand-primary)] hover:underline flex items-center gap-1 cursor-pointer"
                       >
-                        <span>{expandedTimelineEvents[item.id] ? "Hide Properties" : "View Properties"}</span>
+                        <span>{expandedTimelineEvents[eventId] ? "Hide Properties" : "View Properties"}</span>
                         <span>({Object.keys(item.properties).length})</span>
                       </button>
 
-                      {#if expandedTimelineEvents[item.id]}
+                      {#if expandedTimelineEvents[eventId]}
                         <div class="mt-2 animate-in fade-in duration-150">
                           <JsonViewer value={item.properties} />
                         </div>

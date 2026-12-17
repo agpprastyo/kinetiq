@@ -18,6 +18,20 @@ describe("assertProductionSecrets", () => {
         BETTER_AUTH_SECRET: "test-secret-at-least-32-characters-long",
       }),
     ).toThrow(/BETTER_AUTH_SECRET/);
+    expect(() =>
+      assertProductionSecrets({
+        APP_ENV: "production",
+        AUTH_INTERNAL_SECRET: "changeme_internal_auth_secret_kinetiq_min_32_chars",
+        BETTER_AUTH_SECRET: "x".repeat(40),
+      }),
+    ).toThrow(/AUTH_INTERNAL_SECRET/);
+    expect(() =>
+      assertProductionSecrets({
+        APP_ENV: "production",
+        AUTH_INTERNAL_SECRET: "real",
+        BETTER_AUTH_SECRET: "changeme_better_auth_secret_kinetiq_min_32_chars",
+      }),
+    ).toThrow(/BETTER_AUTH_SECRET/);
   });
   test("passes with real secrets or non-production", () => {
     expect(() => assertProductionSecrets({})).not.toThrow();

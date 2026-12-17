@@ -126,6 +126,24 @@ func (h *Handler) Prune(c *fiber.Ctx) error {
 	return c.JSON(res)
 }
 
+// DownloadFile handles GET /api/v1/admin/backup/files/:filename.
+func (h *Handler) DownloadFile(c *fiber.Ctx) error {
+	name := c.Params("filename")
+	target, err := h.service.GetBackupPath(name)
+	if err != nil {
+		if errors.Is(err, ErrInvalidFilename) {
+			return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": ErrInvalidFilename.Error()})
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			return c.Status(http.StatusNotFound).JSON(fiber.Map{"error": "backup file not found"})
+		}
+		h.logError(c, "failed to resolve backup file", err, slog.String("filename", name))
+		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{"error": "failed to download backup file"})
+	}
+	c.Set("Content-Type", "application/gzip")
+	return c.Download(target, name)
+}
+
 // DeleteFile handles DELETE /api/v1/admin/backup/files/:filename.
 func (h *Handler) DeleteFile(c *fiber.Ctx) error {
 	name := c.Params("filename")
