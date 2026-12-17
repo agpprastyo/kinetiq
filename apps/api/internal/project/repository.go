@@ -26,15 +26,15 @@ var (
 )
 
 type Project struct {
-	ID              uuid.UUID `json:"id"`
-	OwnerUserID     string    `json:"owner_user_id,omitempty"`
-	Name            string    `json:"name"`
-	Role            string    `json:"role,omitempty"` // owner, admin, viewer
-	Status          string    `json:"status"`
-	RetentionDays   int       `json:"retention_days"`
-	AllowedOrigins  string    `json:"allowed_origins"`
-	RateLimitPerSec int       `json:"rate_limit_per_sec"`
-	AnonymizeIP     bool      `json:"anonymize_ip"`
+	ID              uuid.UUID  `json:"id"`
+	OwnerUserID     string     `json:"owner_user_id,omitempty"`
+	Name            string     `json:"name"`
+	Role            string     `json:"role,omitempty"` // owner, admin, viewer
+	Status          string     `json:"status"`
+	RetentionDays   int        `json:"retention_days"`
+	AllowedOrigins  string     `json:"allowed_origins"`
+	RateLimitPerSec int        `json:"rate_limit_per_sec"`
+	AnonymizeIP     bool       `json:"anonymize_ip"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 	ArchivedAt      *time.Time `json:"archived_at,omitempty"`
