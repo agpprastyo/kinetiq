@@ -323,4 +323,102 @@ func TestProjectInsightsSeam(t *testing.T) {
 			t.Errorf("expected 0.0 for missing property, got %.2f", valMissing)
 		}
 	})
+
+	t.Run("SQLi payloads in property_key are safely parameterized and invalid keys rejected", func(t *testing.T) {
+		repo := insight.NewRepository(container.DBPool)
+		sqliPayloads := []string{
+			`amount')::numeric), 0); DROP TABLE events;--`,
+			`' OR '1'='1`,
+			`x') UNION SELECT 1--`,
+		}
+		for _, agg := range []string{"sum_property", "avg_property", "min_property", "max_property"} {
+			for _, evil := range sqliPayloads {
+				p := evil
+				val, err := repo.ComputeValue(ctx, projectID, "checkout", agg, &p)
+				if err != nil {
+					t.Fatalf("ComputeValue(%s, %q) failed unexpectedly: %v", agg, evil, err)
+				}
+				if val != 0.0 {
+					t.Errorf("expected 0.0 for SQLi payload %q, got %.2f", evil, val)
+				}
+			}
+		}
+
+		// Control characters and oversized property_key must be rejected with 400 VALIDATION_ERROR
+		for _, badProp := range []string{"bad\nkey", "bad\x00key"} {
+			badBody, _ := json.Marshal(map[string]interface{}{
+				"title":        "Invalid Prop",
+				"chart_type":   "metric",
+				"event_name":   "checkout",
+				"aggregation":  "sum_property",
+				"property_key": badProp,
+			})
+			req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/projects/%s/insights", projectID.String()), bytes.NewReader(badBody))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Cookie", userCookie)
+			resp, err := server.Test(req, 5000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Errorf("expected 400 for invalid property_key %q, got %d", badProp, resp.StatusCode)
+			}
+		}
+	})
+
+	t.Run("viewer role cannot create, update, or delete insights", func(t *testing.T) {
+		ensureTestUser(t, ctx, container.DBPool, "user-2-id")
+		viewerOrgID := "org_ins_view_" + uuid.NewString()[:8]
+		viewerMemID := "mem_ins_view_" + uuid.NewString()[:8]
+		_, err := container.DBPool.Exec(ctx, `INSERT INTO "organization" (id, name, slug) VALUES ($1, 'Insight Viewer Org', $1)`, viewerOrgID)
+		if err != nil {
+			t.Fatalf("failed to seed org: %v", err)
+		}
+		defer func() {
+			_, _ = container.DBPool.Exec(ctx, `DELETE FROM "organization" WHERE id = $1`, viewerOrgID)
+		}()
+		_, err = container.DBPool.Exec(ctx, `
+			INSERT INTO "member" (id, "organizationId", "userId", role, "scopeType", "projectId")
+			VALUES ($1, $2, 'user-2-id', 'viewer', 'project', $3)
+		`, viewerMemID, viewerOrgID, projectID)
+		if err != nil {
+			t.Fatalf("failed to seed viewer member: %v", err)
+		}
+
+		// Viewer can list insights
+		getReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/insights", projectID.String()), nil)
+		getReq.Header.Set("Cookie", "user2_session_cookie")
+		if resp, err := server.Test(getReq, 5000); err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 for viewer ListInsights, got %v err=%v", resp.StatusCode, err)
+		}
+
+		// Viewer cannot create insight
+		createBody, _ := json.Marshal(map[string]interface{}{
+			"title":       "Viewer Attempt",
+			"chart_type":  "metric",
+			"event_name":  "checkout",
+			"aggregation": "count",
+		})
+		postReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/projects/%s/insights", projectID.String()), bytes.NewReader(createBody))
+		postReq.Header.Set("Content-Type", "application/json")
+		postReq.Header.Set("Cookie", "user2_session_cookie")
+		if resp, err := server.Test(postReq, 5000); err != nil || resp.StatusCode != http.StatusForbidden {
+			t.Errorf("expected 403 for viewer CreateInsight, got %v err=%v", resp.StatusCode, err)
+		}
+
+		// Viewer cannot update or delete insight
+		dummyID := uuid.NewString()
+		putReq := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/api/v1/projects/%s/insights/%s", projectID.String(), dummyID), bytes.NewReader([]byte(`{"title":"X"}`)))
+		putReq.Header.Set("Content-Type", "application/json")
+		putReq.Header.Set("Cookie", "user2_session_cookie")
+		if resp, err := server.Test(putReq, 5000); err != nil || resp.StatusCode != http.StatusForbidden {
+			t.Errorf("expected 403 for viewer UpdateInsight, got %v err=%v", resp.StatusCode, err)
+		}
+
+		delReq := httptest.NewRequest(http.MethodDelete, fmt.Sprintf("/api/v1/projects/%s/insights/%s", projectID.String(), dummyID), nil)
+		delReq.Header.Set("Cookie", "user2_session_cookie")
+		if resp, err := server.Test(delReq, 5000); err != nil || resp.StatusCode != http.StatusForbidden {
+			t.Errorf("expected 403 for viewer DeleteInsight, got %v err=%v", resp.StatusCode, err)
+		}
+	})
 }
