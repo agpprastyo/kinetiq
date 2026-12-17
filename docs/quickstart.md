@@ -56,7 +56,7 @@ Generate the secrets file that the stack injects with `env_file`:
 ./scripts/generate-secrets.sh
 ```
 
-It writes `docker/secrets/env` (mode `600`, git-ignored) with `BETTER_AUTH_SECRET`, `INTERNAL_AUTH_SECRET` and `AUTH_INTERNAL_SECRET`. Strong values already in `docker/secrets/env` or `.env` are kept; empty or `changeme_*` values are replaced with 32 random bytes. Re-running it is safe.
+It writes `docker/secrets/env` (mode `600`, git-ignored) with `BETTER_AUTH_SECRET`, `INTERNAL_AUTH_SECRET`, `AUTH_INTERNAL_SECRET`, and `ALERT_ENCRYPTION_KEY`. Strong values already in `docker/secrets/env` or `.env` are kept; empty or `changeme_*` values are replaced with 32 random bytes. Re-running it is safe.
 
 ---
 
@@ -112,15 +112,19 @@ Test ingestion immediately using `curl`:
 curl -X POST http://localhost:8080/api/v1/ingest \
   -H "Authorization: Bearer <API_KEY>" \
   -H "Content-Type: application/json" \
-  -d '[
-    {
-      "event": "quickstart_test",
-      "user_id": "user_001",
-      "properties": {
-        "source": "curl"
+  -d '{
+    "events": [
+      {
+        "event_id": "evt_quickstart_001",
+        "event_name": "quickstart_test",
+        "distinct_id": "user_001",
+        "occurred_at": "2026-11-27T09:00:00Z",
+        "properties": {
+          "source": "curl"
+        }
       }
-    }
-  ]'
+    ]
+  }'
 ```
 
 Return to **[http://localhost:3000](http://localhost:3000)** and open the **Live Stream** or **Overview** tab—your `quickstart_test` event will appear in real time.

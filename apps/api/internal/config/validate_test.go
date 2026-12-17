@@ -9,8 +9,10 @@ func TestValidateRejectsDefaultSecretsInProduction(t *testing.T) {
 	}{
 		{"production", "", true},
 		{"production", "test-internal-secret", true},
+		{"production", "changeme_internal_auth_secret_kinetiq_min_32_chars", true},
 		{"production", "a-real-secret", false},
 		{"development", "test-internal-secret", false},
+		{"development", "changeme_internal_auth_secret_kinetiq_min_32_chars", false},
 	}
 	for _, tc := range cases {
 		err := (&Config{AppEnv: tc.env, AuthInternalSecret: tc.secret}).Validate()

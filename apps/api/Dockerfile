@@ -16,7 +16,12 @@ WORKDIR /app
 COPY --from=builder /out/kinetiq-worker /app/kinetiq-worker
 CMD ["/app/kinetiq-worker"]
 
-FROM gcr.io/distroless/static-debian12:nonroot AS api
+FROM alpine:3.21 AS api
+RUN apk add --no-cache ca-certificates postgresql16-client \
+    && adduser -D -u 65532 nonroot \
+    && mkdir -p /app/backups \
+    && chown -R nonroot:nonroot /app
+USER nonroot
 WORKDIR /app
 COPY --from=builder /out/kinetiq-api /app/kinetiq-api
 EXPOSE 8080

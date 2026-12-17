@@ -115,7 +115,7 @@
         <div class="space-y-1.5 group">
           <div class="flex items-center justify-between text-xs">
             <span class="font-medium text-[var(--text-primary)] group-hover:text-[var(--primary-emerald)] transition-colors truncate max-w-[240px]">
-              {item.property_value || "(empty / null)"}
+              {item.value || "(empty / null)"}
             </span>
             <div class="flex items-center gap-2">
               <span class="text-[var(--text-primary)] font-bold">{item.count.toLocaleString()}</span>

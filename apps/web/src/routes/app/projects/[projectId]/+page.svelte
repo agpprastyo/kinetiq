@@ -12,6 +12,9 @@
   import { authClient } from "$lib/auth-client";
   import {
     api,
+    API_BASE_URL,
+    resolveIngestEndpoint,
+    toSafeUserMessage,
     type Project,
     type SummaryData,
     type TopEventItem,
@@ -140,27 +143,26 @@
   let onboardingEventSource: EventSource | null = null;
   let sendingTestEvent = $state(false);
   let firstEventDetected = $state(false);
+  let testEventError = $state("");
   let copiedSnippet = $state(false);
 
-  const activeKeyPrefix = $derived(
-    apiKeys.find((k) => !k.revoked_at)?.key_prefix || "tlk_live_demo"
+  const onboardingCurlSnippet = $derived(
+    `curl -X POST ${resolveIngestEndpoint()} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer <YOUR_API_KEY>" \\\n  -d '{"events":[{"event_id":"evt_onboarding_01","event_name":"app_opened","distinct_id":"usr_demo_01","properties":{"platform":"web"}}]}'`
   );
 
   async function handleSendTestEvent() {
     if (!projectId) return;
     sendingTestEvent = true;
+    testEventError = "";
     try {
-      const activeKey = apiKeys.find((k) => !k.revoked_at);
-      await api.sendTestEvent(activeKey?.key_prefix || "tlk_live_demo", "first_ping", {
+      await api.sendProjectTestEvent(projectId, "first_ping", {
         source: "onboarding_detector",
         dashboard_version: "2.0"
       });
       firstEventDetected = true;
       setTimeout(() => loadData(true), 1200);
-    } catch {
-      // Immediate visual celebration in local dev
-      firstEventDetected = true;
-      setTimeout(() => loadData(true), 1200);
+    } catch (err: any) {
+      testEventError = toSafeUserMessage(err, "Unable to send test event. Please try again.");
     } finally {
       sendingTestEvent = false;
     }
@@ -171,9 +173,8 @@
       onboardingEventSource.close();
       onboardingEventSource = null;
     }
-    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1";
     try {
-      const es = new EventSource(`${apiUrl}/projects/${pId}/live`, { withCredentials: true });
+      const es = new EventSource(`${API_BASE_URL}/projects/${pId}/live`, { withCredentials: true });
       es.onmessage = (e) => {
         if (e.data && !e.data.startsWith(":")) {
           firstEventDetected = true;
@@ -680,14 +681,10 @@
 
           <!-- Quick Copy cURL Snippet -->
           <div class="relative rounded-xl bg-slate-900 border border-slate-800 p-3.5 font-mono text-[11px] sm:text-xs text-slate-300 overflow-x-auto">
-            <pre><code>curl -X POST {import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1"}/events \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: {activeKeyPrefix}..." \
-  -d '{`{"event_name":"app_opened","properties":{"platform":"web"}}`}'</code></pre>
+            <pre><code>{onboardingCurlSnippet}</code></pre>
             <button
               onclick={async () => {
-                const cmd = `curl -X POST ${import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1"}/events -H "Content-Type: application/json" -H "X-API-Key: ${activeKeyPrefix}" -d '{"event_name":"app_opened","properties":{"platform":"web"}}'`;
-                await copyToClipboard(cmd);
+                await copyToClipboard(onboardingCurlSnippet);
                 copiedSnippet = true;
                 setTimeout(() => { copiedSnippet = false; }, 2000);
               }}
@@ -702,6 +699,9 @@
               {/if}
             </button>
           </div>
+          {#if testEventError}
+            <p class="text-xs text-rose-500 font-medium" role="alert">{testEventError}</p>
+          {/if}
         </div>
 
         <div class="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
