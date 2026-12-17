@@ -179,7 +179,7 @@ export const auth = betterAuth({
       issuer: "Kinetiq Analytics",
     }),
     admin({
-      defaultRole: "owner",
+      defaultRole: "user",
     }),
   ],
   // ponytail: in-memory store is per instance; switch storage to "database"/secondaryStorage when auth scales horizontally.

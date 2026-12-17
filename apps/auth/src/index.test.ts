@@ -59,6 +59,7 @@ describe("Auth Service Seam", () => {
     expect(data.authenticated).toBe(true);
     expect(data.user).toBeDefined();
     expect(data.user.id).toBeDefined();
+    expect(data.user.role).toBe("user");
     expect(data.session).toBeDefined();
     expect(data.session.expiresAt).toBeDefined();
 
@@ -490,6 +491,94 @@ describe("Auth Service Seam", () => {
         headers: { cookie: viewerCookie },
       });
       expect(delMemRes.status).toBe(403);
+    });
+  });
+
+  describe("Issue #90: Invitation Accept & Default Role Hardening", () => {
+    it("rejects invitation accept for mismatched email, expired invite, and replay; allows matching pending invite", async () => {
+      const ownerEmail = `inv_owner_${Date.now()}@example.com`;
+      const invitedEmail = `inv_target_${Date.now()}@example.com`;
+      const attackerEmail = `inv_attacker_${Date.now()}@example.com`;
+      const pass = "SecurePass123!";
+
+      const ownerSignUp = await app.request("/api/auth/sign-up/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: ownerEmail, password: pass, name: "Inv Owner" }),
+      });
+      const ownerCookie = ownerSignUp.headers.get("set-cookie")!;
+
+      const wsRes = await app.request("/api/workspace", { headers: { cookie: ownerCookie } });
+      const wsData = await wsRes.json();
+      const orgId = wsData.workspace.id;
+
+      // Create an invitation for invitedEmail (who hasn't signed up yet)
+      const createInvRes = await app.request("/api/workspace/invitations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: ownerCookie },
+        body: JSON.stringify({ email: invitedEmail, role: "admin", scopeType: "workspace" }),
+      });
+      expect(createInvRes.status).toBe(201);
+      const { invitation } = await createInvRes.json();
+
+      // Attacker signs up and attempts to accept invitedEmail's invitation
+      const attackerSignUp = await app.request("/api/auth/sign-up/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: attackerEmail, password: pass, name: "Attacker" }),
+      });
+      const attackerCookie = attackerSignUp.headers.get("set-cookie")!;
+
+      const stealRes = await app.request(`/api/workspace/invitations/${invitation.id}/accept`, {
+        method: "POST",
+        headers: { cookie: attackerCookie },
+      });
+      expect(stealRes.status).toBe(403);
+
+      // Verify attacker was NOT added to orgId
+      const attackerMem = await pool.query(
+        `SELECT m.id FROM "member" m JOIN "user" u ON u.id = m."userId" WHERE u.email = $1 AND m."organizationId" = $2`,
+        [attackerEmail, orgId]
+      );
+      expect(attackerMem.rows.length).toBe(0);
+
+      // Invited user signs up and accepts -> succeeds (200)
+      const targetSignUp = await app.request("/api/auth/sign-up/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: invitedEmail, password: pass, name: "Invited User" }),
+      });
+      const targetCookie = targetSignUp.headers.get("set-cookie")!;
+
+      const acceptRes = await app.request(`/api/workspace/invitations/${invitation.id}/accept`, {
+        method: "POST",
+        headers: { cookie: targetCookie },
+      });
+      expect(acceptRes.status).toBe(200);
+      const acceptData = await acceptRes.json();
+      expect(acceptData.accepted).toBe(true);
+
+      // Replay attempt on already accepted invitation -> 400
+      const replayRes = await app.request(`/api/workspace/invitations/${invitation.id}/accept`, {
+        method: "POST",
+        headers: { cookie: targetCookie },
+      });
+      expect(replayRes.status).toBe(400);
+
+      // Expired invitation -> 400
+      const expiredInvRes = await app.request("/api/workspace/invitations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: ownerCookie },
+        body: JSON.stringify({ email: invitedEmail, role: "viewer", scopeType: "workspace" }),
+      });
+      const { invitation: expiredInv } = await expiredInvRes.json();
+      await pool.query(`UPDATE "invitation" SET "expiresAt" = NOW() - INTERVAL '1 hour' WHERE "id" = $1`, [expiredInv.id]);
+
+      const acceptExpiredRes = await app.request(`/api/workspace/invitations/${expiredInv.id}/accept`, {
+        method: "POST",
+        headers: { cookie: targetCookie },
+      });
+      expect(acceptExpiredRes.status).toBe(400);
     });
   });
 });

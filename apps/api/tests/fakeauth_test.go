@@ -3,8 +3,11 @@ package tests
 import (
 	"context"
 	"strings"
+	"testing"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"kinetiq/internal/app"
 	"kinetiq/internal/auth"
@@ -46,4 +49,16 @@ func setupTestServer() *fiber.App {
 		panic(err)
 	}
 	return app.SetupWithContainer(withFakeAuth(c))
+}
+
+func ensureTestUser(t *testing.T, ctx context.Context, pool *pgxpool.Pool, userID string) {
+	t.Helper()
+	_, err := pool.Exec(ctx, `
+		INSERT INTO "user" (id, name, email, "emailVerified", role, "twoFactorEnabled", banned, "isPlatformStaff", "createdAt", "updatedAt")
+		VALUES ($1, $1, $2, true, 'user', false, false, false, NOW(), NOW())
+		ON CONFLICT (id) DO NOTHING
+	`, userID, userID+"-"+uuid.NewString()[:6]+"@example.com")
+	if err != nil {
+		t.Fatalf("failed to seed test user %s: %v", userID, err)
+	}
 }

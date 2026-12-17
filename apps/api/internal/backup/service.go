@@ -412,6 +412,22 @@ func (s *Service) Prune(keepDays, keepCount int) (PruneResult, error) {
 	return res, nil
 }
 
+// GetBackupPath validates name and verifies the backup file exists on disk.
+func (s *Service) GetBackupPath(name string) (string, error) {
+	target, err := ValidateBackupFilename(s.backupDir, name)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		return "", err
+	}
+	if info.IsDir() {
+		return "", ErrInvalidFilename
+	}
+	return target, nil
+}
+
 // DeleteBackup removes a single validated backup file.
 func (s *Service) DeleteBackup(name string) error {
 	target, err := ValidateBackupFilename(s.backupDir, name)

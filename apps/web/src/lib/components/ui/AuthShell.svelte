@@ -33,13 +33,14 @@ await kinetiq.track('checkout.completed', {
   value: 1490000
 });`;
 
-  const exampleKeyHeader = ["X-API-Key", "<your_project_key>"].join(": ");
+  const exampleKeyHeader = ["Authorization", "Bearer <your_project_key>"].join(": ");
   const curlSnippet = `curl -X POST http://localhost:8080/api/v1/ingest \\
   -H "Content-Type: application/json" \\
   -H "${exampleKeyHeader}" \\
   -d '{
+    "event_id": "evt_01J9X2K8M",
     "event_name": "checkout.completed",
-    "user_id": "usr_01J9X2K8M",
+    "distinct_id": "usr_01J9X2K8M",
     "properties": { "plan": "pro_annual" }
   }'`;
 
@@ -269,15 +270,18 @@ await kinetiq.track('checkout.completed', {
                   <div class="pl-3"><span class="text-[var(--code-prop)]">-d</span> <span class="text-[var(--code-plain)]">'&#123;</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">5</span>
-                  <div class="pl-6"><span class="text-[var(--code-prop)]">"event_name"</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-accent-str)]">"checkout.completed"</span><span class="text-[var(--code-punct)]">,</span></div>
+                  <div class="pl-6"><span class="text-[var(--code-prop)]">"event_id"</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-string)]">"evt_01J9X2K8M"</span><span class="text-[var(--code-punct)]">,</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">6</span>
-                  <div class="pl-6"><span class="text-[var(--code-prop)]">"user_id"</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-string)]">"usr_01J9X2K8M"</span><span class="text-[var(--code-punct)]">,</span></div>
+                  <div class="pl-6"><span class="text-[var(--code-prop)]">"event_name"</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-accent-str)]">"checkout.completed"</span><span class="text-[var(--code-punct)]">,</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">7</span>
-                  <div class="pl-6"><span class="text-[var(--code-prop)]">"properties"</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-plain)]">&#123;</span> <span class="text-[var(--code-prop)]">"plan"</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-string)]">"pro_annual"</span> <span class="text-[var(--code-plain)]">&#125;</span></div>
+                  <div class="pl-6"><span class="text-[var(--code-prop)]">"distinct_id"</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-string)]">"usr_01J9X2K8M"</span><span class="text-[var(--code-punct)]">,</span></div>
 
                   <span class="text-[var(--code-lineno)] select-none text-right">8</span>
+                  <div class="pl-6"><span class="text-[var(--code-prop)]">"properties"</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-plain)]">&#123;</span> <span class="text-[var(--code-prop)]">"plan"</span><span class="text-[var(--code-punct)]">:</span> <span class="text-[var(--code-string)]">"pro_annual"</span> <span class="text-[var(--code-plain)]">&#125;</span></div>
+
+                  <span class="text-[var(--code-lineno)] select-none text-right">9</span>
                   <div class="pl-3"><span class="text-[var(--code-plain)]">&#125;'</span></div>
                 </div>
               {/if}
