@@ -24,11 +24,15 @@ const roleRepo = new RoleRepository(pool);
 const app = new Hono();
 
 const trustedOrigins = [
-  process.env.PUBLIC_APP_URL || "http://localhost:5173",
-  process.env.WEB_ORIGIN || "http://localhost:5173",
-  "http://127.0.0.1:5173",
-  "http://localhost:3001",
-  "http://localhost:8080",
+  ...new Set([
+    process.env.PUBLIC_APP_URL || "http://localhost:5173",
+    process.env.WEB_ORIGIN || "http://localhost:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:5173",
+    "http://localhost:3001",
+    "http://localhost:8080",
+  ]),
 ];
 
 app.use("*", async (c, next) => {
