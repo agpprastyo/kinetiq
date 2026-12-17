@@ -84,8 +84,9 @@ Deploy the complete Kinetiq stack using Docker Compose:
 git clone https://github.com/agpprastyo/kinetiq.git
 cd kinetiq
 
-# 2. Configure environment variables
+# 2. Configure environment variables & generate secrets
 cp .env.example .env
+./scripts/generate-secrets.sh
 
 # 3. Launch all services
 docker compose up -d

@@ -2,13 +2,27 @@ package insight
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
 	"github.com/google/uuid"
 
+	"kinetiq/internal/analytics"
 	"kinetiq/internal/response"
 )
+
+var ErrInvalidPropertyKey = errors.New("invalid property_key")
+
+func validatePropertyKey(propertyKey *string) error {
+	if propertyKey == nil || *propertyKey == "" {
+		return nil
+	}
+	if err := analytics.ValidatePropertyName(*propertyKey); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidPropertyKey, err)
+	}
+	return nil
+}
 
 type Service interface {
 	CreateInsight(ctx context.Context, projectID uuid.UUID, req *CreateInsightRequest) (*ProjectInsight, error)
@@ -27,6 +41,9 @@ func NewService(repo Repository, logger *slog.Logger) Service {
 }
 
 func (s *insightService) CreateInsight(ctx context.Context, projectID uuid.UUID, req *CreateInsightRequest) (*ProjectInsight, error) {
+	if err := validatePropertyKey(req.PropertyKey); err != nil {
+		return nil, err
+	}
 	insight := &ProjectInsight{
 		ProjectID:   projectID,
 		Title:       req.Title,
@@ -62,6 +79,9 @@ func (s *insightService) ListInsights(ctx context.Context, projectID uuid.UUID, 
 }
 
 func (s *insightService) UpdateInsight(ctx context.Context, projectID, insightID uuid.UUID, req *UpdateInsightRequest) (*ProjectInsight, error) {
+	if err := validatePropertyKey(req.PropertyKey); err != nil {
+		return nil, err
+	}
 	insight, err := s.repo.GetByID(ctx, projectID, insightID)
 	if err != nil {
 		return nil, fmt.Errorf("insight not found: %w", err)

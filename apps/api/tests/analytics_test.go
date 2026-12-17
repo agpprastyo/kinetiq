@@ -303,10 +303,7 @@ func TestAnalyticsSeam(t *testing.T) {
 		var usersBody struct {
 			Success bool `json:"success"`
 			Data    struct {
-				Items []struct {
-					DistinctID  string `json:"distinct_id"`
-					TotalEvents int64  `json:"total_events"`
-				} `json:"items"`
+				Items      []map[string]interface{} `json:"items"`
 				Pagination struct {
 					Limit int   `json:"limit"`
 					Total int64 `json:"total"`
@@ -319,9 +316,20 @@ func TestAnalyticsSeam(t *testing.T) {
 		if len(usersBody.Data.Items) == 0 || usersBody.Data.Pagination.Total < 1 || usersBody.Data.Pagination.Limit != 10 {
 			t.Fatalf("expected users + pagination meta, got %+v", usersBody.Data)
 		}
+		firstItem := usersBody.Data.Items[0]
+		for _, required := range []string{"distinct_id", "total_events", "first_seen", "last_active"} {
+			if _, ok := firstItem[required]; !ok {
+				t.Errorf("users item missing required wire field %q: %+v", required, firstItem)
+			}
+		}
+		for _, legacy := range []string{"first_seen_at", "last_seen_at"} {
+			if _, ok := firstItem[legacy]; ok {
+				t.Errorf("users item must not emit legacy field %q: %+v", legacy, firstItem)
+			}
+		}
 
 		// 3. User timeline
-		firstUser := usersBody.Data.Items[0].DistinctID
+		firstUser, _ := firstItem["distinct_id"].(string)
 		reqTimeline := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v1/projects/%s/analytics/users/%s/timeline?limit=50", projectID1.String(), firstUser), nil)
 		reqTimeline.Header.Set("Cookie", user1Cookie)
 		respTimeline, err := server.Test(reqTimeline)
@@ -332,10 +340,7 @@ func TestAnalyticsSeam(t *testing.T) {
 		var timelineBody struct {
 			Success bool `json:"success"`
 			Data    struct {
-				Items []struct {
-					EventID   string `json:"event_id"`
-					EventName string `json:"event_name"`
-				} `json:"items"`
+				Items      []map[string]interface{} `json:"items"`
 				Pagination struct {
 					NextCursor *string `json:"next_cursor"`
 					HasMore    bool    `json:"has_more"`
@@ -347,6 +352,18 @@ func TestAnalyticsSeam(t *testing.T) {
 		}
 		if len(timelineBody.Data.Items) == 0 {
 			t.Errorf("expected at least 1 timeline event for user %s, got 0", firstUser)
+		} else {
+			tlItem := timelineBody.Data.Items[0]
+			for _, required := range []string{"event_id", "event_name", "occurred_at"} {
+				if _, ok := tlItem[required]; !ok {
+					t.Errorf("timeline item missing required wire field %q: %+v", required, tlItem)
+				}
+			}
+			for _, legacy := range []string{"id", "name"} {
+				if _, ok := tlItem[legacy]; ok {
+					t.Errorf("timeline item must not emit legacy field %q: %+v", legacy, tlItem)
+				}
+			}
 		}
 		if !timelineBody.Data.Pagination.HasMore && timelineBody.Data.Pagination.NextCursor != nil {
 			t.Errorf("last page must have next_cursor null")

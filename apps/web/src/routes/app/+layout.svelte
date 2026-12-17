@@ -133,12 +133,12 @@
 />
 
 {#if loading}
-  <div class="flex flex-col items-center justify-center min-h-screen gap-3 text-[var(--text-muted)] bg-[var(--bg-canvas)]">
+  <div class="flex flex-col items-center justify-center min-h-screen gap-3 text-[var(--text-muted)] bg-canvas-mesh">
     <div class="w-9 h-9 rounded-full border-2 border-emerald-500/20 border-t-[var(--brand-primary)] animate-spin"></div>
     <span class="text-xs font-medium text-[var(--text-muted)]">Opening your workspace...</span>
   </div>
 {:else if user}
-  <div class="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] font-sans">
+  <div class="min-h-screen flex flex-col bg-canvas-mesh text-[var(--text-primary)] font-sans">
     <!-- Top Bar: Fixed at top, full-width flush header -> Smoothly morphs into Floating Glassmorphism Pill on scroll -->
     <div
       class="fixed top-0 inset-x-0 z-50 pointer-events-none transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] {isScrolled

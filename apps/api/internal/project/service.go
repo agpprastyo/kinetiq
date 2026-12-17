@@ -15,6 +15,8 @@ type Service interface {
 	Get(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error)
 	Update(ctx context.Context, ownerUserID string, projectID uuid.UUID, input UpdateProjectInput) (*Project, error)
 	Delete(ctx context.Context, ownerUserID string, projectID uuid.UUID) error
+	BulkUpdateStatus(ctx context.Context, ownerUserID string, projectIDs []uuid.UUID, status string) (int64, error)
+	BulkDelete(ctx context.Context, ownerUserID string, projectIDs []uuid.UUID) (int64, error)
 	PurgeEvents(ctx context.Context, ownerUserID string, projectID uuid.UUID) (int64, error)
 	RotateKey(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, string, error)
 	ListKeys(ctx context.Context, ownerUserID string, projectID uuid.UUID) ([]APIKeyInfo, error)
@@ -77,6 +79,23 @@ func (s *ProjectService) Update(ctx context.Context, ownerUserID string, project
 
 func (s *ProjectService) Delete(ctx context.Context, ownerUserID string, projectID uuid.UUID) error {
 	return s.repo.DeleteProject(ctx, ownerUserID, projectID)
+}
+
+func (s *ProjectService) BulkUpdateStatus(ctx context.Context, ownerUserID string, projectIDs []uuid.UUID, status string) (int64, error) {
+	if len(projectIDs) == 0 {
+		return 0, errors.New("at least one project ID is required")
+	}
+	if status != "active" && status != "archived" {
+		return 0, errors.New("invalid status: must be active or archived")
+	}
+	return s.repo.BulkUpdateStatus(ctx, ownerUserID, projectIDs, status)
+}
+
+func (s *ProjectService) BulkDelete(ctx context.Context, ownerUserID string, projectIDs []uuid.UUID) (int64, error) {
+	if len(projectIDs) == 0 {
+		return 0, errors.New("at least one project ID is required")
+	}
+	return s.repo.BulkDeleteProjects(ctx, ownerUserID, projectIDs)
 }
 
 func (s *ProjectService) PurgeEvents(ctx context.Context, ownerUserID string, projectID uuid.UUID) (int64, error) {
