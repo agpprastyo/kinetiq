@@ -3,6 +3,7 @@ package project
 import (
 	"errors"
 	"log/slog"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -139,9 +140,11 @@ func (h *Handler) CreateProject(c *fiber.Ctx) error {
 // @Description Returns projects accessible to the authenticated user as {items, pagination}
 // @Tags projects
 // @Produce json
-// @Param page query int false "Page (1-based, default 1)"
-// @Param limit query int false "Page size (default 20, max 100)"
+// @Param limit query int false "Page size (default 24, max 100)"
+// @Param cursor query string false "Opaque cursor for keyset pagination"
+// @Param q query string false "Optional project name search query"
 // @Success 200 {object} response.Response
+// @Failure 400 {object} response.Response
 // @Failure 401 {object} response.Response
 // @Failure 500 {object} response.Response
 // @Router /api/v1/projects [get]
@@ -151,12 +154,27 @@ func (h *Handler) ListProjects(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
 	}
 
-	projects, err := h.service.List(c.UserContext(), userID)
+	params, err := response.ParseCursorParams(c, 24, 100)
 	if err != nil {
+		return response.InvalidCursor(c)
+	}
+	query := strings.TrimSpace(c.Query("q"))
+
+	projects, hasMore, err := h.service.ListCursor(c.UserContext(), userID, params.Limit, params.Cursor, query)
+	if err != nil {
+		if errors.Is(err, response.ErrInvalidCursor) {
+			return response.InvalidCursor(c)
+		}
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to list projects")
 	}
 
-	return response.Success(c, fiber.StatusOK, response.PaginateSlice(projects, response.ParseOffsetParams(c, false)))
+	var last *response.Cursor
+	if hasMore && len(projects) > 0 {
+		tail := projects[len(projects)-1]
+		last = &response.Cursor{T: tail.CreatedAt, ID: tail.ID.String()}
+	}
+
+	return response.Success(c, fiber.StatusOK, response.CursorPaginated(projects, params.Limit, last, hasMore))
 }
 
 // GetProject godoc

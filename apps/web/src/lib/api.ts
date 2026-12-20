@@ -332,7 +332,18 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   getProjects: (signal?: AbortSignal) =>
-    request<OffsetPage<Project> | Project[]>(`/projects?limit=${MAX_PAGE}`, { signal }).then(itemsOf),
+    request<OffsetPage<Project> | CursorPage<Project> | Project[]>(`/projects?limit=${MAX_PAGE}`, { signal }).then(itemsOf),
+
+  getProjectsPage: (
+    params?: { limit?: number; cursor?: string | null; q?: string },
+    signal?: AbortSignal,
+  ) => {
+    const query = new URLSearchParams();
+    query.set("limit", String(params?.limit ?? 24));
+    if (params?.cursor) query.set("cursor", params.cursor);
+    if (params?.q?.trim()) query.set("q", params.q.trim());
+    return request<CursorPage<Project>>(`/projects?${query.toString()}`, { signal });
+  },
 
   getProject: (id: string, signal?: AbortSignal) =>
     request<Project>(`/projects/${id}`, { signal }),
