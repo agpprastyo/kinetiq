@@ -17,7 +17,7 @@ RUN apk add --no-cache libstdc++ \
 USER nonroot
 WORKDIR /app
 COPY --from=builder /out/kinetiq-auth.xz /app/kinetiq-auth.xz
-RUN printf '#!/bin/sh\nif [ ! -x /tmp/kinetiq-auth ]; then\n  unxz -c /app/kinetiq-auth.xz > /tmp/kinetiq-auth && chmod +x /tmp/kinetiq-auth\nfi\nexec /tmp/kinetiq-auth "$@"\n' > /app/kinetiq-auth \
+RUN printf '#!/bin/sh\nset -e\nif [ ! -x /tmp/kinetiq-auth ]; then\n  if mkdir /tmp/kinetiq-auth.lock 2>/dev/null; then\n    trap '\''rmdir /tmp/kinetiq-auth.lock 2>/dev/null || true'\'' EXIT\n    tmp=$(mktemp /tmp/kinetiq-auth.XXXXXX)\n    unxz -c /app/kinetiq-auth.xz > "$tmp"\n    chmod +x "$tmp"\n    mv -f "$tmp" /tmp/kinetiq-auth\n    rmdir /tmp/kinetiq-auth.lock 2>/dev/null || true\n    trap - EXIT\n  else\n    while [ ! -x /tmp/kinetiq-auth ]; do\n      sleep 0.1\n    done\n  fi\nfi\nexec /tmp/kinetiq-auth "$@"\n' > /app/kinetiq-auth \
     && chmod +x /app/kinetiq-auth
 
 EXPOSE 3001
