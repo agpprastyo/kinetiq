@@ -24,11 +24,18 @@
     AlertTriangle
   } from "lucide-svelte";
 
+  const PAGE_SIZE = 24;
+
   let projects = $state<Project[]>([]);
   let loading = $state(true);
+  let loadingMore = $state(false);
   let error = $state("");
   let searchQuery = $state("");
   let statusFilter = $state<"all" | "active" | "archived">("all");
+  let nextCursor = $state<string | null>(null);
+  let hasMore = $state(false);
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  let activeAbort: AbortController | undefined;
 
   // Multi-select state
   let selectedIds = $state<string[]>([]);
@@ -40,24 +47,65 @@
   let showDeleteModal = $state(false);
   let deleteConfirmText = $state("");
 
-  async function loadProjects() {
-    loading = true;
+  async function loadProjects(reset = true) {
+    if (reset) {
+      activeAbort?.abort();
+      loading = true;
+    } else {
+      if (!hasMore || loadingMore) return;
+      loadingMore = true;
+    }
     error = "";
+
+    const controller = new AbortController();
+    activeAbort = controller;
+
     try {
-      const res = await api.getProjects();
-      projects = res || [];
+      const res = await api.getProjectsPage(
+        {
+          limit: PAGE_SIZE,
+          cursor: reset ? null : nextCursor,
+          q: searchQuery,
+        },
+        controller.signal,
+      );
+      const incoming = res?.items ?? [];
+      if (reset) {
+        projects = incoming;
+      } else {
+        const seen = new Set(projects.map((p) => p.id));
+        projects = [...projects, ...incoming.filter((p) => !seen.has(p.id))];
+      }
+      nextCursor = res?.pagination?.next_cursor ?? null;
+      hasMore = Boolean(res?.pagination?.has_more);
+
       // Drop any selected IDs that no longer exist
       const existingIds = new Set(projects.map((p) => p.id));
       selectedIds = selectedIds.filter((id) => existingIds.has(id));
     } catch (err: any) {
+      if (err?.name === "AbortError") return;
       error = err.message || "Failed to load projects.";
     } finally {
-      loading = false;
+      if (activeAbort === controller) {
+        loading = false;
+        loadingMore = false;
+      }
     }
   }
 
+  function handleSearchInput() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      loadProjects(true);
+    }, 250);
+  }
+
   onMount(() => {
-    loadProjects();
+    loadProjects(true);
+    return () => {
+      clearTimeout(searchTimer);
+      activeAbort?.abort();
+    };
   });
 
   const activeCount = $derived(projects.filter((p) => p.status !== "archived").length);
@@ -191,12 +239,13 @@
         <input
           type="text"
           bind:value={searchQuery}
+          oninput={handleSearchInput}
           placeholder="Search project..."
           class="pl-9 pr-4 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--brand-primary)] shadow-[var(--shadow-pill)] w-44 sm:w-56"
         />
       </div>
 
-      <Button variant="secondary" size="md" onclick={loadProjects} loading={loading} title="Refresh projects">
+      <Button variant="secondary" size="md" onclick={() => loadProjects(true)} loading={loading} title="Refresh projects">
         <RefreshCw class="w-3.5 h-3.5 text-[var(--text-secondary)] {loading ? 'animate-spin' : ''}" />
       </Button>
 
@@ -335,7 +384,7 @@
   {:else if error}
     <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-mono text-rose-600 dark:text-rose-400 flex items-center justify-between">
       <span>{error}</span>
-      <Button variant="danger" size="sm" onclick={loadProjects}>Retry</Button>
+      <Button variant="danger" size="sm" onclick={() => loadProjects(true)}>Retry</Button>
     </div>
   {:else if projects.length === 0}
     <!-- Empty State -->
@@ -465,6 +514,26 @@
           </div>
         </div>
       {/each}
+    </div>
+
+    <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl bg-[var(--bg-surface-muted)] px-5 py-3.5">
+      <p class="text-xs font-medium text-[var(--text-secondary)]">
+        {#if statusFilter !== "all"}
+          Showing {filteredProjects.length} of {projects.length} loaded projects
+        {:else}
+          Showing {projects.length} {projects.length === 1 ? "project" : "projects"}{hasMore ? "+" : ""}
+        {/if}
+      </p>
+      {#if hasMore}
+        <Button
+          variant="secondary"
+          size="md"
+          onclick={() => loadProjects(false)}
+          loading={loadingMore}
+        >
+          Load more
+        </Button>
+      {/if}
     </div>
   {/if}
 </div>

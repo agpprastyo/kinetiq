@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	db "kinetiq/db/sqlc"
+	"kinetiq/internal/response"
 )
 
 var (
@@ -66,6 +67,7 @@ type UpdateProjectInput struct {
 type Repository interface {
 	CreateProject(ctx context.Context, ownerUserID, name string) (*Project, error)
 	ListProjects(ctx context.Context, ownerUserID string) ([]Project, error)
+	ListProjectsCursor(ctx context.Context, ownerUserID string, limit int, cursor *response.Cursor, query string) ([]Project, bool, error)
 	GetProject(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error)
 	UpdateProject(ctx context.Context, ownerUserID string, projectID uuid.UUID, input UpdateProjectInput) (*Project, error)
 	DeleteProject(ctx context.Context, ownerUserID string, projectID uuid.UUID) error
@@ -328,6 +330,123 @@ func (r *SQLCRepository) ListProjects(ctx context.Context, ownerUserID string) (
 		projects = append(projects, p)
 	}
 	return projects, nil
+}
+
+func (r *SQLCRepository) ListProjectsCursor(ctx context.Context, ownerUserID string, limit int, cursor *response.Cursor, query string) ([]Project, bool, error) {
+	if limit <= 0 {
+		limit = 24
+	}
+
+	var cursorID uuid.UUID
+	if cursor != nil {
+		parsed, err := uuid.Parse(cursor.ID)
+		if err != nil {
+			return nil, false, response.ErrInvalidCursor
+		}
+		cursorID = parsed
+	}
+
+	args := []any{ownerUserID}
+	where := []string{"(p.owner_user_id = $1 OR m.role IS NOT NULL)"}
+	fallbackWhere := []string{"owner_user_id = $1"}
+
+	if cursor != nil {
+		tIdx := len(args) + 1
+		idIdx := len(args) + 2
+		args = append(args, cursor.T, cursorID)
+		where = append(where, fmt.Sprintf("(p.created_at < $%d OR (p.created_at = $%d AND p.id < $%d))", tIdx, tIdx, idIdx))
+		fallbackWhere = append(fallbackWhere, fmt.Sprintf("(created_at < $%d OR (created_at = $%d AND id < $%d))", tIdx, tIdx, idIdx))
+	}
+
+	if q := strings.TrimSpace(query); q != "" {
+		qIdx := len(args) + 1
+		args = append(args, "%"+q+"%")
+		where = append(where, fmt.Sprintf("p.name ILIKE $%d", qIdx))
+		fallbackWhere = append(fallbackWhere, fmt.Sprintf("name ILIKE $%d", qIdx))
+	}
+
+	limitIdx := len(args) + 1
+	args = append(args, limit+1)
+
+	sqlQuery := projectSelectColumns + `
+		WHERE ` + strings.Join(where, " AND ") + `
+		ORDER BY p.created_at DESC, p.id DESC
+		LIMIT $` + fmt.Sprintf("%d", limitIdx)
+
+	rows, err := r.pool.Query(ctx, sqlQuery, args...)
+	if err != nil {
+		fallbackQuery := `
+			SELECT id, owner_user_id, name, status,
+			       COALESCE(retention_days, 90),
+			       COALESCE(allowed_origins, '*'),
+			       COALESCE(rate_limit_per_sec, 500),
+			       COALESCE(anonymize_ip, true),
+			       created_at, updated_at
+			FROM projects
+			WHERE ` + strings.Join(fallbackWhere, " AND ") + `
+			ORDER BY created_at DESC, id DESC
+			LIMIT $` + fmt.Sprintf("%d", limitIdx)
+
+		fallbackRows, err2 := r.pool.Query(ctx, fallbackQuery, args...)
+		if err2 != nil {
+			return nil, false, err
+		}
+		defer fallbackRows.Close()
+
+		projects := make([]Project, 0, limit+1)
+		for fallbackRows.Next() {
+			var p Project
+			if scanErr := fallbackRows.Scan(
+				&p.ID, &p.OwnerUserID, &p.Name, &p.Status,
+				&p.RetentionDays, &p.AllowedOrigins, &p.RateLimitPerSec, &p.AnonymizeIP,
+				&p.CreatedAt, &p.UpdatedAt,
+			); scanErr != nil {
+				return nil, false, scanErr
+			}
+			p.Role = "owner"
+			projects = append(projects, p)
+		}
+		if err := fallbackRows.Err(); err != nil {
+			return nil, false, err
+		}
+		hasMore := len(projects) > limit
+		if hasMore {
+			projects = projects[:limit]
+		}
+		return projects, hasMore, nil
+	}
+	defer rows.Close()
+
+	projects := make([]Project, 0, limit+1)
+	for rows.Next() {
+		var p Project
+		if scanErr := rows.Scan(
+			&p.ID,
+			&p.OwnerUserID,
+			&p.Name,
+			&p.Status,
+			&p.RetentionDays,
+			&p.AllowedOrigins,
+			&p.RateLimitPerSec,
+			&p.AnonymizeIP,
+			&p.CreatedAt,
+			&p.UpdatedAt,
+			&p.ArchivedAt,
+			&p.Role,
+		); scanErr != nil {
+			return nil, false, scanErr
+		}
+		projects = append(projects, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false, err
+	}
+
+	hasMore := len(projects) > limit
+	if hasMore {
+		projects = projects[:limit]
+	}
+	return projects, hasMore, nil
 }
 
 func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error) {

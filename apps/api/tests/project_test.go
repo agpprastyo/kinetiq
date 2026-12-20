@@ -107,14 +107,14 @@ func TestProjectSeam(t *testing.T) {
 					Name string `json:"name"`
 				} `json:"items"`
 				Pagination struct {
-					Page  int   `json:"page"`
-					Limit int   `json:"limit"`
-					Total int64 `json:"total"`
+					Limit      int     `json:"limit"`
+					NextCursor *string `json:"next_cursor"`
+					HasMore    bool    `json:"has_more"`
 				} `json:"pagination"`
 			} `json:"data"`
 		}
 		json.NewDecoder(respList1.Body).Decode(&listResp1)
-		if listResp1.Data.Pagination.Page != 1 || listResp1.Data.Pagination.Limit != 20 || listResp1.Data.Pagination.Total < 1 {
+		if listResp1.Data.Pagination.Limit != 24 || listResp1.Data.Pagination.HasMore || listResp1.Data.Pagination.NextCursor != nil {
 			t.Errorf("unexpected pagination meta: %+v", listResp1.Data.Pagination)
 		}
 		user1Projects := listResp1.Data.Items

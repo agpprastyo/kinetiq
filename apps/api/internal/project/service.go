@@ -7,11 +7,14 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
+	"kinetiq/internal/response"
 )
 
 type Service interface {
 	Create(ctx context.Context, ownerUserID, name string) (*Project, error)
 	List(ctx context.Context, ownerUserID string) ([]Project, error)
+	ListCursor(ctx context.Context, ownerUserID string, limit int, cursor *response.Cursor, query string) ([]Project, bool, error)
 	Get(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error)
 	Update(ctx context.Context, ownerUserID string, projectID uuid.UUID, input UpdateProjectInput) (*Project, error)
 	Delete(ctx context.Context, ownerUserID string, projectID uuid.UUID) error
@@ -67,6 +70,10 @@ func (s *ProjectService) Create(ctx context.Context, ownerUserID, name string) (
 
 func (s *ProjectService) List(ctx context.Context, ownerUserID string) ([]Project, error) {
 	return s.repo.ListProjects(ctx, ownerUserID)
+}
+
+func (s *ProjectService) ListCursor(ctx context.Context, ownerUserID string, limit int, cursor *response.Cursor, query string) ([]Project, bool, error) {
+	return s.repo.ListProjectsCursor(ctx, ownerUserID, limit, cursor, query)
 }
 
 func (s *ProjectService) Get(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*Project, error) {
