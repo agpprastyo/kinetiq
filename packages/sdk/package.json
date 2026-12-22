@@ -10,12 +10,24 @@
     "url": "https://github.com/agpprastyo/kinetiq"
   },
   "description": "Official lightweight TypeScript/JavaScript SDK for Kinetiq real-time product analytics",
-  "main": "dist/index.js",
-  "module": "dist/index.mjs",
-  "types": "dist/index.d.ts",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "test": "bun test",
-    "build": "bun build ./src/index.ts --outdir ./dist"
+    "typecheck": "tsc --noEmit",
+    "build": "bun build ./src/index.ts --outfile ./dist/index.mjs --format esm && bun build ./src/index.ts --outfile ./dist/index.js --format cjs && tsc --emitDeclarationOnly --outDir ./dist --rootDir ./src"
   },
   "devDependencies": {
     "vitest": "^4.1.11",
