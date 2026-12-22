@@ -9,6 +9,23 @@ export interface SetupPayload {
   timezone: string;
 }
 
+export interface OAuthProviders {
+  google: boolean;
+  github: boolean;
+}
+
+/** Returns enabled social OAuth providers (fail closed so unconfigured buttons stay hidden). */
+export async function getEnabledOAuthProviders(): Promise<OAuthProviders> {
+  try {
+    const res = await fetch(`${AUTH_BASE_URL}/api/v1/auth/providers`, { credentials: "include" });
+    if (!res.ok) return { google: false, github: false };
+    const data = await res.json();
+    return { google: Boolean(data?.google), github: Boolean(data?.github) };
+  } catch {
+    return { google: false, github: false };
+  }
+}
+
 /** Returns null when status can't be determined (fail open: never block login on a network error). */
 export async function getSetupStatus(): Promise<boolean | null> {
   try {

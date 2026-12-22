@@ -11,7 +11,7 @@ if (process.argv.includes("--healthcheck")) {
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { swaggerUI } from "@hono/swagger-ui";
-import { auth, pool, devEmailOutbox, pushDevEmail } from "./auth";
+import { auth, pool, devEmailOutbox, pushDevEmail, getConfiguredSocialProviders } from "./auth";
 import { RoleRepository } from "./roles/repository";
 import { createSetupRoutes } from "./setup";
 import { createPgSetupStore } from "./setup-store";
@@ -684,6 +684,11 @@ app.get("/readyz", async (c) => {
 
 // First-run setup wizard (self-hosted bootstrap)
 app.route("/api/v1/setup", createSetupRoutes(createPgSetupStore(pool)));
+
+// Public OAuth provider availability for login/signup UI
+app.get("/api/v1/auth/providers", (c) => {
+  return c.json(getConfiguredSocialProviders());
+});
 
 // Better Auth handler mounted at /api/auth/*
 app.on(["POST", "GET"], "/api/auth/**", (c) => {
