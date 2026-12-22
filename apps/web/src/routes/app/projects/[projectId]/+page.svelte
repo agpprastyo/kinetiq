@@ -25,6 +25,7 @@
     type ProjectInsight,
     type CreateInsightPayload,
     type WeeklyDigestReport,
+    type AnomalyResult,
     type DeviceBreakdownItem,
     type SessionsResponse,
     type GeoBreakdownItem,
@@ -83,9 +84,11 @@
   let insightsLoading = $state(false);
   let isCreateInsightOpen = $state(false);
 
-  // Phase 10: Automated Intelligence Weekly Digest
+  // Phase 10: Automated Intelligence Weekly Digest & Anomaly Detection
   let weeklyDigest = $state<WeeklyDigestReport | null>(null);
   let digestLoading = $state(false);
+  let anomalies = $state<AnomalyResult[]>([]);
+  let dismissedAnomalies = $state(false);
 
   // Phase 16: Device & Geo Breakdowns
   let devices = $state<DeviceBreakdownItem[]>([]);
@@ -280,6 +283,7 @@
         loadRetention(signal),
         loadInsights(signal),
         loadDigest(signal),
+        loadAnomalies(topEvents.slice(0, 3).map((e) => e.event_name), signal),
       ]);
     } catch (err: any) {
       if (err?.name === "AbortError" || signal.aborted) return;
@@ -435,6 +439,26 @@
       if (!signal?.aborted) {
         digestLoading = false;
       }
+    }
+  }
+
+  async function loadAnomalies(eventNames: string[], signal?: AbortSignal) {
+    if (!eventNames.length) {
+      anomalies = [];
+      return;
+    }
+    try {
+      const results = await Promise.all(
+        eventNames.map((name) =>
+          api.checkAnomaly(projectId, name, signal).catch(() => null)
+        )
+      );
+      if (!signal?.aborted) {
+        anomalies = results.filter((r): r is AnomalyResult => Boolean(r && r.is_anomaly));
+        dismissedAnomalies = false;
+      }
+    } catch {
+      // Non-critical intelligence check
     }
   }
 
@@ -722,6 +746,54 @@
             </Button>
           </a>
         </div>
+      </div>
+    </div>
+  {/if}
+
+  {#if anomalies.length > 0 && !dismissedAnomalies}
+    <div
+      role="alert"
+      class="rounded-[24px] border border-amber-500/35 bg-amber-500/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+    >
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+          <AlertTriangle class="w-5 h-5" />
+        </div>
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-sm font-bold text-[var(--text-primary)]">
+              Traffic Anomaly Detected
+            </h3>
+            <Badge variant="amber">{anomalies.length} event{anomalies.length > 1 ? "s" : ""}</Badge>
+          </div>
+          <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+            {#each anomalies as item (item.event_name)}
+              <span>
+                <code class="font-mono font-semibold text-[var(--text-primary)]">{item.event_name}</code>:
+                <span class="font-semibold text-amber-700 dark:text-amber-300">
+                  -{Math.abs(item.drop_percentage).toFixed(1)}%
+                </span>
+                ({item.current_hourly}/hr vs {item.baseline_hourly.toFixed(1)}/hr baseline)
+              </span>
+            {/each}
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="/app/projects/{projectId}/live">
+          <Button variant="secondary" size="sm">
+            <Radio class="w-3.5 h-3.5 mr-1.5" />
+            Inspect Live Stream
+          </Button>
+        </a>
+        <button
+          type="button"
+          onclick={() => (dismissedAnomalies = true)}
+          class="px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          Dismiss
+        </button>
       </div>
     </div>
   {/if}
