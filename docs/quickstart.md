@@ -131,6 +131,24 @@ Return to **[http://localhost:3000](http://localhost:3000)** and open the **Live
 
 ---
 
+## Migrating from PostHog or Mixpanel
+
+Import historical event exports directly into any project using the `kinetiq` CLI:
+
+```bash
+export DATABASE_URL="postgres://kinetiq:kinetiq_secure_password@localhost:5432/kinetiq?sslmode=disable"
+
+# Validate the export file first without writing to Postgres
+kinetiq import posthog ./posthog-export.jsonl --dry-run
+kinetiq import mixpanel ./mixpanel-export.json --dry-run
+
+# Import into your target project
+kinetiq import posthog ./posthog-export.jsonl --project-id <PROJECT_UUID>
+kinetiq import mixpanel ./mixpanel-export.json --project-id <PROJECT_UUID>
+```
+
+---
+
 ## Next Steps
 
 - Integrate `@agpprastyo/kinetiq-sdk` into your app: [SDK & Ingestion Guide](sdk.md)
