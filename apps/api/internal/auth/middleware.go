@@ -19,9 +19,6 @@ type IntrospectResponse struct {
 		ID                      string   `json:"id"`
 		Email                   string   `json:"email"`
 		Role                    string   `json:"role"`
-		IsPlatformStaff         bool     `json:"isPlatformStaff"`
-		StaffRole               *string  `json:"staffRole"`
-		PlatformPermissions     []string `json:"platformPermissions"`
 		OrganizationPermissions []string `json:"organizationPermissions"`
 	} `json:"user"`
 	Session struct {
@@ -101,13 +98,6 @@ func SessionMiddleware(authClient Client) fiber.Handler {
 		c.Locals("userID", res.User.ID)
 		c.Locals("userEmail", res.User.Email)
 		c.Locals("userRole", res.User.Role)
-		c.Locals("isPlatformStaff", res.User.IsPlatformStaff)
-		if res.User.StaffRole != nil {
-			c.Locals("staffRole", *res.User.StaffRole)
-		} else {
-			c.Locals("staffRole", "")
-		}
-		c.Locals("platformPermissions", res.User.PlatformPermissions)
 		c.Locals("organizationPermissions", res.User.OrganizationPermissions)
 		if res.Session.ActiveOrganizationID != nil {
 			c.Locals("activeOrganizationID", *res.Session.ActiveOrganizationID)
@@ -115,61 +105,6 @@ func SessionMiddleware(authClient Client) fiber.Handler {
 			c.Locals("activeOrganizationID", "")
 		}
 		return c.Next()
-	}
-}
-
-// RequirePlatformStaff ensures the authenticated user is authorized as internal platform operations staff
-func RequirePlatformStaff(allowedStaffRoles ...string) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		isStaff, _ := c.Locals("isPlatformStaff").(bool)
-		if !isStaff {
-			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Kinetiq platform staff access required")
-		}
-
-		if len(allowedStaffRoles) > 0 {
-			userStaffRole, _ := c.Locals("staffRole").(string)
-			// 'superadmin' staff role always bypasses granular role restrictions
-			if userStaffRole == "superadmin" {
-				return c.Next()
-			}
-			matched := false
-			for _, r := range allowedStaffRoles {
-				if r == userStaffRole {
-					matched = true
-					break
-				}
-			}
-			if !matched {
-				return response.Error(c, fiber.StatusForbidden, "INSUFFICIENT_STAFF_PERMISSIONS", "Action not permitted for staff role: "+userStaffRole)
-			}
-		}
-
-		return c.Next()
-	}
-}
-
-// RequirePlatformPermission checks whether the operator has a specific granular permission
-func RequirePlatformPermission(resource, action string) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		isStaff, _ := c.Locals("isPlatformStaff").(bool)
-		if !isStaff {
-			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Kinetiq platform staff access required")
-		}
-
-		userStaffRole, _ := c.Locals("staffRole").(string)
-		if userStaffRole == "superadmin" {
-			return c.Next()
-		}
-
-		perms, _ := c.Locals("platformPermissions").([]string)
-		target := resource + ":" + action
-		for _, p := range perms {
-			if p == target || p == "*:*" || p == resource+":*" {
-				return c.Next()
-			}
-		}
-
-		return response.Error(c, fiber.StatusForbidden, "INSUFFICIENT_PERMISSIONS", "Missing permission: "+target)
 	}
 }
 
@@ -186,11 +121,6 @@ func RequireOrganizationPermission(resource, action string) fiber.Handler {
 
 		return response.Error(c, fiber.StatusForbidden, "INSUFFICIENT_PERMISSIONS", "Missing workspace permission: "+target)
 	}
-}
-
-// RequirePlatformAdmin ensures the authenticated user possesses owner or admin privileges across the platform (deprecated: use RequirePlatformStaff)
-func RequirePlatformAdmin() fiber.Handler {
-	return RequirePlatformStaff()
 }
 
 func VerifyInternalSecret(headerValue, expectedSecret string) bool {
