@@ -2,7 +2,10 @@ package tests
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"kinetiq/internal/app"
 )
 
 func TestProjectSeam(t *testing.T) {
@@ -102,14 +107,14 @@ func TestProjectSeam(t *testing.T) {
 					Name string `json:"name"`
 				} `json:"items"`
 				Pagination struct {
-					Page  int   `json:"page"`
-					Limit int   `json:"limit"`
-					Total int64 `json:"total"`
+					Limit      int     `json:"limit"`
+					NextCursor *string `json:"next_cursor"`
+					HasMore    bool    `json:"has_more"`
 				} `json:"pagination"`
 			} `json:"data"`
 		}
 		json.NewDecoder(respList1.Body).Decode(&listResp1)
-		if listResp1.Data.Pagination.Page != 1 || listResp1.Data.Pagination.Limit != 20 || listResp1.Data.Pagination.Total < 1 {
+		if listResp1.Data.Pagination.Limit != 24 || listResp1.Data.Pagination.HasMore || listResp1.Data.Pagination.NextCursor != nil {
 			t.Errorf("unexpected pagination meta: %+v", listResp1.Data.Pagination)
 		}
 		user1Projects := listResp1.Data.Items
@@ -520,6 +525,246 @@ func TestProjectSeam(t *testing.T) {
 		}
 		if delResp.StatusCode != http.StatusOK {
 			t.Fatalf("expected 200 OK from delete alert rule, got %d", delResp.StatusCode)
+		}
+	})
+}
+
+func TestSecurity_CrossTenantProjectIDORAndAlertingIDOR(t *testing.T) {
+	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+
+	ctx := context.Background()
+	container, err := app.NewContainer(ctx)
+	if err != nil {
+		t.Fatalf("failed to create container: %v", err)
+	}
+	server := app.SetupWithContainer(withFakeAuth(container))
+	db := container.DBPool
+
+	ensureTestUser(t, ctx, db, "user-1-id")
+	ensureTestUser(t, ctx, db, "user-2-id")
+
+	// Clean up any orgs created for this test
+	orgA := "org_sec_a_" + uuid.NewString()[:8]
+	orgB := "org_sec_b_" + uuid.NewString()[:8]
+	defer func() {
+		_, _ = db.Exec(ctx, `DELETE FROM "organization" WHERE id IN ($1, $2)`, orgA, orgB)
+	}()
+
+	// Org A owned by user-1-id; Org B owned by user-2-id with user-1-id planted in metadata (metadata-ILIKE spoof attempt)
+	_, err = db.Exec(ctx, `
+		INSERT INTO "organization" (id, name, slug, metadata)
+		VALUES
+			($1, 'Tenant A Org', $1, '{}'),
+			($2, 'Tenant B Org', $2, '{"spoof":"user-1-id"}')
+	`, orgA, orgB)
+	if err != nil {
+		t.Fatalf("failed to seed orgs: %v", err)
+	}
+	_, err = db.Exec(ctx, `
+		INSERT INTO "member" (id, "organizationId", "userId", role, "scopeType")
+		VALUES
+			($1, $3, 'user-1-id', 'owner', 'workspace'),
+			($2, $4, 'user-2-id', 'owner', 'workspace')
+	`, "mem_a_"+uuid.NewString()[:8], "mem_b_"+uuid.NewString()[:8], orgA, orgB)
+	if err != nil {
+		t.Fatalf("failed to seed workspace owners: %v", err)
+	}
+
+	// User 1 creates two projects (A1, A2); User 2 creates one project (B1)
+	createProj := func(cookie, name string) string {
+		b, _ := json.Marshal(map[string]string{"name": name})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/projects", bytes.NewReader(b))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Cookie", cookie)
+		resp, err := server.Test(req)
+		if err != nil || resp.StatusCode != http.StatusCreated {
+			t.Fatalf("createProj(%s) failed: status=%v err=%v", name, resp.StatusCode, err)
+		}
+		var res struct {
+			Data struct {
+				ID string `json:"id"`
+			} `json:"data"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&res)
+		return res.Data.ID
+	}
+
+	projA1 := createProj("user1_session_cookie", "Sec TenantA1 "+uuid.NewString()[:8])
+	projA2 := createProj("user1_session_cookie", "Sec TenantA2 "+uuid.NewString()[:8])
+	projB1 := createProj("user2_session_cookie", "Sec TenantB1 "+uuid.NewString()[:8])
+
+	t.Run("workspace member of Org B cannot list or get Org A projects", func(t *testing.T) {
+		listReq := httptest.NewRequest(http.MethodGet, "/api/v1/projects?limit=100", nil)
+		listReq.Header.Set("Cookie", "user2_session_cookie")
+		listResp, err := server.Test(listReq)
+		if err != nil || listResp.StatusCode != http.StatusOK {
+			t.Fatalf("list projects failed: %v", err)
+		}
+		raw, _ := io.ReadAll(listResp.Body)
+		if strings.Contains(string(raw), projA1) || strings.Contains(string(raw), projA2) {
+			t.Fatalf("cross-tenant IDOR: user2 (in Org B) listed Org A projects: %s", string(raw))
+		}
+
+		for _, pid := range []string{projA1, projA2} {
+			getReq := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+pid, nil)
+			getReq.Header.Set("Cookie", "user2_session_cookie")
+			getResp, err := server.Test(getReq)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if getResp.StatusCode != http.StatusNotFound {
+				t.Fatalf("cross-tenant IDOR: expected 404 for GetProject(%s), got %d", pid, getResp.StatusCode)
+			}
+		}
+	})
+
+	t.Run("project-scoped member sees only invited project; workspace viewer sees Org A projects as viewer", func(t *testing.T) {
+		// Invite user-2-id specifically to projA1 with role 'admin'
+		memProjID := "mem_pa1_" + uuid.NewString()[:8]
+		_, err := db.Exec(ctx, `
+			INSERT INTO "member" (id, "organizationId", "userId", role, "scopeType", "projectId")
+			VALUES ($1, $2, 'user-2-id', 'admin', 'project', $3)
+		`, memProjID, orgA, projA1)
+		if err != nil {
+			t.Fatalf("failed to seed project member: %v", err)
+		}
+
+		getA1 := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+projA1, nil)
+		getA1.Header.Set("Cookie", "user2_session_cookie")
+		respA1, _ := server.Test(getA1)
+		if respA1.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 for invited projA1, got %d", respA1.StatusCode)
+		}
+
+		getA2 := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+projA2, nil)
+		getA2.Header.Set("Cookie", "user2_session_cookie")
+		respA2, _ := server.Test(getA2)
+		if respA2.StatusCode != http.StatusNotFound {
+			t.Fatalf("expected 404 for uninvited projA2, got %d", respA2.StatusCode)
+		}
+
+		// Clean up projA1 project-scoped membership
+		_, _ = db.Exec(ctx, `DELETE FROM "member" WHERE id = $1`, memProjID)
+	})
+
+	t.Run("alerting ruleID IDOR blocked across projects and secrets masked", func(t *testing.T) {
+		// User 1 creates a Telegram rule (with bot token) and a Webhook rule (with webhook_secret) in projA1
+		tgPayload, _ := json.Marshal(map[string]interface{}{
+			"name":             "TG Secret Rule",
+			"event_name":       "err",
+			"condition":        "spike_gt",
+			"threshold_count":  10,
+			"window_minutes":   5,
+			"channel_type":     "telegram",
+			"webhook_url":      "123456:ABC-DEF-SECRET-TOKEN-9876",
+			"telegram_chat_id": "-100999",
+			"webhook_secret":   "super_secret_hmac_key",
+		})
+		createRuleReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects/"+projA1+"/alerts", bytes.NewReader(tgPayload))
+		createRuleReq.Header.Set("Content-Type", "application/json")
+		createRuleReq.Header.Set("Cookie", "user1_session_cookie")
+		createRuleResp, err := server.Test(createRuleReq)
+		if err != nil || createRuleResp.StatusCode != http.StatusCreated {
+			t.Fatalf("create telegram rule failed: status=%v err=%v", createRuleResp.StatusCode, err)
+		}
+		createRaw, _ := io.ReadAll(createRuleResp.Body)
+		if strings.Contains(string(createRaw), "super_secret_hmac_key") || strings.Contains(string(createRaw), "ABC-DEF-SECRET-TOKEN") {
+			t.Fatalf("alert rule create leaked secret/token in response: %s", string(createRaw))
+		}
+		var ruleEnv struct {
+			Data struct {
+				ID         string `json:"id"`
+				WebhookURL string `json:"webhook_url"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(createRaw, &ruleEnv)
+		ruleA1 := ruleEnv.Data.ID
+		if ruleEnv.Data.WebhookURL != "****9876" {
+			t.Errorf("expected masked telegram token ****9876, got %q", ruleEnv.Data.WebhookURL)
+		}
+
+		// User 2 tries to access/modify/delete/test/snooze ruleA1 using projB1 in URL
+		idorChecks := []struct {
+			name   string
+			method string
+			path   string
+			body   string
+		}{
+			{"UpdateRule IDOR", http.MethodPut, fmt.Sprintf("/api/v1/projects/%s/alerts/%s", projB1, ruleA1), `{"name":"Pwned"}`},
+			{"SnoozeRule IDOR", http.MethodPost, fmt.Sprintf("/api/v1/projects/%s/alerts/%s/snooze", projB1, ruleA1), `{"duration_hours":24}`},
+			{"TestRule IDOR", http.MethodPost, fmt.Sprintf("/api/v1/projects/%s/alerts/%s/test", projB1, ruleA1), ``},
+			{"DeleteRule IDOR", http.MethodDelete, fmt.Sprintf("/api/v1/projects/%s/alerts/%s", projB1, ruleA1), ``},
+		}
+		for _, tc := range idorChecks {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+			if tc.body != "" {
+				req.Header.Set("Content-Type", "application/json")
+			}
+			req.Header.Set("Cookie", "user2_session_cookie")
+			resp, err := server.Test(req)
+			if err != nil {
+				t.Fatalf("%s: %v", tc.name, err)
+			}
+			if resp.StatusCode != http.StatusNotFound {
+				t.Errorf("%s: expected 404 Not Found, got %d", tc.name, resp.StatusCode)
+			}
+		}
+
+		// Verify ruleA1 in projA1 was NOT modified or deleted
+		var persistedName string
+		if err := db.QueryRow(ctx, `SELECT name FROM alert_rules WHERE id = $1`, ruleA1).Scan(&persistedName); err != nil {
+			t.Fatalf("victim ruleA1 should still exist: %v", err)
+		}
+		if persistedName != "TG Secret Rule" {
+			t.Fatalf("victim ruleA1 was modified via IDOR! got name=%q", persistedName)
+		}
+
+		// Viewer on projA1 gets masked webhook_url on ListRules and 403 on TestRule
+		whPayload, _ := json.Marshal(map[string]interface{}{
+			"name":            "Slack Rule",
+			"event_name":      "err",
+			"condition":       "spike_gt",
+			"threshold_count": 5,
+			"channel_type":    "slack",
+			"webhook_url":     "https://example.com/services/T000/B000/SECRET123",
+			"webhook_secret":  "wh_secret_abc",
+		})
+		whReq := httptest.NewRequest(http.MethodPost, "/api/v1/projects/"+projA1+"/alerts", bytes.NewReader(whPayload))
+		whReq.Header.Set("Content-Type", "application/json")
+		whReq.Header.Set("Cookie", "user1_session_cookie")
+		if whResp, err := server.Test(whReq); err != nil || whResp.StatusCode != http.StatusCreated {
+			t.Fatalf("create slack rule failed: %v", err)
+		}
+
+		viewerMemID := "mem_view_" + uuid.NewString()[:8]
+		_, err = db.Exec(ctx, `
+			INSERT INTO "member" (id, "organizationId", "userId", role, "scopeType", "projectId")
+			VALUES ($1, $2, 'user-2-id', 'viewer', 'project', $3)
+		`, viewerMemID, orgA, projA1)
+		if err != nil {
+			t.Fatalf("seed viewer failed: %v", err)
+		}
+		defer func() {
+			_, _ = db.Exec(ctx, `DELETE FROM "member" WHERE id = $1`, viewerMemID)
+		}()
+
+		listViewerReq := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+projA1+"/alerts", nil)
+		listViewerReq.Header.Set("Cookie", "user2_session_cookie")
+		listViewerResp, err := server.Test(listViewerReq)
+		if err != nil || listViewerResp.StatusCode != http.StatusOK {
+			t.Fatalf("viewer list alerts failed: %v", err)
+		}
+		listViewerRaw, _ := io.ReadAll(listViewerResp.Body)
+		if strings.Contains(string(listViewerRaw), "SECRET123") || strings.Contains(string(listViewerRaw), "wh_secret_abc") || strings.Contains(string(listViewerRaw), "ABC-DEF-SECRET-TOKEN") {
+			t.Fatalf("viewer alert list leaked secret/webhook path: %s", string(listViewerRaw))
+		}
+
+		testViewerReq := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/projects/%s/alerts/%s/test", projA1, ruleA1), nil)
+		testViewerReq.Header.Set("Cookie", "user2_session_cookie")
+		testViewerResp, _ := server.Test(testViewerReq)
+		if testViewerResp.StatusCode != http.StatusForbidden {
+			t.Errorf("expected 403 for viewer TestRule, got %d", testViewerResp.StatusCode)
 		}
 	})
 }

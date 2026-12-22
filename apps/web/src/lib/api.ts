@@ -3,6 +3,17 @@ import { extrasToQuery, type QueryExtras } from "./filters";
 import { funnelOptionsToQuery, type FunnelOptions } from "./funnel";
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080/api/v1";
 
+export const resolveIngestEndpoint = (): string => {
+  const base = API_BASE_URL.replace(/\/$/, "");
+  if (/^https?:\/\//i.test(base)) {
+    return `${base}/ingest`;
+  }
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return `${window.location.origin}${base}/ingest`;
+  }
+  return `http://localhost:8080${base}/ingest`;
+};
+
 export interface Project {
   id: string;
   name: string;
@@ -14,6 +25,7 @@ export interface Project {
   anonymize_ip?: boolean;
   created_at: string;
   updated_at: string;
+  archived_at?: string | null;
 }
 
 export interface AlertRule {
@@ -39,6 +51,7 @@ export interface AlertRule {
   status?: "healthy" | "firing" | "snoozed" | string;
   created_at: string;
   updated_at: string;
+  archived_at?: string | null;
 }
 
 export interface CreateAlertRulePayload {
@@ -171,7 +184,7 @@ export interface FunnelDropoffData {
 }
 
 export interface BreakdownItem {
-  property_value: string;
+  value: string;
   count: number;
 }
 
@@ -319,7 +332,18 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   getProjects: (signal?: AbortSignal) =>
-    request<OffsetPage<Project> | Project[]>(`/projects?limit=${MAX_PAGE}`, { signal }).then(itemsOf),
+    request<OffsetPage<Project> | CursorPage<Project> | Project[]>(`/projects?limit=${MAX_PAGE}`, { signal }).then(itemsOf),
+
+  getProjectsPage: (
+    params?: { limit?: number; cursor?: string | null; q?: string },
+    signal?: AbortSignal,
+  ) => {
+    const query = new URLSearchParams();
+    query.set("limit", String(params?.limit ?? 24));
+    if (params?.cursor) query.set("cursor", params.cursor);
+    if (params?.q?.trim()) query.set("q", params.q.trim());
+    return request<CursorPage<Project>>(`/projects?${query.toString()}`, { signal });
+  },
 
   getProject: (id: string, signal?: AbortSignal) =>
     request<Project>(`/projects/${id}`, { signal }),
@@ -339,6 +363,18 @@ export const api = {
   deleteProject: (projectId: string) =>
     request<{ deleted: boolean; id: string }>(`/projects/${projectId}`, {
       method: "DELETE",
+    }),
+
+  bulkArchiveProjects: (projectIds: string[], status: "archived" | "active" = "archived") =>
+    request<{ updated: number; status: string }>("/projects/bulk-archive", {
+      method: "POST",
+      body: JSON.stringify({ project_ids: projectIds, status }),
+    }),
+
+  bulkDeleteProjects: (projectIds: string[]) =>
+    request<{ deleted: number }>("/projects/bulk-delete", {
+      method: "POST",
+      body: JSON.stringify({ project_ids: projectIds }),
     }),
 
   purgeEvents: (projectId: string) =>
@@ -363,6 +399,16 @@ export const api = {
   revokeApiKey: (projectId: string, keyId: string) =>
     request<{ revoked: boolean; key_id?: string; id?: string }>(`/projects/${projectId}/keys/${keyId}`, {
       method: "DELETE",
+    }),
+
+  sendProjectTestEvent: (
+    projectId: string,
+    eventName: string = "first_ping",
+    properties: Record<string, any> = { source: "onboarding_detector", dashboard_version: "2.0" }
+  ) =>
+    request<{ status: string; accepted: number; rejected: number }>(`/projects/${projectId}/test-event`, {
+      method: "POST",
+      body: JSON.stringify({ event_name: eventName, properties }),
     }),
 
   sendTestEvent: async (
@@ -713,7 +759,7 @@ export interface CustomRole {
 }
 
 const AUTH_BASE_URL =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_AUTH_URL) ||
+  (typeof import.meta !== "undefined" ? import.meta.env?.VITE_AUTH_URL : undefined) ??
   "http://localhost:3001";
 
 export const rbacApi = {
@@ -786,6 +832,7 @@ export interface ProjectInsight {
   computed_value: number;
   created_at: string;
   updated_at: string;
+  archived_at?: string | null;
 }
 
 export interface CreateInsightPayload {
@@ -824,16 +871,15 @@ export interface AnomalyResult {
 
 export interface UserExplorerItem {
   distinct_id: string;
-  first_seen_at: string;
-  last_seen_at: string;
+  first_seen: string;
+  last_active: string;
   total_events: number;
 }
 
 export interface UserTimelineItem {
-  id: string;
-  name: string;
-  distinct_id: string;
-  properties: Record<string, any>;
+  event_id: string;
+  event_name: string;
+  properties?: Record<string, any> | null;
   occurred_at: string;
 }
 

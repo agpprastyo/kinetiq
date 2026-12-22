@@ -15,10 +15,14 @@ import (
 // It must return a non-nil error or an empty role when the caller has no access.
 type ProjectAccessFunc func(ctx context.Context, userID string, projectID uuid.UUID) (role string, err error)
 
+// OrgAccessFunc checks whether the caller has owner/admin privileges in the given organization.
+type OrgAccessFunc func(ctx context.Context, userID, orgID string) (bool, error)
+
 type Handler struct {
-	service Service
-	access  ProjectAccessFunc
-	logger  *slog.Logger
+	service   Service
+	access    ProjectAccessFunc
+	orgAccess OrgAccessFunc
+	logger    *slog.Logger
 }
 
 func NewHandler(service Service, access ProjectAccessFunc, logger *slog.Logger) *Handler {
@@ -27,6 +31,11 @@ func NewHandler(service Service, access ProjectAccessFunc, logger *slog.Logger) 
 		access:  access,
 		logger:  logger,
 	}
+}
+
+// SetOrgAccess wires organization-level owner/admin verification for workspace audit logs.
+func (h *Handler) SetOrgAccess(fn OrgAccessFunc) {
+	h.orgAccess = fn
 }
 
 // ListWorkspaceAuditLogs godoc
@@ -42,24 +51,23 @@ func (h *Handler) ListWorkspaceAuditLogs(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
 	}
 
-	// Active workspace ID is identified by user's organization context or primary user ID
+	// Active workspace ID is identified by query param or user's personal workspace ID
 	workspaceID := strings.TrimSpace(c.Query("workspace_id"))
 	if workspaceID == "" {
 		workspaceID = userID
 	}
 
-	// Enforce RBAC: Caller must be owner/admin of the workspace
-	userRole, _ := c.Locals("userRole").(string)
 	isStaff, _ := c.Locals("isPlatformStaff").(bool)
 
-	// If requesting another workspace's audit log, caller must be owner/admin or platform staff
-	if workspaceID != userID {
-		if !isStaff && userRole != "owner" && userRole != "admin" && userRole != "superadmin" {
+	// Enforce tenant isolation & RBAC:
+	// Non-staff callers may read their own personal workspace logs (workspaceID == userID),
+	// or an organization's audit logs only if they hold workspace owner/admin membership.
+	if !isStaff && workspaceID != userID {
+		if h.orgAccess == nil {
 			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only workspace owner or admin can view audit logs")
 		}
-	} else {
-		// Even for self workspace, role "user" or "member" cannot view enterprise compliance audit log if organization role restricts it
-		if !isStaff && userRole != "owner" && userRole != "admin" && userRole != "superadmin" {
+		allowed, err := h.orgAccess(ctx, userID, workspaceID)
+		if err != nil || !allowed {
 			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only workspace owner or admin can view audit logs")
 		}
 	}
@@ -69,6 +77,12 @@ func (h *Handler) ListWorkspaceAuditLogs(c *fiber.Ctx) error {
 	var projectID *uuid.UUID
 	if pIDStr := strings.TrimSpace(c.Query("project_id")); pIDStr != "" {
 		if parsed, err := uuid.Parse(pIDStr); err == nil {
+			if !isStaff && h.access != nil {
+				role, accessErr := h.access(ctx, userID, parsed)
+				if accessErr != nil || (strings.ToLower(role) != "owner" && strings.ToLower(role) != "admin") {
+					return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can view project audit logs")
+				}
+			}
 			projectID = &parsed
 		}
 	}
@@ -123,22 +137,20 @@ func (h *Handler) DeleteUserData(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "INVALID_DISTINCT_ID", "distinct_id is required")
 	}
 
-	userRole, _ := c.Locals("userRole").(string)
 	isStaff, _ := c.Locals("isPlatformStaff").(bool)
-	if !isStaff && userRole != "owner" && userRole != "admin" && userRole != "superadmin" {
-		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can execute GDPR deletion")
-	}
 
 	// Tenant isolation: caller must own / hold owner|admin membership on this project.
 	role := ""
 	if h.access != nil {
 		role, err = h.access(ctx, userID, projectID)
 	}
-	if err != nil || role == "" {
-		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
-	}
-	if role != "owner" && role != "admin" {
-		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can execute GDPR deletion")
+	if !isStaff {
+		if err != nil || role == "" {
+			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+		}
+		if strings.ToLower(role) != "owner" && strings.ToLower(role) != "admin" {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can execute GDPR deletion")
+		}
 	}
 
 	mode := strings.ToLower(strings.TrimSpace(c.Query("mode", "delete")))
@@ -148,7 +160,7 @@ func (h *Handler) DeleteUserData(c *fiber.Ctx) error {
 
 	userName, _ := c.Locals("userName").(string)
 	userEmail, _ := c.Locals("userEmail").(string)
-	workspaceID, _ := c.Locals("organizationID").(string)
+	workspaceID, _ := c.Locals("activeOrganizationID").(string)
 	if workspaceID == "" {
 		workspaceID = userID
 	}

@@ -24,11 +24,15 @@ const roleRepo = new RoleRepository(pool);
 const app = new Hono();
 
 const trustedOrigins = [
-  process.env.PUBLIC_APP_URL || "http://localhost:5173",
-  process.env.WEB_ORIGIN || "http://localhost:5173",
-  "http://127.0.0.1:5173",
-  "http://localhost:3001",
-  "http://localhost:8080",
+  ...new Set([
+    process.env.PUBLIC_APP_URL || "http://localhost:5173",
+    process.env.WEB_ORIGIN || "http://localhost:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:5173",
+    "http://localhost:3001",
+    "http://localhost:8080",
+  ]),
 ];
 
 app.use("*", async (c, next) => {
@@ -330,32 +334,64 @@ app.post("/api/workspace/invitations/:inviteId/accept", async (c) => {
   }
 
   const inviteId = c.req.param("inviteId");
+  const client = await pool.connect();
   try {
-    const invRes = await pool.query(`SELECT * FROM "invitation" WHERE "id" = $1`, [inviteId]);
+    await client.query("BEGIN");
+    const invRes = await client.query(`SELECT * FROM "invitation" WHERE "id" = $1 FOR UPDATE`, [inviteId]);
     if (invRes.rows.length === 0) {
+      await client.query("ROLLBACK");
       return c.json({ error: { message: "Invitation not found." } }, 404);
     }
     const inv = invRes.rows[0];
 
-    // Check if user with invited email exists; if not, attach current user
-    const targetUserRes = await pool.query(`SELECT "id" FROM "user" WHERE LOWER("email") = LOWER($1) LIMIT 1`, [
-      inv.email,
-    ]);
-    const targetUserId = targetUserRes.rows[0]?.id || session.user.id;
+    if (inv.status !== "pending") {
+      await client.query("ROLLBACK");
+      return c.json({ error: { message: "Invitation is no longer pending." } }, 400);
+    }
 
-    const memberId = `mem_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
-    await pool.query(
-      `INSERT INTO "member" ("id", "organizationId", "userId", "role", "scopeType", "projectId", "createdAt")
-       VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
-      [memberId, inv.organizationId, targetUserId, inv.role, inv.scopeType, inv.projectId]
+    if (!inv.expiresAt || new Date(inv.expiresAt).getTime() <= Date.now()) {
+      await client.query("ROLLBACK");
+      return c.json({ error: { message: "Invitation has expired." } }, 400);
+    }
+
+    const callerEmail = (session.user.email || "").trim().toLowerCase();
+    const invitedEmail = (inv.email || "").trim().toLowerCase();
+    if (!callerEmail || callerEmail !== invitedEmail) {
+      await client.query("ROLLBACK");
+      return c.json({ error: { message: "Forbidden: This invitation was issued to a different email address." } }, 403);
+    }
+
+    const existingMem = await client.query(
+      `SELECT "id" FROM "member"
+       WHERE "organizationId" = $1 AND "userId" = $2 AND "scopeType" = $3
+         AND (("projectId" IS NULL AND $4::uuid IS NULL) OR "projectId" = $4::uuid)
+       LIMIT 1`,
+      [inv.organizationId, session.user.id, inv.scopeType, inv.projectId || null]
     );
 
-    await pool.query(`UPDATE "invitation" SET "status" = 'accepted' WHERE "id" = $1`, [inviteId]);
+    let memberId: string;
+    if (existingMem.rows.length > 0) {
+      memberId = existingMem.rows[0].id;
+      await client.query(`UPDATE "member" SET "role" = $1 WHERE "id" = $2`, [inv.role, memberId]);
+    } else {
+      memberId = `mem_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+      await client.query(
+        `INSERT INTO "member" ("id", "organizationId", "userId", "role", "scopeType", "projectId", "createdAt")
+         VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
+        [memberId, inv.organizationId, session.user.id, inv.role, inv.scopeType, inv.projectId]
+      );
+    }
+
+    await client.query(`UPDATE "invitation" SET "status" = 'accepted' WHERE "id" = $1`, [inviteId]);
+    await client.query("COMMIT");
 
     return c.json({ accepted: true, memberId });
   } catch (err: any) {
+    await client.query("ROLLBACK").catch(() => {});
     console.error("[Accept Invite Error]", err);
     return c.json({ error: { message: "Unable to accept invitation." } }, 500);
+  } finally {
+    client.release();
   }
 });
 

@@ -58,6 +58,7 @@ services:
     env_file:
       - ./docker/secrets/env
     environment:
+      APP_ENV: ${APP_ENV:-production}
       PORT: 3001
       AUTH_PORT: 3001
       DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:-kinetiq_secure_password}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
@@ -83,13 +84,18 @@ services:
     env_file:
       - ./docker/secrets/env
     environment:
+      APP_ENV: ${APP_ENV:-production}
       PORT: 8080
       DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:-kinetiq_secure_password}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
       REDIS_URL: "redis://kinetiq-redis:6379"
       AUTH_BASE_URL: "http://kinetiq-auth:3001"
       PUBLIC_APP_URL: ${PUBLIC_API_URL:-http://localhost:8080}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      KINETIQ_BACKUP_DIR: ${KINETIQ_BACKUP_DIR:-/app/backups}
       RATE_LIMIT_RPS: 500
       RATE_LIMIT_BURST: 1000
+    volumes:
+      - kinetiq_backups_data:/app/backups
     ports:
       - "8080:8080"
     depends_on:
@@ -112,6 +118,7 @@ services:
     env_file:
       - ./docker/secrets/env
     environment:
+      APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:-kinetiq_secure_password}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
       REDIS_URL: "redis://kinetiq-redis:6379"
       AUTH_BASE_URL: "http://kinetiq-auth:3001"
@@ -130,15 +137,12 @@ services:
       context: ./apps/web
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080/api/v1}
+        VITE_API_URL: ${VITE_API_URL:-/api/v1}
         VITE_AUTH_URL: ${VITE_AUTH_URL:-}
     container_name: kinetiq-web
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-3000}:3000"
-    environment:
-      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8080}
-      PUBLIC_AUTH_URL: ${PUBLIC_AUTH_URL:-http://localhost:3001}
     depends_on:
       - kinetiq-api
       - kinetiq-auth
@@ -146,3 +150,4 @@ services:
 volumes:
   kinetiq_postgres_data:
   kinetiq_redis_data:
+  kinetiq_backups_data:

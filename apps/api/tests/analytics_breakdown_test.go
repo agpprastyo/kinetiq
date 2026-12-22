@@ -84,26 +84,25 @@ func TestPropertyBreakdown(t *testing.T) {
 		t.Fatalf("expected status 200 OK, got %d", resp.StatusCode)
 	}
 
-	var res struct {
-		Success bool `json:"success"`
-		Data    []struct {
-			Value string `json:"value"`
-			Count int64  `json:"count"`
-		} `json:"data"`
+	var rawRes struct {
+		Success bool                     `json:"success"`
+		Data    []map[string]interface{} `json:"data"`
 	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&rawRes); err != nil {
 		t.Fatalf("failed to decode response: %v", err)
 	}
 
-	if len(res.Data) != 2 {
-		t.Fatalf("expected 2 breakdown items, got %d", len(res.Data))
+	if len(rawRes.Data) != 2 {
+		t.Fatalf("expected 2 breakdown items, got %d", len(rawRes.Data))
 	}
-	if res.Data[0].Value != "chrome" || res.Data[0].Count != 2 {
-		t.Errorf("expected chrome: 2, got %s: %d", res.Data[0].Value, res.Data[0].Count)
+	if _, hasOldKey := rawRes.Data[0]["property_value"]; hasOldKey {
+		t.Fatalf("unexpected legacy field property_value in breakdown item: %v", rawRes.Data[0])
 	}
-	if res.Data[1].Value != "safari" || res.Data[1].Count != 1 {
-		t.Errorf("expected safari: 1, got %s: %d", res.Data[1].Value, res.Data[1].Count)
+	if rawRes.Data[0]["value"] != "chrome" || rawRes.Data[0]["count"] != float64(2) {
+		t.Errorf("expected chrome: 2 under key 'value', got %+v", rawRes.Data[0])
+	}
+	if rawRes.Data[1]["value"] != "safari" || rawRes.Data[1]["count"] != float64(1) {
+		t.Errorf("expected safari: 1 under key 'value', got %+v", rawRes.Data[1])
 	}
 
 	// Test Device Breakdown & Geo Breakdown endpoints

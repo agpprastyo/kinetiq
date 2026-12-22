@@ -3,6 +3,7 @@ package project
 import (
 	"errors"
 	"log/slog"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -14,6 +15,15 @@ import (
 
 type CreateProjectRequest struct {
 	Name string `json:"name" validate:"required,min=1,max=100" example:"My Web App"`
+}
+
+type BulkArchiveRequest struct {
+	ProjectIDs []string `json:"project_ids" validate:"required,min=1"`
+	Status     string   `json:"status,omitempty"`
+}
+
+type BulkDeleteRequest struct {
+	ProjectIDs []string `json:"project_ids" validate:"required,min=1"`
 }
 
 type CreateAPIKeyRequest struct {
@@ -130,9 +140,11 @@ func (h *Handler) CreateProject(c *fiber.Ctx) error {
 // @Description Returns projects accessible to the authenticated user as {items, pagination}
 // @Tags projects
 // @Produce json
-// @Param page query int false "Page (1-based, default 1)"
-// @Param limit query int false "Page size (default 20, max 100)"
+// @Param limit query int false "Page size (default 24, max 100)"
+// @Param cursor query string false "Opaque cursor for keyset pagination"
+// @Param q query string false "Optional project name search query"
 // @Success 200 {object} response.Response
+// @Failure 400 {object} response.Response
 // @Failure 401 {object} response.Response
 // @Failure 500 {object} response.Response
 // @Router /api/v1/projects [get]
@@ -142,12 +154,27 @@ func (h *Handler) ListProjects(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
 	}
 
-	projects, err := h.service.List(c.UserContext(), userID)
+	params, err := response.ParseCursorParams(c, 24, 100)
 	if err != nil {
+		return response.InvalidCursor(c)
+	}
+	query := strings.TrimSpace(c.Query("q"))
+
+	projects, hasMore, err := h.service.ListCursor(c.UserContext(), userID, params.Limit, params.Cursor, query)
+	if err != nil {
+		if errors.Is(err, response.ErrInvalidCursor) {
+			return response.InvalidCursor(c)
+		}
 		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to list projects")
 	}
 
-	return response.Success(c, fiber.StatusOK, response.PaginateSlice(projects, response.ParseOffsetParams(c, false)))
+	var last *response.Cursor
+	if hasMore && len(projects) > 0 {
+		tail := projects[len(projects)-1]
+		last = &response.Cursor{T: tail.CreatedAt, ID: tail.ID.String()}
+	}
+
+	return response.Success(c, fiber.StatusOK, response.CursorPaginated(projects, params.Limit, last, hasMore))
 }
 
 // GetProject godoc
@@ -254,6 +281,114 @@ func (h *Handler) DeleteProject(c *fiber.Ctx) error {
 	}
 
 	return response.Success(c, fiber.StatusOK, fiber.Map{"deleted": true, "id": projectID.String()})
+}
+
+func parseProjectIDs(rawIDs []string) ([]uuid.UUID, error) {
+	if len(rawIDs) == 0 {
+		return nil, errors.New("at least one project ID is required")
+	}
+	seen := make(map[uuid.UUID]struct{}, len(rawIDs))
+	ids := make([]uuid.UUID, 0, len(rawIDs))
+	for _, raw := range rawIDs {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
+// BulkArchiveProjects godoc
+// @Summary Bulk archive or unarchive projects
+// @Tags projects
+// @Accept json
+// @Produce json
+// @Param request body BulkArchiveRequest true "Project IDs and target status"
+// @Success 200 {object} response.Response
+// @Router /api/v1/projects/bulk-archive [post]
+func (h *Handler) BulkArchiveProjects(c *fiber.Ctx) error {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
+	}
+
+	var req BulkArchiveRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "INVALID_BODY", "Invalid request body")
+	}
+
+	ids, err := parseProjectIDs(req.ProjectIDs)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Invalid or empty project_ids")
+	}
+
+	status := req.Status
+	if status == "" {
+		status = "archived"
+	}
+	if status != "archived" && status != "active" {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "status must be 'archived' or 'active'")
+	}
+
+	affected, err := h.service.BulkUpdateStatus(c.UserContext(), userID, ids, status)
+	if err != nil {
+		if errors.Is(err, ErrProjectNotFound) {
+			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "One or more projects were not found")
+		}
+		if errors.Is(err, ErrForbidden) {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owners or admins can archive or unarchive projects")
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to update project status")
+	}
+
+	return response.Success(c, fiber.StatusOK, fiber.Map{
+		"updated": affected,
+		"status":  status,
+	})
+}
+
+// BulkDeleteProjects godoc
+// @Summary Bulk delete projects permanently
+// @Tags projects
+// @Accept json
+// @Produce json
+// @Param request body BulkDeleteRequest true "Project IDs"
+// @Success 200 {object} response.Response
+// @Router /api/v1/projects/bulk-delete [post]
+func (h *Handler) BulkDeleteProjects(c *fiber.Ctx) error {
+	userID, ok := c.Locals("userID").(string)
+	if !ok || userID == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Unauthorized")
+	}
+
+	var req BulkDeleteRequest
+	if err := c.BodyParser(&req); err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "INVALID_BODY", "Invalid request body")
+	}
+
+	ids, err := parseProjectIDs(req.ProjectIDs)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Invalid or empty project_ids")
+	}
+
+	deleted, err := h.service.BulkDelete(c.UserContext(), userID, ids)
+	if err != nil {
+		if errors.Is(err, ErrProjectNotFound) {
+			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "One or more projects were not found")
+		}
+		if errors.Is(err, ErrForbidden) {
+			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owners can permanently delete projects")
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to delete projects")
+	}
+
+	return response.Success(c, fiber.StatusOK, fiber.Map{
+		"deleted": deleted,
+	})
 }
 
 // PurgeEvents godoc

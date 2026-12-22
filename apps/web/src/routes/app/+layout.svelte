@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
+  import { fade, fly } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { authClient } from "$lib/auth-client";
@@ -22,7 +24,10 @@
     Check,
     User,
     LayoutGrid,
-    Building2
+    Building2,
+    Menu,
+    X,
+    Users
   } from "lucide-svelte";
 
   let { children }: LayoutProps = $props();
@@ -30,11 +35,25 @@
   let loading = $state(true);
   let currentTheme = $state<Theme>("light");
   let unsubTheme: (() => void) | null = null;
+  let unsubMotion: (() => void) | null = null;
 
   let projects = $state<Project[]>([]);
   let isProjectDropdownOpen = $state(false);
+  let isMobileMenuOpen = $state(false);
+  let prefersReducedMotion = $state(false);
+  let mobileMenuButtonEl = $state<HTMLButtonElement | null>(null);
   let isSignOutModalOpen = $state(false);
   let signingOut = $state(false);
+
+  function closeMobileMenu() {
+    isMobileMenuOpen = false;
+  }
+
+  function toggleMobileMenu(e: MouseEvent) {
+    e.stopPropagation();
+    isProjectDropdownOpen = false;
+    isMobileMenuOpen = !isMobileMenuOpen;
+  }
 
   async function refreshProjects() {
     try {
@@ -48,6 +67,14 @@
     unsubTheme = subscribeTheme((t) => {
       currentTheme = t;
     });
+
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    prefersReducedMotion = motionQuery.matches;
+    const handleMotionChange = (e: MediaQueryListEvent) => {
+      prefersReducedMotion = e.matches;
+    };
+    motionQuery.addEventListener("change", handleMotionChange);
+    unsubMotion = () => motionQuery.removeEventListener("change", handleMotionChange);
 
     (async () => {
       try {
@@ -66,8 +93,14 @@
     })();
   });
 
+  let lastPathname = "";
   $effect(() => {
     const _path = page.url.pathname;
+    if (lastPathname && _path !== lastPathname) {
+      isMobileMenuOpen = false;
+      isProjectDropdownOpen = false;
+    }
+    lastPathname = _path;
     if (userStore.current && (_path === "/app" || _path.startsWith("/app/projects/"))) {
       refreshProjects();
     }
@@ -75,6 +108,7 @@
 
   onDestroy(() => {
     if (unsubTheme) unsubTheme();
+    if (unsubMotion) unsubMotion();
   });
 
   async function handleConfirmSignOut() {
@@ -129,16 +163,34 @@
     if (!target.closest("#project-switcher-container")) {
       isProjectDropdownOpen = false;
     }
+    if (
+      isMobileMenuOpen &&
+      !target.closest("#app-mobile-drawer") &&
+      !target.closest("#mobile-menu-toggle")
+    ) {
+      isMobileMenuOpen = false;
+    }
+  }}
+  onkeydown={(e) => {
+    if (e.key === "Escape") {
+      if (isProjectDropdownOpen) {
+        isProjectDropdownOpen = false;
+      }
+      if (isMobileMenuOpen && !isSignOutModalOpen) {
+        isMobileMenuOpen = false;
+        mobileMenuButtonEl?.focus();
+      }
+    }
   }}
 />
 
 {#if loading}
-  <div class="flex flex-col items-center justify-center min-h-screen gap-3 text-[var(--text-muted)] bg-[var(--bg-canvas)]">
+  <div class="flex flex-col items-center justify-center min-h-screen gap-3 text-[var(--text-muted)] bg-canvas-mesh">
     <div class="w-9 h-9 rounded-full border-2 border-emerald-500/20 border-t-[var(--brand-primary)] animate-spin"></div>
     <span class="text-xs font-medium text-[var(--text-muted)]">Opening your workspace...</span>
   </div>
 {:else if user}
-  <div class="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] font-sans">
+  <div class="min-h-screen flex flex-col bg-canvas-mesh text-[var(--text-primary)] font-sans">
     <!-- Top Bar: Fixed at top, full-width flush header -> Smoothly morphs into Floating Glassmorphism Pill on scroll -->
     <div
       class="fixed top-0 inset-x-0 z-50 pointer-events-none transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] {isScrolled
@@ -285,7 +337,7 @@
         </nav>
 
         <!-- Right: Theme & Personal Account Pill (Profile lives here, never mixed into Project tabs) -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onclick={() => toggleTheme()}
@@ -302,7 +354,7 @@
           <!-- User Account Pill (Always has Default Profile Pic if user.image is empty) -->
           <a
             href="/app/profile"
-            class="flex items-center gap-2.5 pl-1.5 pr-3.5 py-1 rounded-full border transition-all {isProfileActive ? 'bg-[var(--brand-soft)] border-emerald-500/30' : 'bg-[var(--bg-surface-muted)] hover:bg-[var(--bg-surface-elevated)] border-[var(--border-subtle)]'}"
+            class="flex items-center gap-2.5 p-1 sm:pl-1.5 sm:pr-3.5 sm:py-1 rounded-full border transition-all {isProfileActive ? 'bg-[var(--brand-soft)] border-emerald-500/30' : 'bg-[var(--bg-surface-muted)] hover:bg-[var(--bg-surface-elevated)] border-[var(--border-subtle)]'}"
             title="Personal Profile & Security Settings"
           >
             <img
@@ -328,9 +380,210 @@
           >
             <LogOut class="w-4 h-4" />
           </button>
+
+          <!-- Mobile / Tablet Navigation Toggle (< lg) -->
+          <button
+            id="mobile-menu-toggle"
+            bind:this={mobileMenuButtonEl}
+            type="button"
+            onclick={toggleMobileMenu}
+            aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="app-mobile-drawer"
+            class="lg:hidden w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer mobile-menu-toggle {isMobileMenuOpen
+              ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)]'
+              : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'}"
+          >
+            {#if isMobileMenuOpen}
+              <X class="w-4 h-4 pointer-events-none" />
+            {:else}
+              <Menu class="w-4 h-4 pointer-events-none" />
+            {/if}
+          </button>
         </div>
       </header>
+
+      {#if isMobileMenuOpen}
+        <div
+          class="lg:hidden pointer-events-auto {isScrolled ? 'pt-2.5' : 'px-3 sm:px-6 pt-2.5'}"
+        >
+          <div
+            id="app-mobile-drawer"
+            transition:fly={{
+              y: prefersReducedMotion ? 0 : -8,
+              duration: prefersReducedMotion ? 0 : 200,
+              opacity: prefersReducedMotion ? 1 : 0,
+              easing: cubicOut
+            }}
+            class="mobile-drawer-panel mx-auto max-w-[1320px] max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-3xl bg-[var(--bg-surface)]/95 backdrop-blur-xl backdrop-saturate-150 shadow-[var(--shadow-dropdown)] p-3.5 sm:p-4 space-y-3"
+          >
+            {#if projects.length > 0}
+              <section aria-label="Project Switcher" class="rounded-2xl bg-[var(--bg-surface-muted)]/75 p-2.5">
+                <div class="px-2.5 pb-2 flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Switch Project
+                  </span>
+                  <a
+                    href="/app"
+                    onclick={closeMobileMenu}
+                    class="text-[11px] font-semibold text-[var(--brand-primary)] hover:underline whitespace-nowrap"
+                  >
+                    View All ({projects.length})
+                  </a>
+                </div>
+
+                <div class="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1">
+                  {#each projects as p}
+                    <a
+                      href="/app/projects/{p.id}"
+                      onclick={closeMobileMenu}
+                      class="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors {p.id === activeRouteProjectId
+                        ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/80'}"
+                    >
+                      <span class="flex items-center gap-2.5 min-w-0">
+                        <span
+                          class="w-2 h-2 rounded-full shrink-0 {p.id === activeRouteProjectId
+                            ? 'bg-[var(--brand-primary)]'
+                            : 'bg-[var(--text-muted)]/50'}"
+                        ></span>
+                        <span class="truncate">{p.name}</span>
+                      </span>
+                      {#if p.id === activeRouteProjectId}
+                        <Check class="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
+                      {/if}
+                    </a>
+                  {/each}
+                </div>
+              </section>
+            {/if}
+
+            <nav aria-label="Mobile navigation" class="space-y-1.5">
+              <div class="px-3 flex items-center justify-between gap-2">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {isInsideProject && activeRouteProjectId ? "Project Navigation" : "Workspace Navigation"}
+                </span>
+                {#if isInsideProject && activeRouteProjectId}
+                  <a
+                    href="/app"
+                    onclick={closeMobileMenu}
+                    class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] transition-colors whitespace-nowrap"
+                  >
+                    ← Workspace
+                  </a>
+                {/if}
+              </div>
+
+              {#if isInsideProject && activeRouteProjectId}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                  <a
+                    href="/app/projects/{activeRouteProjectId}"
+                    onclick={closeMobileMenu}
+                    aria-current={isDashboardActive ? "page" : undefined}
+                    class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-sm transition-colors {isDashboardActive
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold'
+                      : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]'}"
+                  >
+                    <LayoutGrid class="w-4 h-4 shrink-0" />
+                    <span>Overview</span>
+                  </a>
+
+                  <a
+                    href="/app/projects/{activeRouteProjectId}/live"
+                    onclick={closeMobileMenu}
+                    aria-current={isLiveActive ? "page" : undefined}
+                    class="flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl text-sm transition-colors {isLiveActive
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold'
+                      : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]'}"
+                  >
+                    <span class="flex items-center gap-2.5">
+                      <Radio class="w-4 h-4 shrink-0" />
+                      <span>Live Feed</span>
+                    </span>
+                    <span
+                      class="w-2 h-2 rounded-full bg-[var(--brand-primary)] shrink-0 {isLiveActive ? 'animate-ping' : ''}"
+                    ></span>
+                  </a>
+
+                  <a
+                    href="/app/projects/{activeRouteProjectId}/users"
+                    onclick={closeMobileMenu}
+                    aria-current={isUsersActive ? "page" : undefined}
+                    class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-sm transition-colors {isUsersActive
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold'
+                      : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]'}"
+                  >
+                    <Users class="w-4 h-4 shrink-0" />
+                    <span>Users</span>
+                  </a>
+
+                  <a
+                    href="/app/projects/{activeRouteProjectId}/settings"
+                    onclick={closeMobileMenu}
+                    aria-current={isSettingsActive ? "page" : undefined}
+                    class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-sm transition-colors {isSettingsActive
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold'
+                      : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]'}"
+                  >
+                    <Settings class="w-4 h-4 shrink-0" />
+                    <span>Project Settings</span>
+                  </a>
+                </div>
+              {:else}
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-1">
+                  <a
+                    href="/app"
+                    onclick={closeMobileMenu}
+                    aria-current={isProjectsIndex ? "page" : undefined}
+                    class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-sm transition-colors {isProjectsIndex
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold'
+                      : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]'}"
+                  >
+                    <FolderKanban class="w-4 h-4 shrink-0" />
+                    <span>All Projects ({projects.length})</span>
+                  </a>
+
+                  <a
+                    href="/app/projects/new"
+                    onclick={closeMobileMenu}
+                    aria-current={isNewProjectRoute ? "page" : undefined}
+                    class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-sm transition-colors {isNewProjectRoute
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold'
+                      : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]'}"
+                  >
+                    <Plus class="w-4 h-4 shrink-0" />
+                    <span>New Project</span>
+                  </a>
+
+                  <a
+                    href="/app/settings"
+                    onclick={closeMobileMenu}
+                    aria-current={isWorkspaceSettingsActive ? "page" : undefined}
+                    class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-sm transition-colors {isWorkspaceSettingsActive
+                      ? 'bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold'
+                      : 'text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)]'}"
+                  >
+                    <Building2 class="w-4 h-4 shrink-0" />
+                    <span>Workspace Settings</span>
+                  </a>
+                </div>
+              {/if}
+            </nav>
+          </div>
+        </div>
+      {/if}
     </div>
+
+    {#if isMobileMenuOpen}
+      <button
+        type="button"
+        tabindex="-1"
+        aria-label="Close navigation menu"
+        onclick={closeMobileMenu}
+        transition:fade={{ duration: prefersReducedMotion ? 0 : 180 }}
+        class="fixed inset-0 z-40 w-full h-full border-0 p-0 m-0 bg-slate-950/20 dark:bg-black/45 backdrop-blur-[2px] cursor-default lg:hidden mobile-drawer-backdrop"
+      ></button>
+    {/if}
 
     <!-- Top Spacer for Fixed Navbar -->
     <div class="h-[68px] shrink-0"></div>
@@ -435,3 +688,14 @@
     oncancel={() => (isSignOutModalOpen = false)}
   />
 {/if}
+
+<style>
+  @media (prefers-reduced-motion: reduce) {
+    .mobile-menu-toggle,
+    .mobile-drawer-panel,
+    .mobile-drawer-backdrop {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+</style>
