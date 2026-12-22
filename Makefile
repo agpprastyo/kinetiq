@@ -14,8 +14,7 @@ help:
 	@echo "  make test         - Jalankan seluruh unit & component test"
 	@echo "  make lint         - Jalankan seluruh linter & typecheck (Go + Auth + Web)"
 	@echo "  make security     - Jalankan automated security audit regression suite"
-	@echo "  make docs-dev     - Jalankan portal web dokumentasi Astro Starlight (:4321)"
-	@echo "  make docs-build   - Build web portal dokumentasi produksi"
+	@echo "  (Dev UI: http://localhost:5173 | Docker UI: http://localhost:3000)"
 	@echo "================================================================="
 
 # Menjalankan seluruh project dalam 1 perintah (Ctrl+C untuk mematikan semua)
@@ -165,15 +164,3 @@ test-e2e:
 
 clean:
 	docker compose down -v
-
-# Portal Web Dokumentasi Resmi (Astro + Starlight Bilingual)
-docs-dev:
-	@cd apps/docs && bun run dev
-
-docs-build:
-	@cd apps/docs && bun run build
-
-docs-preview:
-	@cd apps/docs && bun run preview
-
-
