@@ -34,8 +34,8 @@ export function createPgSetupStore(pool: Pool): SetupStore {
           const orgId = `org_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
           const base = input.workspaceName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
           await client.query(
-            `INSERT INTO "organization" ("id", "name", "slug", "plan", "billingProvider", "monthlyEventQuota", "metadata", "createdAt")
-             VALUES ($1, $2, $3, 'enterprise', 'midtrans', 100000, $4, NOW())`,
+            `INSERT INTO "organization" ("id", "name", "slug", "metadata", "createdAt")
+             VALUES ($1, $2, $3, $4, NOW())`,
             [orgId, input.workspaceName, `${base || "workspace"}-${orgId.slice(-4)}`, JSON.stringify({ appUrl: input.appUrl, timezone: input.timezone })]
           );
           await client.query(
