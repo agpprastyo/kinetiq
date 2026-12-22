@@ -21,10 +21,13 @@
     CheckSquare,
     Square,
     X,
-    AlertTriangle
+    AlertTriangle,
+    LayoutGrid,
+    List
   } from "lucide-svelte";
 
   const PAGE_SIZE = 24;
+  const VIEW_STORAGE_KEY = "kinetiq.projects.view";
 
   let projects = $state<Project[]>([]);
   let loading = $state(true);
@@ -36,6 +39,7 @@
   let hasMore = $state(false);
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let activeAbort: AbortController | undefined;
+  let viewMode = $state<"card" | "list">("card");
 
   // Multi-select state
   let selectedIds = $state<string[]>([]);
@@ -100,7 +104,20 @@
     }, 250);
   }
 
+  function setViewMode(mode: "card" | "list") {
+    viewMode = mode;
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, mode);
+    }
+  }
+
   onMount(() => {
+    if (typeof window !== "undefined") {
+      const savedView = window.localStorage.getItem(VIEW_STORAGE_KEY);
+      if (savedView === "card" || savedView === "list") {
+        viewMode = savedView;
+      }
+    }
     loadProjects(true);
     return () => {
       clearTimeout(searchTimer);
@@ -243,6 +260,33 @@
           placeholder="Search project..."
           class="pl-9 pr-4 py-2 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--brand-primary)] shadow-[var(--shadow-pill)] w-44 sm:w-56"
         />
+      </div>
+
+      <div
+        class="inline-flex items-center p-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-[var(--shadow-pill)]"
+        role="group"
+        aria-label="Project view mode"
+      >
+        <button
+          type="button"
+          onclick={() => setViewMode("card")}
+          aria-label="Card view"
+          aria-pressed={viewMode === "card"}
+          title="Card view"
+          class="p-1.5 rounded-full transition-colors {viewMode === 'card' ? 'bg-[var(--brand-primary)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          <LayoutGrid class="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onclick={() => setViewMode("list")}
+          aria-label="List view"
+          aria-pressed={viewMode === "list"}
+          title="List view"
+          class="p-1.5 rounded-full transition-colors {viewMode === 'list' ? 'bg-[var(--brand-primary)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+        >
+          <List class="w-3.5 h-3.5" />
+        </button>
       </div>
 
       <Button variant="secondary" size="md" onclick={() => loadProjects(true)} loading={loading} title="Refresh projects">
@@ -413,8 +457,9 @@
       </p>
     </Card>
   {:else}
-    <!-- Quixotic Bento Projects Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    {#if viewMode === "card"}
+      <!-- Quixotic Bento Projects Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
       {#each filteredProjects as project, idx}
         {@const isSelected = selectedIds.includes(project.id)}
         {@const isArchived = project.status === "archived"}
@@ -514,7 +559,91 @@
           </div>
         </div>
       {/each}
-    </div>
+      </div>
+    {:else}
+      <!-- Compact Tonal List View -->
+      <div class="rounded-[24px] bg-[var(--bg-surface)] shadow-[var(--shadow-bento)] overflow-hidden divide-y divide-[var(--border-subtle)]">
+        {#each filteredProjects as project}
+          {@const isSelected = selectedIds.includes(project.id)}
+          {@const isArchived = project.status === "archived"}
+          <div
+            class="group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 sm:px-5 py-3.5 transition-colors {isSelected ? 'bg-[var(--brand-soft)]/60' : 'hover:bg-[var(--bg-surface-hover)]'} {isArchived ? 'opacity-80' : ''}"
+          >
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onchange={() => toggleSelect(project.id)}
+                aria-label="Select {project.name}"
+                class="w-4 h-4 rounded border-[var(--border-subtle)] text-[var(--brand-primary)] focus:ring-[var(--brand-primary)] cursor-pointer shrink-0"
+              />
+              <div class="w-8 h-8 rounded-xl bg-[var(--brand-soft)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                <Activity class="w-4 h-4" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <a
+                    href="/app/projects/{project.id}"
+                    class="text-sm font-bold tracking-tight text-[var(--text-primary)] hover:underline truncate"
+                  >
+                    {project.name}
+                  </a>
+                  <Badge
+                    variant={project.status === "active" ? "emerald" : "amber"}
+                    pulse={project.status === "active"}
+                  >
+                    {project.status}
+                  </Badge>
+                  {#if project.retention_days}
+                    <span class="text-[11px] font-mono text-[var(--text-muted)] whitespace-nowrap">
+                      {project.retention_days}d history
+                    </span>
+                  {/if}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 pl-7 sm:pl-0 shrink-0">
+              <span class="text-[11px] font-mono tabular-nums text-[var(--text-secondary)] bg-[var(--bg-surface-muted)] px-2.5 py-1 rounded-full">
+                {project.id.slice(0, 8)}...{project.id.slice(-4)}
+              </span>
+
+              <span class="hidden md:flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)] whitespace-nowrap">
+                <Calendar class="w-3.5 h-3.5" />
+                {new Date(project.created_at).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}
+              </span>
+
+              <div class="flex items-center gap-1.5">
+                <a
+                  href="/app/projects/{project.id}/live"
+                  class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] transition-colors whitespace-nowrap"
+                  title="Live Stream"
+                >
+                  <Radio class="w-3 h-3 inline mr-1" />
+                  Live
+                </a>
+                <a
+                  href="/app/projects/{project.id}/settings"
+                  class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] transition-colors whitespace-nowrap"
+                  title="Project Settings & API Keys"
+                >
+                  <Settings class="w-3 h-3 inline mr-1" />
+                  Settings
+                </a>
+                <a
+                  href="/app/projects/{project.id}"
+                  class="w-7 h-7 rounded-full flex items-center justify-center bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] transition-colors shrink-0"
+                  title="Open Dashboard"
+                  aria-label="Open {project.name}"
+                >
+                  <ArrowUpRight class="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+          </div>
+        {/each}
+      </div>
+    {/if}
 
     <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl bg-[var(--bg-surface-muted)] px-5 py-3.5">
       <p class="text-xs font-medium text-[var(--text-secondary)]">
