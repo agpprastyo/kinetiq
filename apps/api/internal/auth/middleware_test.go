@@ -60,3 +60,44 @@ func TestRequireOrganizationPermission_NoUserRoleOwnerBypass(t *testing.T) {
 		}
 	}
 }
+
+func TestRequireOrganizationPermission_CEAdminAndOpsRoutes(t *testing.T) {
+	makeApp := func(orgPerms []string) *fiber.App {
+		app := fiber.New()
+		app.Use(func(c *fiber.Ctx) error {
+			c.Locals("organizationPermissions", orgPerms)
+			return c.Next()
+		})
+		app.Get("/admin/backup/files", RequireOrganizationPermission("backup", "manage"), func(c *fiber.Ctx) error {
+			return c.SendStatus(fiber.StatusOK)
+		})
+		app.Get("/admin/storage/", RequireOrganizationPermission("storage", "manage"), func(c *fiber.Ctx) error {
+			return c.SendStatus(fiber.StatusOK)
+		})
+		app.Get("/ops/dlq", RequireOrganizationPermission("dlq", "manage"), func(c *fiber.Ctx) error {
+			return c.SendStatus(fiber.StatusOK)
+		})
+		return app
+	}
+
+	routes := []string{"/admin/backup/files", "/admin/storage/", "/ops/dlq"}
+	for _, route := range routes {
+		// Regular member without manage permissions -> 403
+		resp, err := makeApp([]string{"analytics:read"}).Test(httptest.NewRequest(http.MethodGet, route, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("%s: expected 403 for analytics:read, got %d", route, resp.StatusCode)
+		}
+
+		// Workspace owner (*:*) -> 200
+		resp, err = makeApp([]string{"*:*"}).Test(httptest.NewRequest(http.MethodGet, route, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: expected 200 for *:*, got %d", route, resp.StatusCode)
+		}
+	}
+}

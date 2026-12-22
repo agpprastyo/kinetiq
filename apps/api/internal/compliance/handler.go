@@ -57,12 +57,10 @@ func (h *Handler) ListWorkspaceAuditLogs(c *fiber.Ctx) error {
 		workspaceID = userID
 	}
 
-	isStaff, _ := c.Locals("isPlatformStaff").(bool)
-
 	// Enforce tenant isolation & RBAC:
-	// Non-staff callers may read their own personal workspace logs (workspaceID == userID),
+	// Callers may read their own personal workspace logs (workspaceID == userID),
 	// or an organization's audit logs only if they hold workspace owner/admin membership.
-	if !isStaff && workspaceID != userID {
+	if workspaceID != userID {
 		if h.orgAccess == nil {
 			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only workspace owner or admin can view audit logs")
 		}
@@ -77,7 +75,7 @@ func (h *Handler) ListWorkspaceAuditLogs(c *fiber.Ctx) error {
 	var projectID *uuid.UUID
 	if pIDStr := strings.TrimSpace(c.Query("project_id")); pIDStr != "" {
 		if parsed, err := uuid.Parse(pIDStr); err == nil {
-			if !isStaff && h.access != nil {
+			if h.access != nil {
 				role, accessErr := h.access(ctx, userID, parsed)
 				if accessErr != nil || (strings.ToLower(role) != "owner" && strings.ToLower(role) != "admin") {
 					return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can view project audit logs")
@@ -137,20 +135,16 @@ func (h *Handler) DeleteUserData(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "INVALID_DISTINCT_ID", "distinct_id is required")
 	}
 
-	isStaff, _ := c.Locals("isPlatformStaff").(bool)
-
 	// Tenant isolation: caller must own / hold owner|admin membership on this project.
 	role := ""
 	if h.access != nil {
 		role, err = h.access(ctx, userID, projectID)
 	}
-	if !isStaff {
-		if err != nil || role == "" {
-			return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
-		}
-		if strings.ToLower(role) != "owner" && strings.ToLower(role) != "admin" {
-			return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can execute GDPR deletion")
-		}
+	if err != nil || role == "" {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+	if strings.ToLower(role) != "owner" && strings.ToLower(role) != "admin" {
+		return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can execute GDPR deletion")
 	}
 
 	mode := strings.ToLower(strings.TrimSpace(c.Query("mode", "delete")))

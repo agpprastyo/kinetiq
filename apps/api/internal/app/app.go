@@ -238,9 +238,9 @@ func SetupWithContainer(c *Container) *fiber.App {
 		protected.Post("/projects/:projectID/retention/run", c.RetentionHandler.RunPurge)
 	}
 
-	// Postgres backup & retention control endpoints (platform staff / ops only)
+	// Postgres backup & retention control endpoints (workspace owner/admin RBAC)
 	if c.BackupHandler != nil {
-		backupAdmin := protected.Group("/admin/backup", auth.RequirePlatformStaff("ops"))
+		backupAdmin := protected.Group("/admin/backup", auth.RequireOrganizationPermission("backup", "manage"))
 		backupAdmin.Get("/policy", c.BackupHandler.GetPolicy)
 		backupAdmin.Put("/policy", c.BackupHandler.UpdatePolicy)
 		backupAdmin.Get("/files", c.BackupHandler.ListFiles)
@@ -249,31 +249,29 @@ func SetupWithContainer(c *Container) *fiber.App {
 		backupAdmin.Post("/prune", c.BackupHandler.Prune)
 		backupAdmin.Delete("/files/:filename", c.BackupHandler.DeleteFile)
 
-		storageAdmin := protected.Group("/admin/storage", auth.RequirePlatformStaff("ops"))
+		storageAdmin := protected.Group("/admin/storage", auth.RequireOrganizationPermission("storage", "manage"))
 		storageAdmin.Get("/", c.BackupHandler.GetStorageConfig)
 		storageAdmin.Put("/", c.BackupHandler.UpdateStorageConfig)
 		storageAdmin.Post("/test", c.BackupHandler.TestStorageConfig)
 	}
 
-	// Protected billing & quota endpoints
-
-	// Protected Ops Mission Control & DLQ endpoints (Air-gapped platform staff only)
-	opsGroup := protected.Group("/ops", auth.RequirePlatformStaff())
+	// Self-hosted operational & DLQ endpoints (workspace owner/admin RBAC)
+	opsGroup := protected.Group("/ops", auth.RequireOrganizationPermission("ops", "manage"))
 
 	if c.DLQHandler != nil {
-		opsGroup.Get("/dlq", auth.RequirePlatformStaff("ops"), c.DLQHandler.ListDeadLetters)
-		opsGroup.Post("/dlq/replay/:id", auth.RequirePlatformStaff("ops"), c.DLQHandler.ReplayMessage)
-		opsGroup.Post("/dlq/replay-all", auth.RequirePlatformStaff("ops"), c.DLQHandler.ReplayAllMessages)
-		opsGroup.Delete("/dlq/:id", auth.RequirePlatformStaff("ops"), c.DLQHandler.PurgeMessage)
-		opsGroup.Delete("/dlq", auth.RequirePlatformStaff("ops"), c.DLQHandler.PurgeAllMessages)
+		opsGroup.Get("/dlq", auth.RequireOrganizationPermission("dlq", "manage"), c.DLQHandler.ListDeadLetters)
+		opsGroup.Post("/dlq/replay/:id", auth.RequireOrganizationPermission("dlq", "manage"), c.DLQHandler.ReplayMessage)
+		opsGroup.Post("/dlq/replay-all", auth.RequireOrganizationPermission("dlq", "manage"), c.DLQHandler.ReplayAllMessages)
+		opsGroup.Delete("/dlq/:id", auth.RequireOrganizationPermission("dlq", "manage"), c.DLQHandler.PurgeMessage)
+		opsGroup.Delete("/dlq", auth.RequireOrganizationPermission("dlq", "manage"), c.DLQHandler.PurgeAllMessages)
 	}
 
 	if c.IntelligenceHandler != nil {
-		opsGroup.Post("/intelligence/dispatch-digests", auth.RequirePlatformStaff("ops"), c.IntelligenceHandler.TriggerDigestDispatch)
+		opsGroup.Post("/intelligence/dispatch-digests", auth.RequireOrganizationPermission("intelligence", "manage"), c.IntelligenceHandler.TriggerDigestDispatch)
 	}
 
 	if c.MailerHandler != nil {
-		opsGroup.Get("/mailer/metrics", auth.RequirePlatformStaff("ops", "support"), c.MailerHandler.GetMetrics)
+		opsGroup.Get("/mailer/metrics", auth.RequireOrganizationPermission("mailer", "read"), c.MailerHandler.GetMetrics)
 	}
 
 	return app

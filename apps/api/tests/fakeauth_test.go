@@ -18,16 +18,15 @@ type fakeAuthClient struct{}
 
 func (fakeAuthClient) ValidateSession(cookie string) (*auth.IntrospectResponse, error) {
 	resp := &auth.IntrospectResponse{Authenticated: true}
-	staff := func(id, email, role, staffRole string) {
+	workspaceAdmin := func(id, email, role string) {
 		resp.User.ID, resp.User.Email, resp.User.Role = id, email, role
-		resp.User.IsPlatformStaff = true
-		resp.User.StaffRole = &staffRole
+		resp.User.OrganizationPermissions = []string{"*:*"}
 	}
 	switch {
 	case strings.HasPrefix(cookie, "admin_session"):
-		staff("admin-1-id", "admin@kinetiq.dev", "owner", "superadmin")
+		workspaceAdmin("admin-1-id", "admin@kinetiq.dev", "owner")
 	case strings.HasPrefix(cookie, "ops_session"):
-		staff("ops-1-id", "ops@kinetiq.dev", "user", "ops")
+		workspaceAdmin("ops-1-id", "ops@kinetiq.dev", "admin")
 	case strings.HasPrefix(cookie, "user1_session"):
 		resp.User.ID, resp.User.Email, resp.User.Role = "user-1-id", "user1@example.com", "owner"
 	case strings.HasPrefix(cookie, "user2_session"):
