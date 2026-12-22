@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/run-security-audit.sh
-# Automated Security Verification Suite for Kinetiq (kinetiq-cloud)
+# Automated Security Verification Suite for Kinetiq Community Edition (CE)
 
 set -e
 
