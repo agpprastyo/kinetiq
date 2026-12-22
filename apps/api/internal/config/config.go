@@ -45,7 +45,7 @@ type Config struct {
 
 	PublicAppURL string `env:"PUBLIC_APP_URL" envDefault:"http://localhost:5173"`
 	// WebOrigin is a comma-separated list of dashboard origins allowed (with credentials) by CORS.
-	WebOrigin string `env:"WEB_ORIGIN" envDefault:"http://localhost:5173"`
+	WebOrigin string `env:"WEB_ORIGIN" envDefault:"http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://127.0.0.1:3000"`
 
 	// TrustedProxies lists proxy IPs/CIDRs whose ProxyHeader is honoured for client IP.
 	// Empty (default) = never trust forwarded headers; c.IP() is the socket peer.
