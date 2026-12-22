@@ -98,7 +98,7 @@ curl -s http://localhost:3001/healthz
 ## 5. Create Your First Project & API Key
 
 1. Open **[http://localhost:3000](http://localhost:3000)** in your browser.
-2. Register your administrator account.
+2. Complete the **First-Run Setup Wizard** (`/setup`) to create your administrator account and initial workspace.
 3. Create a new project (e.g., `My App`).
 4. Navigate to **Project Settings → API Keys** and copy your project key (`tlk_live_...`).
 

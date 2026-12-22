@@ -106,8 +106,8 @@ async function getOrCreateUserWorkspace(user: { id: string; name: string; email:
   const orgName = `${user.name || user.email.split("@")[0]}'s Workspace`;
 
   const insertOrg = await pool.query(
-    `INSERT INTO "organization" ("id", "name", "slug", "plan", "billingProvider", "monthlyEventQuota", "createdAt")
-     VALUES ($1, $2, $3, 'starter', 'midtrans', 100000, NOW())
+    `INSERT INTO "organization" ("id", "name", "slug", "createdAt")
+     VALUES ($1, $2, $3, NOW())
      RETURNING *`,
     [orgId, orgName, slug]
   );
@@ -135,7 +135,7 @@ app.get("/api/workspace", async (c) => {
   try {
     const workspace = await getOrCreateUserWorkspace(session.user);
 
-    const [membersRes, invitesRes, usageRes] = await Promise.all([
+    const [membersRes, invitesRes] = await Promise.all([
       pool.query(
         `SELECT m."id", m."userId", m."role", m."scopeType", m."projectId", m."createdAt",
                 u."name", u."email", u."image",
@@ -156,13 +156,6 @@ app.get("/api/workspace", async (c) => {
          WHERE i."organizationId" = $1
          ORDER BY i."createdAt" DESC`,
         [workspace.id]
-      ),
-      pool.query(
-        `SELECT COUNT(*)::bigint AS total_events
-         FROM events e
-         JOIN projects p ON p.id = e.project_id
-         WHERE p.owner_user_id = $1`,
-        [session.user.id]
       ),
     ]);
 
@@ -198,10 +191,6 @@ app.get("/api/workspace", async (c) => {
         id: workspace.id,
         name: workspace.name,
         slug: workspace.slug,
-        plan: workspace.plan || "starter",
-        billingProvider: workspace.billingProvider || "midtrans",
-        monthlyEventQuota: Number(workspace.monthlyEventQuota || 100000),
-        usedEventsThisMonth: Number(usageRes.rows[0]?.total_events || 0),
         createdAt: workspace.createdAt,
       },
       members: membersRes.rows,
@@ -247,19 +236,13 @@ app.patch("/api/workspace", async (c) => {
             .toLowerCase()
             .replace(/[^a-z0-9-]+/g, "-")
         : workspace.slug;
-    const plan = ["starter", "growth", "enterprise"].includes(body.plan) ? body.plan : workspace.plan;
-    const billingProvider = ["midtrans", "stripe"].includes(body.billingProvider)
-      ? body.billingProvider
-      : workspace.billingProvider;
-    const quota =
-      plan === "enterprise" ? 10000000 : plan === "growth" ? 1000000 : 100000;
 
     const updated = await pool.query(
       `UPDATE "organization"
-       SET "name" = $1, "slug" = $2, "plan" = $3, "billingProvider" = $4, "monthlyEventQuota" = $5
-       WHERE "id" = $6
-       RETURNING *`,
-      [name, slug, plan, billingProvider, quota, workspace.id]
+       SET "name" = $1, "slug" = $2
+       WHERE "id" = $3
+       RETURNING "id", "name", "slug", "createdAt"`,
+      [name, slug, workspace.id]
     );
 
     return c.json({ workspace: updated.rows[0] });
@@ -493,379 +476,6 @@ app.delete("/api/workspace/members/:memberId", async (c) => {
   } catch (err: any) {
     console.error("[Remove Member Error]", err);
     return c.json({ error: { message: "Unable to remove team member." } }, 500);
-  }
-});
-
-// Platform Staff Management (Ops Control Plane)
-app.get("/api/ops/staff", async (c) => {
-  const session = await requireSessionUser(c);
-  if (!session) {
-    return c.json({ error: { message: "Unauthorized" } }, 401);
-  }
-  const userRecord = session.user as any;
-  if (!userRecord.isPlatformStaff) {
-    return c.json({ error: { message: "Platform staff access required." } }, 403);
-  }
-
-  try {
-    const staffRes = await pool.query(
-      `SELECT u."id", u."name", u."email", u."image", u."isPlatformStaff", u."staffRole", u."platformRoleId", u."createdAt",
-              r."name" as "roleName", r."description" as "roleDescription"
-       FROM "user" u
-       LEFT JOIN "platform_roles" r ON u."platformRoleId" = r."id"
-       WHERE u."isPlatformStaff" = TRUE
-       ORDER BY u."createdAt" ASC`
-    );
-    return c.json({ staff: staffRes.rows });
-  } catch (err: any) {
-    console.error("[Ops List Staff Error]", err);
-    return c.json({ error: { message: "Unable to list platform staff." } }, 500);
-  }
-});
-
-app.post("/api/ops/staff/grant", async (c) => {
-  const session = await requireSessionUser(c);
-  if (!session) {
-    return c.json({ error: { message: "Unauthorized" } }, 401);
-  }
-  const userRecord = session.user as any;
-  if (!userRecord.isPlatformStaff || userRecord.staffRole !== "superadmin") {
-    return c.json({ error: { message: "Superadmin role required to assign staff roles." } }, 403);
-  }
-
-  try {
-    const body = await c.req.json();
-    const email = body?.email?.toLowerCase().trim();
-    const staffRole = body?.staffRole || "support";
-    const platformRoleId = body?.platformRoleId || null;
-    if (!email) {
-      return c.json({ error: { message: "User email is required." } }, 400);
-    }
-
-    const updateRes = await pool.query(
-      `UPDATE "user"
-       SET "isPlatformStaff" = TRUE, "staffRole" = $1, "platformRoleId" = $2
-       WHERE LOWER("email") = $3
-       RETURNING "id", "name", "email", "isPlatformStaff", "staffRole", "platformRoleId"`,
-      [staffRole, platformRoleId, email]
-    );
-
-    if (updateRes.rows.length === 0) {
-      return c.json({ error: { message: `User with email ${email} not found. Ensure they have signed up first.` } }, 404);
-    }
-
-    return c.json({ granted: true, staff: updateRes.rows[0] });
-  } catch (err: any) {
-    console.error("[Ops Grant Staff Error]", err);
-    return c.json({ error: { message: "Unable to grant staff access." } }, 500);
-  }
-});
-
-app.post("/api/ops/staff/revoke", async (c) => {
-  const session = await requireSessionUser(c);
-  if (!session) {
-    return c.json({ error: { message: "Unauthorized" } }, 401);
-  }
-  const userRecord = session.user as any;
-  if (!userRecord.isPlatformStaff || userRecord.staffRole !== "superadmin") {
-    return c.json({ error: { message: "Superadmin role required to revoke staff roles." } }, 403);
-  }
-
-  try {
-    const body = await c.req.json();
-    const targetUserId = body?.userId;
-    if (!targetUserId) {
-      return c.json({ error: { message: "Target userId is required." } }, 400);
-    }
-
-    // Protect against self-revoking the last superadmin
-    if (targetUserId === session.user.id) {
-      return c.json({ error: { message: "You cannot revoke your own superadmin access." } }, 400);
-    }
-
-    await pool.query(
-      `UPDATE "user"
-       SET "isPlatformStaff" = FALSE, "staffRole" = NULL, "platformRoleId" = NULL
-       WHERE "id" = $1`,
-      [targetUserId]
-    );
-
-    return c.json({ revoked: true, userId: targetUserId });
-  } catch (err: any) {
-    console.error("[Ops Revoke Staff Error]", err);
-    return c.json({ error: { message: "Unable to revoke staff access." } }, 500);
-  }
-});
-
-// Emergency 2FA Account Recovery (Ops Superadmin / Support)
-app.post("/api/ops/users/:userId/reset-2fa", async (c) => {
-  const session = await requireSessionUser(c);
-  if (!session) {
-    return c.json({ error: { message: "Unauthorized" } }, 401);
-  }
-  const userRecord = session.user as any;
-  if (!userRecord.isPlatformStaff) {
-    return c.json({ error: { message: "Platform staff access required." } }, 403);
-  }
-
-  const targetUserId = c.req.param("userId");
-  try {
-    const body = await c.req.json().catch(() => ({}));
-    const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
-    if (!reason) {
-      return c.json({ error: { message: "A mandatory justification reason is required for emergency 2FA reset." } }, 400);
-    }
-
-    // 1. Reset user flag
-    const updateRes = await pool.query(
-      `UPDATE "user" SET "twoFactorEnabled" = FALSE, "updatedAt" = NOW() WHERE "id" = $1 RETURNING "id", "email"`,
-      [targetUserId]
-    );
-    if (updateRes.rows.length === 0) {
-      return c.json({ error: { message: "Target user not found." } }, 404);
-    }
-
-    // 2. Remove twoFactor table entries
-    await pool.query(`DELETE FROM "twoFactor" WHERE "userId" = $1`, [targetUserId]);
-
-    // 3. Log into platform_audit_logs
-    const ipAddress = c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "127.0.0.1";
-    const userAgent = c.req.header("user-agent") || "unknown";
-    const auditDetails = JSON.stringify({
-      message: `Emergency 2FA Reset performed for user ${updateRes.rows[0].email}`,
-      targetEmail: updateRes.rows[0].email,
-      reason,
-    });
-    await pool.query(
-      `INSERT INTO platform_audit_logs (actor_id, actor_email, action, target_type, target_id, details, ip_address, user_agent, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, NOW())`,
-      [
-        session.user.id,
-        session.user.email,
-        "EMERGENCY_2FA_RESET",
-        "user",
-        targetUserId,
-        auditDetails,
-        ipAddress,
-        userAgent,
-      ]
-    );
-
-    return c.json({
-      status: "ok",
-      userId: targetUserId,
-      twoFactorReset: true,
-      message: "Two-factor authentication successfully deactivated for user.",
-    });
-  } catch (err: any) {
-    console.error("[Ops Emergency 2FA Reset Error]", err);
-    return c.json({ error: { message: "Failed to reset two-factor authentication." } }, 500);
-  }
-});
-
-// Live Tenant Impersonation (Ops Platform Staff)
-app.post("/api/ops/impersonate", async (c) => {
-  const session = await requireSessionUser(c);
-  if (!session) {
-    return c.json({ error: { message: "Unauthorized" } }, 401);
-  }
-  const userRecord = session.user as any;
-  if (!userRecord.isPlatformStaff) {
-    return c.json({ error: { message: "Platform staff access required." } }, 403);
-  }
-
-  try {
-    const body = await c.req.json().catch(() => ({}));
-    const targetUserId = body?.userId;
-    if (!targetUserId) {
-      return c.json({ error: { message: "Target userId is required for impersonation." } }, 400);
-    }
-
-    const targetUserRes = await pool.query(`SELECT "id", "name", "email", "role", "isPlatformStaff" FROM "user" WHERE "id" = $1`, [targetUserId]);
-    if (targetUserRes.rows.length === 0) {
-      return c.json({ error: { message: "Target user not found." } }, 404);
-    }
-    const targetUser = targetUserRes.rows[0];
-
-    // Log into platform_audit_logs
-    const ipAddress = c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "127.0.0.1";
-    const userAgent = c.req.header("user-agent") || "unknown";
-    const auditDetails = JSON.stringify({
-      message: `Staff ${session.user.email} initiated impersonation of ${targetUser.email}`,
-      targetEmail: targetUser.email,
-      actorEmail: session.user.email,
-    });
-    await pool.query(
-      `INSERT INTO platform_audit_logs (actor_id, actor_email, action, target_type, target_id, details, ip_address, user_agent, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, NOW())`,
-      [
-        session.user.id,
-        session.user.email,
-        "USER_IMPERSONATION_STARTED",
-        "user",
-        targetUserId,
-        auditDetails,
-        ipAddress,
-        userAgent,
-      ]
-    );
-
-    return c.json({
-      status: "ok",
-      impersonating: true,
-      targetUser: {
-        id: targetUser.id,
-        name: targetUser.name,
-        email: targetUser.email,
-      },
-      actor: {
-        id: session.user.id,
-        email: session.user.email,
-      },
-    });
-  } catch (err: any) {
-    console.error("[Ops Impersonation Error]", err);
-    return c.json({ error: { message: "Failed to initiate user impersonation." } }, 500);
-  }
-});
-
-app.post("/api/ops/stop-impersonating", async (c) => {
-  const session = await requireSessionUser(c);
-  if (!session) {
-    return c.json({ error: { message: "Unauthorized" } }, 401);
-  }
-  const userRecord = session.user as any;
-  if (!userRecord.isPlatformStaff) {
-    return c.json({ error: { message: "Platform staff access required." } }, 403);
-  }
-
-  try {
-    const body = await c.req.json().catch(() => ({}));
-    const targetUserId = body?.targetUserId || session.user.id;
-
-    // Log stop impersonation
-    const ipAddress = c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "127.0.0.1";
-    const userAgent = c.req.header("user-agent") || "unknown";
-    const auditDetails = JSON.stringify({
-      message: `Staff ${session.user.email} stopped impersonation`,
-      actorEmail: session.user.email,
-    });
-    await pool.query(
-      `INSERT INTO platform_audit_logs (actor_id, actor_email, action, target_type, target_id, details, ip_address, user_agent, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, NOW())`,
-      [
-        session.user.id,
-        session.user.email,
-        "USER_IMPERSONATION_ENDED",
-        "user",
-        targetUserId,
-        auditDetails,
-        ipAddress,
-        userAgent,
-      ]
-    );
-
-    return c.json({
-      status: "ok",
-      stopped: true,
-      message: "Impersonation session concluded.",
-    });
-  } catch (err: any) {
-    console.error("[Ops Stop Impersonation Error]", err);
-    return c.json({ error: { message: "Failed to conclude user impersonation." } }, 500);
-  }
-});
-
-// Platform Roles & Granular Permissions CRUD (Superadmin only)
-app.get("/api/ops/roles", async (c) => {
-  const session = await requireSessionUser(c);
-  if (!session) {
-    return c.json({ error: { message: "Unauthorized" } }, 401);
-  }
-  const userRecord = session.user as any;
-  if (!userRecord.isPlatformStaff) {
-    return c.json({ error: { message: "Platform staff access required." } }, 403);
-  }
-
-  try {
-    const roles = await roleRepo.listPlatformRoles();
-    return c.json({ roles });
-  } catch (err: any) {
-    console.error("[Ops List Roles Error]", err);
-    return c.json({ error: { message: "Unable to list platform roles." } }, 500);
-  }
-});
-
-app.post("/api/ops/roles", async (c) => {
-  const session = await requireSessionUser(c);
-  if (!session) {
-    return c.json({ error: { message: "Unauthorized" } }, 401);
-  }
-  const userRecord = session.user as any;
-  if (!userRecord.isPlatformStaff || userRecord.staffRole !== "superadmin") {
-    return c.json({ error: { message: "Superadmin role required to create custom roles." } }, 403);
-  }
-
-  try {
-    const body = await c.req.json();
-    const name = (body?.name || "").trim().toLowerCase();
-    const description = (body?.description || "").trim();
-    const permissions: Array<{ resource: string; action: string }> = Array.isArray(body?.permissions) ? body.permissions : [];
-
-    if (!name) {
-      return c.json({ error: { message: "Role name is required." } }, 400);
-    }
-
-    const created = await roleRepo.createPlatformRole(name, description, permissions);
-    return c.json({ created: true, role: created });
-  } catch (err: any) {
-    console.error("[Ops Create Role Error]", err);
-    return c.json({ error: { message: err?.message || "Unable to create custom platform role." } }, 500);
-  }
-});
-
-app.patch("/api/ops/roles/:roleId", async (c) => {
-  const session = await requireSessionUser(c);
-  if (!session) {
-    return c.json({ error: { message: "Unauthorized" } }, 401);
-  }
-  const userRecord = session.user as any;
-  if (!userRecord.isPlatformStaff || userRecord.staffRole !== "superadmin") {
-    return c.json({ error: { message: "Superadmin role required to edit custom roles." } }, 403);
-  }
-
-  const roleId = c.req.param("roleId");
-  try {
-    const body = await c.req.json();
-    const name = body?.name ? body.name.trim().toLowerCase() : undefined;
-    const description = typeof body?.description === "string" ? body.description.trim() : undefined;
-    const permissions: Array<{ resource: string; action: string }> | undefined = Array.isArray(body?.permissions) ? body.permissions : undefined;
-
-    await roleRepo.updatePlatformRole(roleId, name, description, permissions);
-    return c.json({ updated: true, id: roleId });
-  } catch (err: any) {
-    console.error("[Ops Update Role Error]", err);
-    return c.json({ error: { message: err?.message || "Unable to update platform role." } }, 500);
-  }
-});
-
-app.delete("/api/ops/roles/:roleId", async (c) => {
-  const session = await requireSessionUser(c);
-  if (!session) {
-    return c.json({ error: { message: "Unauthorized" } }, 401);
-  }
-  const userRecord = session.user as any;
-  if (!userRecord.isPlatformStaff || userRecord.staffRole !== "superadmin") {
-    return c.json({ error: { message: "Superadmin role required to delete custom roles." } }, 403);
-  }
-
-  const roleId = c.req.param("roleId");
-  try {
-    await roleRepo.deletePlatformRole(roleId);
-    return c.json({ deleted: true, id: roleId });
-  } catch (err: any) {
-    console.error("[Ops Delete Role Error]", err);
-    return c.json({ error: { message: err?.message || "Unable to delete platform role." } }, 500);
   }
 });
 
@@ -1167,8 +777,7 @@ app.post("/internal/session/introspect", async (c) => {
             "api_keys:create", "api_keys:read", "api_keys:update", "api_keys:delete",
             "webhooks:create", "webhooks:read", "webhooks:update", "webhooks:delete",
             "alerts:create", "alerts:read", "alerts:update", "alerts:delete",
-            "members:create", "members:read", "members:update",
-            "billing:read"
+            "members:create", "members:read", "members:update"
           ];
         } else if (mem.role === "member") {
           organizationPermissions = [

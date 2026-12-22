@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, boolean, bigint, uuid, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean, uuid, integer } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -79,9 +79,6 @@ export const organization = pgTable("organization", {
   logo: text("logo"),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
   metadata: text("metadata"),
-  plan: text("plan").notNull().default("starter"),
-  billingProvider: text("billingProvider").notNull().default("midtrans"),
-  monthlyEventQuota: bigint("monthlyEventQuota", { mode: "number" }).notNull().default(100000),
 });
 
 export const member = pgTable("member", {

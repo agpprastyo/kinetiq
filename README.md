@@ -96,7 +96,7 @@ kinetiq doctor
 # or: make status
 ```
 
-Once running, open **[http://localhost:3000](http://localhost:3000)** in your browser, register your administrator account, and create your first project.
+Once running, open **[http://localhost:3000](http://localhost:3000)** in your browser to complete the **First-Run Setup Wizard** (`/setup`), create your administrator account & workspace, and create your first project.
 
 | Service | URL | Default Purpose |
 | --- | --- | --- |

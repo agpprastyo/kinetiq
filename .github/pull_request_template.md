@@ -28,7 +28,7 @@ Sesuai standar TDD (*Red-Green Loop*), verifikasi berikut telah dijalankan:
 
 ## 🔍 Observability & Traceability Checklist
 - [ ] Log menggunakan structured logger (`log/slog`) dengan `trace_id` & `request_id`.
-- [ ] **Security**: Tidak ada password, Better Auth token/cookie, atau raw API key (`ktq_...`) yang tercatat di log.
+- [ ] **Security**: Tidak ada password, Better Auth token/cookie, atau raw API key (`tlk_live_...`) yang tercatat di log.
 - [ ] Error response mengikuti format standar: `{"success": false, "error": {...}}`.
 
 ## 🚀 Deployment / Migration Notes (Ops)
