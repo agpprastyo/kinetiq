@@ -148,6 +148,9 @@ func SetupWithContainer(c *Container) *fiber.App {
 	}
 	app.Get("/metrics", observability.MetricsHandler(token))
 
+	// Public drop-in browser tracker script
+	app.Get("/kinetiq.js", serveKinetiqScript)
+
 	api := app.Group("/api/v1")
 	// Public ingestion endpoint authenticated by Project API Key
 	api.Post("/ingest", c.IngestionHandler.IngestEvents)
