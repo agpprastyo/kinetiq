@@ -48,7 +48,7 @@ const kinetiq = new KinetiqClient({
 kinetiq.track("page_view", {
   distinct_id: "usr_100",
   path: "/pricing",
-  plan: "growth"
+  referrer: "direct"
 });`,
     curl: `curl -X POST ${ingestEndpoint} \\
   -H "Authorization: Bearer ${key}" \\
