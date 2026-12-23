@@ -16,6 +16,7 @@ import (
 	db "kinetiq/db/sqlc"
 	"kinetiq/internal/alerting"
 	"kinetiq/internal/analytics"
+	"kinetiq/internal/annotation"
 	"kinetiq/internal/auth"
 	"kinetiq/internal/backup"
 	"kinetiq/internal/compliance"
@@ -53,6 +54,8 @@ type Container struct {
 	PersonHandler       *person.Handler
 	AnalyticsService    analytics.Service
 	AnalyticsHandler    *analytics.Handler
+	AnnotationRepo      annotation.Repository
+	AnnotationHandler   *annotation.Handler
 	LiveHandler         *live.Handler
 	ExportHandler       *export.Handler
 	AlertingRepo        alerting.Repository
@@ -189,6 +192,9 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	retentionService := retention.NewRetentionService(dbRouter.Writer(), logger)
 	retentionHandler := retention.NewHandler(retentionService, projectAccess, logger)
 
+	annotationRepo := annotation.NewSQLRepository(dbRouter.Writer())
+	annotationHandler := annotation.NewHandler(annotationRepo, projectAccess, authClient, keyValidator, logger)
+
 	backupDir := os.Getenv("KINETIQ_BACKUP_DIR")
 	backupService := backup.NewService(backupDir, cfg.DatabaseURL)
 	backupHandler := backup.NewHandler(backupService)
@@ -226,6 +232,8 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		PersonHandler:       personHandler,
 		AnalyticsService:    cachedAnalyticsService,
 		AnalyticsHandler:    analyticsHandler,
+		AnnotationRepo:      annotationRepo,
+		AnnotationHandler:   annotationHandler,
 		LiveHandler:         liveHandler,
 		ExportHandler:       exportHandler,
 		AlertingRepo:        alertingRepo,

@@ -156,6 +156,10 @@ func SetupWithContainer(c *Container) *fiber.App {
 	api.Post("/ingest", c.IngestionHandler.IngestEvents)
 	api.Post("/identify", c.PersonHandler.Identify)
 	api.Post("/alias", c.PersonHandler.Alias)
+	if c.AnnotationHandler != nil {
+		// Supports either Project API Key (for CI/CD) or dashboard session cookie
+		api.Post("/projects/:projectID/annotations", c.AnnotationHandler.CreateAnnotation)
+	}
 
 	// Protected browser session endpoints
 	protected := api.Group("", auth.SessionMiddleware(c.AuthClient))
@@ -193,6 +197,9 @@ func SetupWithContainer(c *Container) *fiber.App {
 	protected.Get("/projects/:projectID/catalog/property-values", qt, c.AnalyticsHandler.ListPropertyValues)
 	protected.Get("/projects/:projectID/analytics/users", qt, c.AnalyticsHandler.ListUsers)
 	protected.Get("/projects/:projectID/analytics/users/:distinctId/timeline", qt, c.AnalyticsHandler.GetUserTimeline)
+	if c.AnnotationHandler != nil {
+		protected.Get("/projects/:projectID/annotations", c.AnnotationHandler.ListAnnotations)
+	}
 
 	// Real-time live SSE stream
 	protected.Get("/projects/:projectID/live", c.LiveHandler.StreamLiveEvents)
