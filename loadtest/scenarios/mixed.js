@@ -5,7 +5,11 @@ import { Counter, Rate, Trend } from 'k6/metrics';
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const PROJECT_ID = __ENV.PROJECT_ID || '';
 const API_KEY = __ENV.API_KEY || '';
-const COOKIE = __ENV.COOKIE || 'user1_session_seed_k6';
+const COOKIE = __ENV.SESSION_COOKIE || __ENV.COOKIE || '';
+
+if (!COOKIE) {
+  throw new Error('SESSION_COOKIE (or COOKIE) environment variable is required for mixed load tests. Pass a valid Better Auth session cookie.');
+}
 
 const ingestLatency = new Trend('mixed_ingest_latency_ms', true);
 const analyticsLatency = new Trend('mixed_analytics_latency_ms', true);
