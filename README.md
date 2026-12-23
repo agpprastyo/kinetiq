@@ -104,7 +104,7 @@ Once running, open **[http://localhost:3000](http://localhost:3000)** in your br
 | **Ingestion API** | [http://localhost:8080](http://localhost:8080) | High-speed event telemetry endpoint |
 | **Auth Service** | [http://localhost:3001](http://localhost:3001) | User sessions and authentication sidecar |
 
-👉 See the full **[Self-Hosted Quickstart Guide](docs/quickstart.md)** for production `.env` secrets, first event walkthrough, and troubleshooting.
+👉 See the full **[Self-Hosted Quickstart Guide](docs/quickstart.md)** for production `.env` secrets, first event walkthrough, and troubleshooting, or **[PaaS Deployment Templates](deploy/paas/README.md)** for **Coolify, Dokploy, Railway, and Fly.io**.
 
 ---
 
@@ -154,6 +154,7 @@ kinetiq.identify("user_10293", {
 ## 📚 Documentation
 
 - **[Self-Hosted Quickstart](docs/quickstart.md)** — Clone, `.env` setup, Docker Compose, `kinetiq doctor`, first event, and `kinetiq import` (PostHog / Mixpanel migration).
+- **[PaaS & One-Click Deploy](deploy/paas/README.md)** — Ready-to-use templates for **Coolify**, **Dokploy**, **Railway**, and **Fly.io**.
 - **[SDK & Ingestion API](docs/sdk.md)** — `@agpprastyo/kinetiq-sdk` usage and `POST /api/v1/ingest` reference.
 - **[Backup & Restore](docs/operations/backup-restore.md)** — Automated PostgreSQL backups (`scripts/backup-postgres.sh`) and point-in-time restore (`scripts/restore-postgres.sh`).
 - **[Upgrade Guide](docs/operations/upgrade.md)** — Zero-data-loss container upgrades and automatic migrations.
