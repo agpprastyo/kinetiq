@@ -57,6 +57,7 @@ type Config struct {
 	IngestionMaxPropertyBytes int64  `env:"INGESTION_MAX_PROPERTY_BYTES" envDefault:"16384"`
 	QueueMaxRetries           int    `env:"QUEUE_MAX_RETRIES" envDefault:"5"`
 	IngestAlias               string `env:"KINETIQ_INGEST_ALIAS" envDefault:""`
+	WithWorker                bool   `env:"KINETIQ_WITH_WORKER" envDefault:"false"`
 
 	LogLevel string `env:"LOG_LEVEL" envDefault:"debug"`
 
@@ -146,6 +147,7 @@ func (c *Config) LogSafeConfig(logger *slog.Logger) {
 		slog.Int64("max_body_bytes", c.IngestionMaxBodyBytes),
 		slog.Int("max_batch_size", c.IngestionMaxBatchSize),
 		slog.String("ingest_alias", c.NormalizedIngestAlias()),
+		slog.Bool("with_worker", c.WithWorker),
 		slog.Int("db_max_open_conns", c.DBMaxOpenConns),
 		slog.Int("db_max_idle_conns", c.DBMaxIdleConns),
 		slog.Int64("db_slow_query_threshold_ms", c.DBSlowQueryThresholdMs),
