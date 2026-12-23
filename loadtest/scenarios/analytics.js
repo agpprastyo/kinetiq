@@ -4,8 +4,12 @@ import { Counter, Rate, Trend } from 'k6/metrics';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const PROJECT_ID = __ENV.PROJECT_ID || '';
-const COOKIE = __ENV.COOKIE || 'user1_session_seed_k6';
+const COOKIE = __ENV.SESSION_COOKIE || __ENV.COOKIE || '';
 const MODE = __ENV.MODE || 'warm'; // 'warm' or 'cold'
+
+if (!COOKIE) {
+  throw new Error('SESSION_COOKIE (or COOKIE) environment variable is required for analytics load tests. Pass a valid Better Auth session cookie.');
+}
 
 if (!PROJECT_ID) {
   console.warn('PROJECT_ID environment variable is not set. Requests may fail with 404.');

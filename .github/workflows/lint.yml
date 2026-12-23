@@ -72,6 +72,10 @@ jobs:
           working-directory: apps/api
           args: --config=../../.golangci.yml
 
+      - name: Run oxlint (Web)
+        if: steps.filter.outputs.has_code_changes == 'true'
+        run: (cd apps/web && bun run lint)
+
       - name: Run Linters & Typecheck
         if: steps.filter.outputs.has_code_changes == 'true'
         run: make lint
