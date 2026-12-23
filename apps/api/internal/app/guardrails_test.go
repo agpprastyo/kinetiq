@@ -19,7 +19,7 @@ import (
 // that call `return response.Error(...)` (which evaluates to nil in Fiber) being called in
 // `if err := helper(...); err != nil` or `err := helper(...)` instead of `return helper(...)`.
 func TestNoResponseErrorMisuseInHelpers(t *testing.T) {
-	internalRoot := filepath.Join("..")
+	internalRoot := filepath.Clean("..")
 	fset := token.NewFileSet()
 
 	// Step 1: Collect functions per package dir that return a single `error` and contain `return response.Error(...)`.

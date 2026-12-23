@@ -44,58 +44,6 @@ func (imp *Importer) ImportStream(ctx context.Context, source string, r io.Reade
 
 	var batch []StandardEvent
 
-	flushBatch := func() error {
-		if len(batch) == 0 {
-			return nil
-		}
-
-		if opts.DryRun || imp.pool == nil {
-			stats.Imported += int64(len(batch))
-			batch = batch[:0]
-			return nil
-		}
-
-		// Insert batch into PostgreSQL with ON CONFLICT DO NOTHING
-		b := &pgx.Batch{}
-		for _, evt := range batch {
-			propsJSON, err := json.Marshal(evt.Properties)
-			if err != nil {
-				propsJSON = []byte("{}")
-			}
-			query := `
-				INSERT INTO events (
-					project_id, event_id, event_name, occurred_at, received_at, distinct_id, properties
-				) VALUES (
-					$1, $2, $3, $4, NOW(), $5, $6
-				) ON CONFLICT (project_id, event_id) DO NOTHING;
-			`
-			var did *string
-			if evt.DistinctID != "" {
-				did = &evt.DistinctID
-			}
-			b.Queue(query, opts.ProjectID, evt.EventID, evt.EventName, evt.OccurredAt, did, propsJSON)
-		}
-
-		br := imp.pool.SendBatch(ctx, b)
-		defer func() {
-			_ = br.Close()
-		}()
-
-		for i := 0; i < len(batch); i++ {
-			cmdTag, err := br.Exec()
-			if err != nil {
-				stats.ErrorCount++
-			} else if cmdTag.RowsAffected() > 0 {
-				stats.Imported++
-			} else {
-				stats.Skipped++ // deduplicated
-			}
-		}
-
-		batch = batch[:0]
-		return nil
-	}
-
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" {
@@ -106,15 +54,7 @@ func (imp *Importer) ImportStream(ctx context.Context, source string, r io.Reade
 			progressFn(stats.TotalRead)
 		}
 
-		var evt *StandardEvent
-		var err error
-
-		if source == "posthog" {
-			evt, err = ParsePostHog([]byte(line))
-		} else {
-			evt, err = ParseMixpanel([]byte(line))
-		}
-
+		evt, err := parseImportLine(source, line)
 		if err != nil {
 			stats.ErrorCount++
 			continue
@@ -122,9 +62,8 @@ func (imp *Importer) ImportStream(ctx context.Context, source string, r io.Reade
 
 		batch = append(batch, *evt)
 		if len(batch) >= opts.BatchSize {
-			if err := flushBatch(); err != nil {
-				return nil, err
-			}
+			imp.flushBatch(ctx, opts, stats, batch)
+			batch = batch[:0]
 		}
 	}
 
@@ -132,9 +71,7 @@ func (imp *Importer) ImportStream(ctx context.Context, source string, r io.Reade
 		return nil, fmt.Errorf("scanner error during import: %w", err)
 	}
 
-	if err := flushBatch(); err != nil {
-		return nil, err
-	}
+	imp.flushBatch(ctx, opts, stats, batch)
 
 	if progressFn != nil {
 		progressFn(stats.TotalRead)
@@ -142,6 +79,62 @@ func (imp *Importer) ImportStream(ctx context.Context, source string, r io.Reade
 
 	stats.DurationMs = time.Since(start).Milliseconds()
 	return stats, nil
+}
+
+func parseImportLine(source, line string) (*StandardEvent, error) {
+	if source == "posthog" {
+		return ParsePostHog([]byte(line))
+	}
+	return ParseMixpanel([]byte(line))
+}
+
+func (imp *Importer) flushBatch(ctx context.Context, opts ImportOptions, stats *ImportStats, batch []StandardEvent) {
+	if len(batch) == 0 {
+		return
+	}
+
+	if opts.DryRun || imp.pool == nil {
+		stats.Imported += int64(len(batch))
+		return
+	}
+
+	// Insert batch into PostgreSQL with ON CONFLICT DO NOTHING
+	b := &pgx.Batch{}
+	for _, evt := range batch {
+		propsJSON, err := json.Marshal(evt.Properties)
+		if err != nil {
+			propsJSON = []byte("{}")
+		}
+		query := `
+			INSERT INTO events (
+				project_id, event_id, event_name, occurred_at, received_at, distinct_id, properties
+			) VALUES (
+				$1, $2, $3, $4, NOW(), $5, $6
+			) ON CONFLICT (project_id, event_id) DO NOTHING;
+		`
+		var did *string
+		if evt.DistinctID != "" {
+			did = &evt.DistinctID
+		}
+		b.Queue(query, opts.ProjectID, evt.EventID, evt.EventName, evt.OccurredAt, did, propsJSON)
+	}
+
+	br := imp.pool.SendBatch(ctx, b)
+	defer func() {
+		_ = br.Close()
+	}()
+
+	for i := 0; i < len(batch); i++ {
+		cmdTag, err := br.Exec()
+		switch {
+		case err != nil:
+			stats.ErrorCount++
+		case cmdTag.RowsAffected() > 0:
+			stats.Imported++
+		default:
+			stats.Skipped++ // deduplicated
+		}
+	}
 }
 
 // NormalizeProjectID parses a string or generates a default UUID if empty (for dry-run)

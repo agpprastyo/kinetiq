@@ -129,8 +129,15 @@ func runImport(source, filePath string, args []string) {
 		fmt.Printf("Error opening file: %v\n", err)
 		os.Exit(1)
 	}
-	defer f.Close()
+	err = execImport(source, filePath, projectID, dryRun, f)
+	_ = f.Close()
+	if err != nil {
+		fmt.Printf("\n%v\n", err)
+		os.Exit(1)
+	}
+}
 
+func execImport(source, filePath string, projectID uuid.UUID, dryRun bool, f io.Reader) error {
 	var pool *pgxpool.Pool
 	ctx := context.Background()
 
@@ -138,8 +145,7 @@ func runImport(source, filePath string, args []string) {
 		dbURL := requireDatabaseURL()
 		p, err := pgxpool.New(ctx, dbURL)
 		if err != nil {
-			fmt.Printf("Database connection failed: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("database connection failed: %w", err)
 		}
 		defer p.Close()
 		pool = p
@@ -155,10 +161,8 @@ func runImport(source, filePath string, args []string) {
 	}, func(read int64) {
 		fmt.Printf("\rProcessed: %d lines...", read)
 	})
-
 	if err != nil {
-		fmt.Printf("\nImport failed: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("import failed: %w", err)
 	}
 
 	fmt.Printf("\n--- Import Summary ---\n")
@@ -169,70 +173,87 @@ func runImport(source, filePath string, args []string) {
 	fmt.Printf("Errors:      %d\n", stats.ErrorCount)
 	fmt.Printf("Dry-Run:     %v\n", stats.DryRun)
 	fmt.Printf("Duration:    %d ms\n", stats.DurationMs)
+	return nil
+}
+
+func parseProjectIDFlag(args []string) uuid.UUID {
+	for i := 0; i < len(args); i++ {
+		if (args[i] == "--project-id" || args[i] == "-p") && i+1 < len(args) {
+			if parsed, err := uuid.Parse(args[i+1]); err == nil {
+				return parsed
+			}
+		}
+	}
+	return uuid.Nil
 }
 
 func runRetention(action string, args []string) {
-	ctx := context.Background()
-	var projectID uuid.UUID
-	for i := 0; i < len(args); i++ {
-		if (args[i] == "--project-id" || args[i] == "-p") && i+1 < len(args) {
-			parsed, err := uuid.Parse(args[i+1])
-			if err == nil {
-				projectID = parsed
-			}
-			i++
-		}
-	}
-
-	dbURL := requireDatabaseURL()
-	pool, err := pgxpool.New(ctx, dbURL)
-	if err != nil {
-		fmt.Printf("Database connection failed: %v\n", err)
+	if err := execRetention(action, parseProjectIDFlag(args)); err != nil {
+		fmt.Println(err)
 		os.Exit(1)
+	}
+}
+
+func execRetention(action string, projectID uuid.UUID) error {
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, requireDatabaseURL())
+	if err != nil {
+		return fmt.Errorf("database connection failed: %w", err)
 	}
 	defer pool.Close()
 
 	svc := retention.NewRetentionService(pool, nil)
-
 	switch action {
 	case "preview":
-		if projectID == uuid.Nil {
-			fmt.Println("Error: --project-id <uuid> is required for retention preview")
-			os.Exit(1)
-		}
-		res, err := svc.Preview(ctx, projectID)
-		if err != nil {
-			fmt.Printf("Preview error: %v\n", err)
-			os.Exit(1)
-		}
-		fmt.Printf("Project %s: %s\n", projectID, res.Message)
-		fmt.Printf("Eligible rows: %d\n", res.AffectedEvents)
+		return runRetentionPreview(ctx, svc, projectID)
 	case "run":
-		if projectID != uuid.Nil {
-			res, err := svc.Purge(ctx, projectID)
-			if err != nil {
-				fmt.Printf("Purge error: %v\n", err)
-				os.Exit(1)
-			}
-			fmt.Printf("Purged %d expired events in %d ms for project %s\n", res.DeletedEvents, res.DurationMs, projectID)
-		} else {
-			results, err := svc.SweepAll(ctx)
-			if err != nil {
-				fmt.Printf("Sweep error: %v\n", err)
-				os.Exit(1)
-			}
-			fmt.Printf("Retention sweep completed across %d projects\n", len(results))
-			for _, r := range results {
-				fmt.Printf("  Project %s: %d events purged in %d ms\n", r.ProjectID, r.DeletedEvents, r.DurationMs)
-			}
-		}
+		return runRetentionPurge(ctx, svc, projectID)
 	default:
-		fmt.Printf("Unknown retention action: %s\n", action)
+		return fmt.Errorf("unknown retention action: %s", action)
+	}
+}
+
+func runRetentionPreview(ctx context.Context, svc retention.Service, projectID uuid.UUID) error {
+	if projectID == uuid.Nil {
+		return fmt.Errorf("error: --project-id <uuid> is required for retention preview")
+	}
+	res, err := svc.Preview(ctx, projectID)
+	if err != nil {
+		return fmt.Errorf("preview error: %w", err)
+	}
+	fmt.Printf("Project %s: %s\n", projectID, res.Message)
+	fmt.Printf("Eligible rows: %d\n", res.AffectedEvents)
+	return nil
+}
+
+func runRetentionPurge(ctx context.Context, svc retention.Service, projectID uuid.UUID) error {
+	if projectID != uuid.Nil {
+		res, err := svc.Purge(ctx, projectID)
+		if err != nil {
+			return fmt.Errorf("purge error: %w", err)
+		}
+		fmt.Printf("Purged %d expired events in %d ms for project %s\n", res.DeletedEvents, res.DurationMs, projectID)
+		return nil
+	}
+	results, err := svc.SweepAll(ctx)
+	if err != nil {
+		return fmt.Errorf("sweep error: %w", err)
+	}
+	fmt.Printf("Retention sweep completed across %d projects\n", len(results))
+	for _, r := range results {
+		fmt.Printf("  Project %s: %d events purged in %d ms\n", r.ProjectID, r.DeletedEvents, r.DurationMs)
+	}
+	return nil
+}
+
+func runVacuum(args []string) {
+	if err := execVacuum(args); err != nil {
+		fmt.Println(err)
 		os.Exit(1)
 	}
 }
 
-func runVacuum(args []string) {
+func execVacuum(args []string) error {
 	ctx := context.Background()
 	analyze := false
 	for _, arg := range args {
@@ -241,11 +262,9 @@ func runVacuum(args []string) {
 		}
 	}
 
-	dbURL := requireDatabaseURL()
-	pool, err := pgxpool.New(ctx, dbURL)
+	pool, err := pgxpool.New(ctx, requireDatabaseURL())
 	if err != nil {
-		fmt.Printf("Database connection failed: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("database connection failed: %w", err)
 	}
 	defer pool.Close()
 
@@ -257,10 +276,10 @@ func runVacuum(args []string) {
 	fmt.Printf("Running storage optimization: %s ...\n", query)
 	start := time.Now()
 	if _, err := pool.Exec(ctx, query); err != nil {
-		fmt.Printf("Vacuum failed: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("vacuum failed: %w", err)
 	}
 	fmt.Printf("Storage optimization completed successfully in %d ms\n", time.Since(start).Milliseconds())
+	return nil
 }
 
 func legacyBackup() {

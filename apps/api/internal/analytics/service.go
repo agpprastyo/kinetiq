@@ -174,65 +174,7 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 
 	// 2. Query return event periods per cohort
 	for _, m := range metaList {
-		periods := make([]RetentionPeriod, maxPeriods)
-		for p := 0; p < maxPeriods; p++ {
-			periods[p] = RetentionPeriod{
-				Period:     p,
-				Count:      0,
-				Percentage: 0.0,
-			}
-		}
-
-		if m.totalUsers > 0 {
-			periods[0].Count = m.totalUsers
-			periods[0].Percentage = 100.0
-
-			periodQuery := fmt.Sprintf(`
-				WITH initial_cohort AS (
-					SELECT 
-						person_key,
-						date_trunc('%s', MIN(occurred_at) AT TIME ZONE '%s')::date AS cohort_date
-					FROM resolved_events e
-					WHERE project_id = $1 
-					  AND event_name = $2
-					  AND occurred_at >= $3 
-					  AND occurred_at <= $4
-					  AND %s
-					GROUP BY person_key
-					HAVING date_trunc('%s', MIN(occurred_at) AT TIME ZONE '%s')::date = $5
-				),
-				activity AS (
-					SELECT 
-						e.person_key,
-						FLOOR(EXTRACT(EPOCH FROM (date_trunc('%s', e.occurred_at AT TIME ZONE '%s') - c.cohort_date)) / %d)::int AS period
-					FROM resolved_events e
-					JOIN initial_cohort c ON c.person_key = e.person_key
-					WHERE e.project_id = $1 
-					  AND e.event_name = $6
-					  AND e.occurred_at >= (c.cohort_date::timestamp AT TIME ZONE '%s')
-					  AND %s
-				)
-				SELECT period, COUNT(DISTINCT person_key)
-				FROM activity
-				WHERE period > 0 AND period < %d
-				GROUP BY period
-				ORDER BY period ASC;
-			`, dateTrunc, tz, periodFilter, dateTrunc, tz, dateTrunc, tz, map[string]int{"day": 86400, "week": 604800}[granularity], tz, periodFilter, maxPeriods)
-
-			pRows, err := s.pool.Query(ctx, periodQuery, append([]any{projectID, firstEvent, from, to, m.date, returnEvent}, periodArgs...)...)
-			if err == nil {
-				for pRows.Next() {
-					var pIdx int
-					var pCount int64
-					if err := pRows.Scan(&pIdx, &pCount); err == nil && pIdx < maxPeriods {
-						periods[pIdx].Count = pCount
-						periods[pIdx].Percentage = math.Round((float64(pCount)/float64(m.totalUsers))*10000.0) / 100.0
-					}
-				}
-				pRows.Close()
-			}
-		}
-
+		periods := s.queryCohortPeriods(ctx, projectID, firstEvent, returnEvent, from, to, m.date, m.totalUsers, granularity, dateTrunc, tz, maxPeriods, periodFilter, periodArgs)
 		cohortResults = append(cohortResults, CohortItem{
 			CohortDate: m.date.Format("2006-01-02"),
 			TotalUsers: m.totalUsers,
@@ -248,6 +190,81 @@ func (s *AnalyticsService) GetRetention(ctx context.Context, projectID uuid.UUID
 		To:          to.UTC().Format(time.RFC3339),
 		Cohorts:     cohortResults,
 	}, nil
+}
+
+func (s *AnalyticsService) queryCohortPeriods(
+	ctx context.Context,
+	projectID uuid.UUID,
+	firstEvent, returnEvent string,
+	from, to, cohortDate time.Time,
+	totalUsers int64,
+	granularity, dateTrunc, tz string,
+	maxPeriods int,
+	periodFilter string,
+	periodArgs []any,
+) []RetentionPeriod {
+	periods := make([]RetentionPeriod, maxPeriods)
+	for p := 0; p < maxPeriods; p++ {
+		periods[p] = RetentionPeriod{
+			Period:     p,
+			Count:      0,
+			Percentage: 0.0,
+		}
+	}
+	if totalUsers <= 0 {
+		return periods
+	}
+
+	periods[0].Count = totalUsers
+	periods[0].Percentage = 100.0
+
+	periodQuery := fmt.Sprintf(`
+		WITH initial_cohort AS (
+			SELECT 
+				person_key,
+				date_trunc('%s', MIN(occurred_at) AT TIME ZONE '%s')::date AS cohort_date
+			FROM resolved_events e
+			WHERE project_id = $1 
+			  AND event_name = $2
+			  AND occurred_at >= $3 
+			  AND occurred_at <= $4
+			  AND %s
+			GROUP BY person_key
+			HAVING date_trunc('%s', MIN(occurred_at) AT TIME ZONE '%s')::date = $5
+		),
+		activity AS (
+			SELECT 
+				e.person_key,
+				FLOOR(EXTRACT(EPOCH FROM (date_trunc('%s', e.occurred_at AT TIME ZONE '%s') - c.cohort_date)) / %d)::int AS period
+			FROM resolved_events e
+			JOIN initial_cohort c ON c.person_key = e.person_key
+			WHERE e.project_id = $1 
+			  AND e.event_name = $6
+			  AND e.occurred_at >= (c.cohort_date::timestamp AT TIME ZONE '%s')
+			  AND %s
+		)
+		SELECT period, COUNT(DISTINCT person_key)
+		FROM activity
+		WHERE period > 0 AND period < %d
+		GROUP BY period
+		ORDER BY period ASC;
+	`, dateTrunc, tz, periodFilter, dateTrunc, tz, dateTrunc, tz, map[string]int{"day": 86400, "week": 604800}[granularity], tz, periodFilter, maxPeriods)
+
+	pRows, err := s.pool.Query(ctx, periodQuery, append([]any{projectID, firstEvent, from, to, cohortDate, returnEvent}, periodArgs...)...)
+	if err != nil {
+		return periods
+	}
+	defer pRows.Close()
+
+	for pRows.Next() {
+		var pIdx int
+		var pCount int64
+		if err := pRows.Scan(&pIdx, &pCount); err == nil && pIdx < maxPeriods {
+			periods[pIdx].Count = pCount
+			periods[pIdx].Percentage = math.Round((float64(pCount)/float64(totalUsers))*10000.0) / 100.0
+		}
+	}
+	return periods
 }
 
 func (s *AnalyticsService) ListUsers(ctx context.Context, projectID uuid.UUID, search string, limit, offset int) ([]UserExplorerItem, int64, error) {

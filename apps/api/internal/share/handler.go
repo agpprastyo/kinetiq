@@ -187,14 +187,8 @@ func (h *Handler) GetPublicData(c *fiber.Ctx) error {
 	}
 
 	cacheKey := "public_dashboard:" + slug
-	if h.redis != nil {
-		if cached, err := h.redis.Get(ctx, cacheKey).Bytes(); err == nil && len(cached) > 0 {
-			var payload PublicDashboardData
-			if json.Unmarshal(cached, &payload) == nil {
-				payload.Cached = true
-				return response.Success(c, fiber.StatusOK, payload)
-			}
-		}
+	if payload, ok := h.loadCachedPublicData(ctx, cacheKey); ok {
+		return response.Success(c, fiber.StatusOK, payload)
 	}
 
 	sd, err := h.repo.GetBySlug(ctx, slug)
@@ -224,30 +218,53 @@ func (h *Handler) GetPublicData(c *fiber.Ctx) error {
 		To:      to.Format(time.RFC3339),
 		Summary: sum,
 	}
+	h.populatePublicSections(ctx, sd.ProjectID, scope, from, to, interval, &payload)
+	h.storeCachedPublicData(ctx, cacheKey, &payload)
 
+	return response.Success(c, fiber.StatusOK, payload)
+}
+
+func (h *Handler) loadCachedPublicData(ctx context.Context, cacheKey string) (*PublicDashboardData, bool) {
+	if h.redis == nil {
+		return nil, false
+	}
+	cached, err := h.redis.Get(ctx, cacheKey).Bytes()
+	if err != nil || len(cached) == 0 {
+		return nil, false
+	}
+	var payload PublicDashboardData
+	if json.Unmarshal(cached, &payload) != nil {
+		return nil, false
+	}
+	payload.Cached = true
+	return &payload, true
+}
+
+func (h *Handler) storeCachedPublicData(ctx context.Context, cacheKey string, payload *PublicDashboardData) {
+	if h.redis == nil {
+		return
+	}
+	if encoded, err := json.Marshal(payload); err == nil {
+		_ = h.redis.Set(ctx, cacheKey, encoded, publicCacheTTL).Err()
+	}
+}
+
+func (h *Handler) populatePublicSections(ctx context.Context, projectID uuid.UUID, scope ScopeConfig, from, to time.Time, interval string, payload *PublicDashboardData) {
 	if scope.ShowVolume {
-		if vol, volErr := h.analyticsSvc.GetVolume(ctx, sd.ProjectID, from, to, interval, analytics.QueryOptions{}); volErr == nil {
+		if vol, err := h.analyticsSvc.GetVolume(ctx, projectID, from, to, interval, analytics.QueryOptions{}); err == nil {
 			payload.Volume = vol
 		}
 	}
 	if scope.ShowTopEvents {
-		if top, topErr := h.analyticsSvc.GetTopEvents(ctx, sd.ProjectID, from, to, 10, analytics.QueryOptions{}); topErr == nil && top != nil {
+		if top, err := h.analyticsSvc.GetTopEvents(ctx, projectID, from, to, 10, analytics.QueryOptions{}); err == nil && top != nil {
 			payload.TopEvents = top.Items
 		}
 	}
 	if scope.ShowAnnotations && h.annotationRepo != nil {
-		if anns, annErr := h.annotationRepo.List(ctx, sd.ProjectID, from, to); annErr == nil {
+		if anns, err := h.annotationRepo.List(ctx, projectID, from, to); err == nil {
 			payload.Annotations = anns
 		}
 	}
-
-	if h.redis != nil {
-		if encoded, mErr := json.Marshal(payload); mErr == nil {
-			_ = h.redis.Set(ctx, cacheKey, encoded, publicCacheTTL).Err()
-		}
-	}
-
-	return response.Success(c, fiber.StatusOK, payload)
 }
 
 func (h *Handler) authorizeMember(c *fiber.Ctx, requireAdmin bool) (uuid.UUID, bool, error) {

@@ -95,9 +95,9 @@ func runDoctor(args []string) {
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
 
 	report := collectDoctor(ctx, defaultDoctorDeps())
+	cancel()
 	if err := renderDoctor(os.Stdout, report, asJSON); err != nil {
 		fmt.Printf("Error: %v\n", err)
 		os.Exit(1)
@@ -155,11 +155,12 @@ func checkEnv(d doctorDeps) []CheckResult {
 	var out []CheckResult
 	for _, k := range []string{"DATABASE_URL", "REDIS_URL", "AUTH_BASE_URL", "AUTH_INTERNAL_SECRET", "PUBLIC_APP_URL"} {
 		v := d.Getenv(k)
-		if v == "" {
+		switch {
+		case v == "":
 			out = append(out, res("env", k, StatusFail, "not set", "Set "+k+" in .env or the container environment"))
-		} else if k == "AUTH_INTERNAL_SECRET" && (strings.HasPrefix(v, "changeme_") || len(v) < 32) {
+		case k == "AUTH_INTERNAL_SECRET" && (strings.HasPrefix(v, "changeme_") || len(v) < 32):
 			out = append(out, res("env", k, StatusWarn, "weak or default secret", "Generate a 32+ char secret with: openssl rand -hex 32"))
-		} else {
+		default:
 			out = append(out, res("env", k, StatusPass, "set", ""))
 		}
 	}
@@ -239,13 +240,15 @@ func checkDatabase(ctx context.Context, d doctorDeps) []CheckResult {
 	}
 
 	// golang-migrate bookkeeping table: (version, dirty).
-	if mv, err := d.PGQuery(ctx, dsn, "SELECT version||':'||dirty FROM schema_migrations LIMIT 1"); err != nil {
+	mv, err := d.PGQuery(ctx, dsn, "SELECT version||':'||dirty FROM schema_migrations LIMIT 1")
+	switch {
+	case err != nil:
 		out = append(out, res("database", "Migrations", StatusFail, err.Error(), "Run: migrate -path migrations/app -database $DATABASE_URL up"))
-	} else if mv == "" {
+	case mv == "":
 		out = append(out, res("database", "Migrations", StatusFail, "no migrations applied", "Run: migrate -path migrations/app -database $DATABASE_URL up"))
-	} else if strings.HasSuffix(mv, ":true") {
+	case strings.HasSuffix(mv, ":true"):
 		out = append(out, res("database", "Migrations", StatusFail, "dirty at version "+strings.TrimSuffix(mv, ":true"), "Fix the failed migration, then: migrate force <version>"))
-	} else {
+	default:
 		out = append(out, res("database", "Migrations", StatusPass, "version "+strings.TrimSuffix(mv, ":false"), ""))
 	}
 	return out

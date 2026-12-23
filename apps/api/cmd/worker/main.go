@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
@@ -23,13 +24,18 @@ func main() {
 	if *healthcheck {
 		os.Exit(runHealthcheck())
 	}
+	if err := runWorker(); err != nil {
+		log.Fatalf("%v", err)
+	}
+}
 
+func runWorker() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	container, err := app.NewContainer(ctx)
 	if err != nil {
-		log.Fatalf("failed to initialize dependencies container: %v", err)
+		return fmt.Errorf("failed to initialize dependencies container: %w", err)
 	}
 	defer container.DBRouter.Close()
 	defer container.RedisClient.Close()
@@ -45,7 +51,7 @@ func main() {
 	)
 	if err != nil {
 		container.Logger.Error("failed to create consumer worker", slog.String("error", err.Error()))
-		os.Exit(1)
+		return err
 	}
 	if container.AlertingService != nil {
 		consumer.SetAlertingService(container.AlertingService)
@@ -93,4 +99,5 @@ func main() {
 	_ = healthSrv.Shutdown(sctx)
 	scancel()
 	container.Logger.Info("Kinetiq consumer worker stopped cleanly.")
+	return nil
 }

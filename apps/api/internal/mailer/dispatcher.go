@@ -132,56 +132,62 @@ func (d *Dispatcher) DispatchBatch(ctx context.Context, batchSize int) error {
 
 	for _, em := range emails {
 		sendErr := d.sender.Send(ctx, em)
-		if sendErr == nil {
-			// Delivery succeeded
-			_, err = tx.Exec(ctx, `
-				UPDATE auth_email_outbox
-				SET delivery_status = 'sent',
-				    sent_at = NOW(),
-				    error_message = NULL
-				WHERE id = $1;
-			`, em.ID)
-			if err != nil {
-				return fmt.Errorf("failed to update sent status: %w", err)
-			}
-		} else {
-			// Delivery failed -> calculate exponential backoff with jitter
-			nextRetryCount := em.RetryCount + 1
-			if nextRetryCount >= em.MaxRetries {
-				errMsg := sendErr.Error()
-				_, err = tx.Exec(ctx, `
-					UPDATE auth_email_outbox
-					SET delivery_status = 'failed',
-					    retry_count = $2,
-					    error_message = $3
-					WHERE id = $1;
-				`, em.ID, nextRetryCount, errMsg)
-				if err != nil {
-					return fmt.Errorf("failed to mark email failed: %w", err)
-				}
-			} else {
-				errMsg := sendErr.Error()
-				// 2^retry_count * 30 seconds + jitter (0-5s)
-				backoffSec := int(math.Pow(2, float64(nextRetryCount))) * 30
-				jitter := rand.Intn(5) // #nosec G404 -- non-cryptographic retry jitter
-				nextRetryTime := time.Now().UTC().Add(time.Duration(backoffSec+jitter) * time.Second)
-
-				_, err = tx.Exec(ctx, `
-					UPDATE auth_email_outbox
-					SET delivery_status = 'retrying',
-					    retry_count = $2,
-					    next_retry_at = $3,
-					    error_message = $4
-					WHERE id = $1;
-				`, em.ID, nextRetryCount, nextRetryTime, errMsg)
-				if err != nil {
-					return fmt.Errorf("failed to mark email retrying: %w", err)
-				}
-			}
+		if err := recordDeliveryOutcome(ctx, tx, em, sendErr); err != nil {
+			return err
 		}
 	}
 
 	return tx.Commit(ctx)
+}
+
+func recordDeliveryOutcome(ctx context.Context, tx pgx.Tx, em OutboxEmail, sendErr error) error {
+	if sendErr == nil {
+		_, err := tx.Exec(ctx, `
+			UPDATE auth_email_outbox
+			SET delivery_status = 'sent',
+			    sent_at = NOW(),
+			    error_message = NULL
+			WHERE id = $1;
+		`, em.ID)
+		if err != nil {
+			return fmt.Errorf("failed to update sent status: %w", err)
+		}
+		return nil
+	}
+
+	nextRetryCount := em.RetryCount + 1
+	errMsg := sendErr.Error()
+	if nextRetryCount >= em.MaxRetries {
+		_, err := tx.Exec(ctx, `
+			UPDATE auth_email_outbox
+			SET delivery_status = 'failed',
+			    retry_count = $2,
+			    error_message = $3
+			WHERE id = $1;
+		`, em.ID, nextRetryCount, errMsg)
+		if err != nil {
+			return fmt.Errorf("failed to mark email failed: %w", err)
+		}
+		return nil
+	}
+
+	// 2^retry_count * 30 seconds + jitter (0-5s)
+	backoffSec := int(math.Pow(2, float64(nextRetryCount))) * 30
+	jitter := rand.Intn(5) // #nosec G404 -- non-cryptographic retry jitter
+	nextRetryTime := time.Now().UTC().Add(time.Duration(backoffSec+jitter) * time.Second)
+
+	_, err := tx.Exec(ctx, `
+		UPDATE auth_email_outbox
+		SET delivery_status = 'retrying',
+		    retry_count = $2,
+		    next_retry_at = $3,
+		    error_message = $4
+		WHERE id = $1;
+	`, em.ID, nextRetryCount, nextRetryTime, errMsg)
+	if err != nil {
+		return fmt.Errorf("failed to mark email retrying: %w", err)
+	}
+	return nil
 }
 
 // GetMetrics returns statistics on the current auth_email_outbox state

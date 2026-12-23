@@ -217,6 +217,24 @@ func (h *Handler) UpdateRule(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "INVALID_BODY", "Invalid alert rule format")
 	}
 
+	if err := applyRuleFields(existing, req); err != nil {
+		h.logger.Error("failed to encrypt smtp password", slog.String("error", err.Error()))
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to process SMTP credentials")
+	}
+	if code, msg, ok := validateUpdatedRule(existing, req); !ok {
+		return response.Error(c, fiber.StatusBadRequest, code, msg)
+	}
+
+	updated, err := h.service.UpdateRule(c.UserContext(), *existing)
+	if err != nil {
+		h.logger.Error("failed to update alert rule", slog.String("error", err.Error()))
+		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Failed to update alert rule")
+	}
+
+	return response.Success(c, fiber.StatusOK, sanitizeRuleForResponse(*updated, proj.Role))
+}
+
+func applyRuleFields(existing *AlertRule, req CreateRuleRequest) error {
 	if req.Name != "" {
 		existing.Name = strings.TrimSpace(req.Name)
 	}
@@ -256,8 +274,7 @@ func (h *Handler) UpdateRule(c *fiber.Ctx) error {
 	if strings.TrimSpace(req.SMTPPass) != "" {
 		enc, err := EncryptSecret(strings.TrimSpace(req.SMTPPass))
 		if err != nil {
-			h.logger.Error("failed to encrypt smtp password", slog.String("error", err.Error()))
-			return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to process SMTP credentials")
+			return err
 		}
 		existing.SMTPPass = enc
 	}
@@ -267,26 +284,25 @@ func (h *Handler) UpdateRule(c *fiber.Ctx) error {
 	if req.IsActive != nil {
 		existing.IsActive = *req.IsActive
 	}
-	if existing.ChannelType == "smtp" {
-		if strings.TrimSpace(existing.SMTPHost) == "" || strings.TrimSpace(existing.SMTPTo) == "" {
-			return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "smtp_host and smtp_to are required for smtp channel")
-		}
-	} else if req.WebhookURL != "" || req.ChannelType != "" {
-		if err := validateDestination(existing.ChannelType, existing.WebhookURL); err != nil {
-			return response.Error(c, fiber.StatusBadRequest, "UNSAFE_WEBHOOK_URL", err.Error())
-		}
-	}
 	if req.CooldownMinutes > 0 {
 		existing.CooldownMinutes = req.CooldownMinutes
 	}
+	return nil
+}
 
-	updated, err := h.service.UpdateRule(c.UserContext(), *existing)
-	if err != nil {
-		h.logger.Error("failed to update alert rule", slog.String("error", err.Error()))
-		return response.Error(c, fiber.StatusBadRequest, "BAD_REQUEST", "Failed to update alert rule")
+func validateUpdatedRule(existing *AlertRule, req CreateRuleRequest) (string, string, bool) {
+	if existing.ChannelType == "smtp" {
+		if strings.TrimSpace(existing.SMTPHost) == "" || strings.TrimSpace(existing.SMTPTo) == "" {
+			return "BAD_REQUEST", "smtp_host and smtp_to are required for smtp channel", false
+		}
+		return "", "", true
 	}
-
-	return response.Success(c, fiber.StatusOK, sanitizeRuleForResponse(*updated, proj.Role))
+	if req.WebhookURL != "" || req.ChannelType != "" {
+		if err := validateDestination(existing.ChannelType, existing.WebhookURL); err != nil {
+			return "UNSAFE_WEBHOOK_URL", err.Error(), false
+		}
+	}
+	return "", "", true
 }
 
 // DeleteRule removes an alert rule

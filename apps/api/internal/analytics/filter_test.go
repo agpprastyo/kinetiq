@@ -102,7 +102,7 @@ func TestFilter_NeverInlinesUserInput(t *testing.T) {
 	evil := `x'); DROP TABLE events;--`
 	for _, scope := range []string{"event", "person"} {
 		raw := `{"group":"or","filters":[
-			{"property":"` + strings.ReplaceAll(evil, `'`, `'`) + `","op":"eq","value":"` + evil + `","scope":"` + scope + `"},
+			{"property":"` + evil + `","op":"eq","value":"` + evil + `","scope":"` + scope + `"},
 			{"property":"` + evil + `","op":"contains","value":"` + evil + `"},
 			{"property":"` + evil + `","op":"in","value":["` + evil + `"]},
 			{"property":"` + evil + `","op":"is_not_set","scope":"` + scope + `"}]}`

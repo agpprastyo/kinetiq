@@ -32,8 +32,8 @@
 
     return json.replace(tokenRegex, (match) => {
       let cls = "text-sky-400"; // number
-      if (/^"/.test(match)) {
-        if (/:$/.test(match)) {
+      if (match.startsWith('"')) {
+        if (match.endsWith(":")) {
           // Object key
           cls = "text-indigo-400 font-semibold";
         } else {

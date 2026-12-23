@@ -48,20 +48,8 @@ func (v *ProjectKeyValidator) ValidateKey(ctx context.Context, rawKey string) (u
 
 	// 1. Check Redis Cache first (prefix -> cached JSON with project_id and key_hash)
 	cacheKey := fmt.Sprintf("apikey:%s", prefix)
-	if v.redis != nil {
-		cachedData, err := v.redis.HGetAll(ctx, cacheKey).Result()
-		if err == nil && len(cachedData) > 0 {
-			cachedHash := cachedData["hash"]
-			cachedProjectIDStr := cachedData["project_id"]
-
-			computedHash := sha256Hex(rawKey)
-			if subtle.ConstantTimeCompare([]byte(cachedHash), []byte(computedHash)) == 1 {
-				pID, parseErr := uuid.Parse(cachedProjectIDStr)
-				if parseErr == nil {
-					return pID, nil
-				}
-			}
-		}
+	if pID, ok := v.lookupCachedKey(ctx, cacheKey, rawKey); ok {
+		return pID, nil
 	}
 
 	// 2. Query Postgres via sqlc
@@ -94,6 +82,25 @@ func (v *ProjectKeyValidator) ValidateKey(ctx context.Context, rawKey string) (u
 	}
 
 	return projectUUID, nil
+}
+
+func (v *ProjectKeyValidator) lookupCachedKey(ctx context.Context, cacheKey, rawKey string) (uuid.UUID, bool) {
+	if v.redis == nil {
+		return uuid.Nil, false
+	}
+	cachedData, err := v.redis.HGetAll(ctx, cacheKey).Result()
+	if err != nil || len(cachedData) == 0 {
+		return uuid.Nil, false
+	}
+	computedHash := sha256Hex(rawKey)
+	if subtle.ConstantTimeCompare([]byte(cachedData["hash"]), []byte(computedHash)) != 1 {
+		return uuid.Nil, false
+	}
+	pID, err := uuid.Parse(cachedData["project_id"])
+	if err != nil {
+		return uuid.Nil, false
+	}
+	return pID, true
 }
 
 func sha256Hex(s string) string {

@@ -53,7 +53,7 @@
   }
 
   $effect(() => {
-    funnel;
+    void funnel;
     dropoff = null;
   });
 

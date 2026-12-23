@@ -163,6 +163,8 @@ lint:
 	@echo "Running SDK TypeScript typecheck..."
 	@cd packages/sdk && bun run typecheck
 	@echo "TypeScript typecheck passed."
+	@echo "Running oxlint (Web + Auth)..."
+	@bun x oxlint --deny-warnings apps/web/src apps/web/tests apps/auth/src
 	@echo "Running Web SvelteKit check, test typecheck & build..."
 	@cd apps/web && bun run check && bun x tsc -p tsconfig.tests.json --noEmit && bun run build
 	@echo "Web check passed."
