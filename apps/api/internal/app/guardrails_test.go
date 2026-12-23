@@ -171,9 +171,10 @@ func TestAllAPIRoutesRejectUnauthenticated(t *testing.T) {
 	fiberApp := SetupWithContainer(c)
 
 	publicIngest := map[string]bool{
-		"/api/v1/ingest":   true,
-		"/api/v1/identify": true,
-		"/api/v1/alias":    true,
+		"/api/v1/ingest":                       true,
+		"/api/v1/identify":                     true,
+		"/api/v1/alias":                        true,
+		"/api/v1/public/dashboards/:slug/data": true,
 	}
 
 	for _, r := range fiberApp.GetRoutes(true) {
