@@ -93,3 +93,38 @@ func TestPublicIngestCORSAllowsAnyOriginWithoutCredentials(t *testing.T) {
 		}
 	}
 }
+
+func TestIngestAliasCORSAndRouting(t *testing.T) {
+	cfg := &config.Config{
+		WebOrigin:   "https://app.example.org",
+		IngestAlias: "e",
+	}
+	r := preflight(t, cfg, "/e", "https://customer-site.example.net")
+	if r.allowOrigin != "*" {
+		t.Fatalf("/e preflight must allow any origin, got %+v", r)
+	}
+	if r.creds == "true" {
+		t.Fatalf("/e preflight must not allow credentials, got %+v", r)
+	}
+
+	a := fiber.New()
+	registerCORS(a, cfg)
+	called := false
+	registerIngestAlias(a, cfg, func(c *fiber.Ctx) error {
+		called = true
+		return c.SendStatus(fiber.StatusAccepted)
+	})
+
+	req := httptest.NewRequest("POST", "/e", nil)
+	req.Header.Set("Origin", "https://customer-site.example.net")
+	resp, err := a.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != fiber.StatusAccepted || !called {
+		t.Fatalf("expected POST /e to reach ingest handler with 202, got status=%d called=%v", resp.StatusCode, called)
+	}
+	if got := resp.Header.Get("Access-Control-Allow-Origin"); got != "*" {
+		t.Fatalf("expected Access-Control-Allow-Origin: *, got %q", got)
+	}
+}

@@ -37,3 +37,30 @@ func TestValidateRejectsWildcardWebOrigin(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestNormalizedIngestAliasAndValidation(t *testing.T) {
+	cases := []struct {
+		raw       string
+		wantAlias string
+		wantErr   bool
+	}{
+		{"", "", false},
+		{"   ", "", false},
+		{"e", "/e", false},
+		{"/e/", "/e", false},
+		{" /collect ", "/collect", false},
+		{"/", "/", true},
+		{"/e?foo=bar", "/e?foo=bar", true},
+		{"/e bad", "/e bad", true},
+	}
+	for _, tc := range cases {
+		cfg := &Config{AppEnv: "development", IngestAlias: tc.raw}
+		if got := cfg.NormalizedIngestAlias(); got != tc.wantAlias {
+			t.Errorf("raw=%q: NormalizedIngestAlias()=%q want %q", tc.raw, got, tc.wantAlias)
+		}
+		err := cfg.Validate()
+		if (err != nil) != tc.wantErr {
+			t.Errorf("raw=%q: Validate() err=%v wantErr=%v", tc.raw, err, tc.wantErr)
+		}
+	}
+}
