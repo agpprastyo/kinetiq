@@ -174,6 +174,46 @@ export interface CreateAnnotationPayload {
   metadata?: Record<string, unknown>;
 }
 
+export interface ShareScopeConfig {
+  title: string;
+  range: "24h" | "7d" | "30d" | string;
+  show_top_events: boolean;
+  show_volume: boolean;
+  show_annotations: boolean;
+}
+
+export interface SharedDashboard {
+  id: string;
+  project_id: string;
+  slug: string;
+  scope_config: ShareScopeConfig;
+  expires_at?: string | null;
+  created_at: string;
+}
+
+export interface CreateSharePayload {
+  title: string;
+  slug?: string;
+  range?: "24h" | "7d" | "30d";
+  show_top_events?: boolean;
+  show_volume?: boolean;
+  show_annotations?: boolean;
+  expires_in_hours?: number;
+}
+
+export interface PublicDashboardData {
+  slug: string;
+  title: string;
+  range: string;
+  from: string;
+  to: string;
+  summary: SummaryData;
+  volume?: VolumeData;
+  top_events?: TopEventItem[];
+  annotations?: ProjectAnnotation[];
+  cached?: boolean;
+}
+
 export interface FunnelStep {
   step: number;
   event_name: string;
@@ -501,6 +541,34 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  listShares: (projectId: string, signal?: AbortSignal) =>
+    request<SharedDashboard[]>(`/projects/${projectId}/shares`, { signal }),
+
+  createShare: (projectId: string, payload: CreateSharePayload) =>
+    request<SharedDashboard>(`/projects/${projectId}/shares`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  revokeShare: (projectId: string, shareId: string) =>
+    request<{ revoked: boolean }>(`/projects/${projectId}/shares/${shareId}`, {
+      method: "DELETE",
+    }),
+
+  getPublicDashboard: async (slug: string, signal?: AbortSignal): Promise<PublicDashboardData> => {
+    const res = await fetch(`${API_BASE_URL}/public/dashboards/${encodeURIComponent(slug)}/data`, {
+      method: "GET",
+      credentials: "omit",
+      signal,
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      const msg = json?.error?.message || `Failed to load shared dashboard (${res.status})`;
+      throw new Error(msg);
+    }
+    return json.data as PublicDashboardData;
+  },
 
   getFunnel: (projectId: string, from: string, to: string, steps: string[], signal?: AbortSignal, extra?: QueryExtras, opts?: FunnelOptions) =>
     request<FunnelData>(

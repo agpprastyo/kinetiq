@@ -34,6 +34,7 @@ import (
 	"kinetiq/internal/project"
 	"kinetiq/internal/ratelimit"
 	"kinetiq/internal/retention"
+	"kinetiq/internal/share"
 	"kinetiq/internal/validator"
 )
 
@@ -56,6 +57,8 @@ type Container struct {
 	AnalyticsHandler    *analytics.Handler
 	AnnotationRepo      annotation.Repository
 	AnnotationHandler   *annotation.Handler
+	ShareRepo           share.Repository
+	ShareHandler        *share.Handler
 	LiveHandler         *live.Handler
 	ExportHandler       *export.Handler
 	AlertingRepo        alerting.Repository
@@ -195,6 +198,9 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	annotationRepo := annotation.NewSQLRepository(dbRouter.Writer())
 	annotationHandler := annotation.NewHandler(annotationRepo, projectAccess, authClient, keyValidator, logger)
 
+	shareRepo := share.NewSQLRepository(dbRouter.Writer())
+	shareHandler := share.NewHandler(shareRepo, projectAccess, cachedAnalyticsService, annotationRepo, rdb, logger)
+
 	backupDir := os.Getenv("KINETIQ_BACKUP_DIR")
 	backupService := backup.NewService(backupDir, cfg.DatabaseURL)
 	backupHandler := backup.NewHandler(backupService)
@@ -234,6 +240,8 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		AnalyticsHandler:    analyticsHandler,
 		AnnotationRepo:      annotationRepo,
 		AnnotationHandler:   annotationHandler,
+		ShareRepo:           shareRepo,
+		ShareHandler:        shareHandler,
 		LiveHandler:         liveHandler,
 		ExportHandler:       exportHandler,
 		AlertingRepo:        alertingRepo,

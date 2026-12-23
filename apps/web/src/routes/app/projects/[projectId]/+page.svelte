@@ -21,6 +21,7 @@
     type VolumeData,
     type ProjectAnnotation,
     type AnnotationCategory,
+    type SharedDashboard,
     type FunnelData,
     type BreakdownItem,
     type ProjectApiKey,
@@ -118,6 +119,61 @@
       annotationError = toSafeUserMessage(err, "Failed to save annotation.");
     } finally {
       savingAnnotation = false;
+    }
+  }
+
+  let shares = $state<SharedDashboard[]>([]);
+  let showSharePanel = $state(false);
+  let sharesLoading = $state(false);
+  let shareTitle = $state("");
+  let shareRange = $state<"24h" | "7d" | "30d">("7d");
+  let shareCreating = $state(false);
+  let shareError = $state("");
+  let copiedShareSlug = $state<string | null>(null);
+
+  async function openSharePanel() {
+    showSharePanel = !showSharePanel;
+    if (!showSharePanel || !projectId) return;
+    if (!shareTitle && project?.name) {
+      shareTitle = `${project.name} Analytics`;
+    }
+    sharesLoading = true;
+    shareError = "";
+    try {
+      shares = await api.listShares(projectId);
+    } catch (err: any) {
+      shareError = toSafeUserMessage(err, "Failed to load shared links.");
+    } finally {
+      sharesLoading = false;
+    }
+  }
+
+  async function createShareLink(e: SubmitEvent) {
+    e.preventDefault();
+    if (!projectId) return;
+    shareCreating = true;
+    shareError = "";
+    try {
+      const created = await api.createShare(projectId, {
+        title: shareTitle.trim() || `${project?.name || "Project"} Analytics`,
+        range: shareRange,
+      });
+      shares = [created, ...shares];
+    } catch (err: any) {
+      shareError = toSafeUserMessage(err, "Failed to create share link.");
+    } finally {
+      shareCreating = false;
+    }
+  }
+
+  async function revokeShareLink(shareId: string) {
+    if (!projectId) return;
+    shareError = "";
+    try {
+      await api.revokeShare(projectId, shareId);
+      shares = shares.filter((s) => s.id !== shareId);
+    } catch (err: any) {
+      shareError = toSafeUserMessage(err, "Failed to revoke share link.");
     }
   }
 
@@ -700,8 +756,98 @@
       >
         <RefreshCw class="w-3.5 h-3.5 text-[var(--text-secondary)] {refreshing ? 'animate-spin' : ''}" />
       </Button>
+      <Button
+        variant="secondary"
+        size="sm"
+        onclick={openSharePanel}
+        title="Share public read-only dashboard"
+      >
+        Share
+      </Button>
     </div>
   </div>
+
+  {#if showSharePanel}
+    <Card class="space-y-4 border border-[var(--border-subtle)]">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-[var(--text-primary)]">Public Shareable Dashboards</h2>
+          <p class="text-xs text-[var(--text-muted)]">
+            Share read-only aggregate metrics with stakeholders (zero PII exposed).
+          </p>
+        </div>
+        <Button variant="secondary" size="sm" onclick={() => (showSharePanel = false)}>Close</Button>
+      </div>
+
+      <form onsubmit={createShareLink} class="flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          bind:value={shareTitle}
+          placeholder="Dashboard title (e.g. Public KPIs)"
+          maxlength="120"
+          class="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg text-xs bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+        />
+        <select
+          bind:value={shareRange}
+          aria-label="Shared dashboard range"
+          class="px-2.5 py-1.5 rounded-lg text-xs bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+        >
+          <option value="24h">Last 24h</option>
+          <option value="7d">Last 7d</option>
+          <option value="30d">Last 30d</option>
+        </select>
+        <Button type="submit" size="sm" disabled={shareCreating}>
+          {shareCreating ? "Creating..." : "Create Share Link"}
+        </Button>
+      </form>
+
+      {#if shareError}
+        <p class="text-xs text-rose-600 dark:text-rose-400">{shareError}</p>
+      {/if}
+
+      {#if sharesLoading}
+        <p class="text-xs text-[var(--text-muted)]">Loading share links...</p>
+      {:else if shares.length === 0}
+        <p class="text-xs text-[var(--text-muted)]">No active share links yet.</p>
+      {:else}
+        <div class="divide-y divide-[var(--border-subtle)]">
+          {#each shares as s}
+            <div class="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <div class="font-semibold text-[var(--text-primary)]">{s.scope_config.title}</div>
+                <a
+                  href="/share/{s.slug}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="font-mono text-[11px] text-[var(--brand-primary)] hover:underline"
+                >
+                  /share/{s.slug}
+                </a>
+                <span class="ml-2 text-[11px] text-[var(--text-muted)]">({s.scope_config.range})</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onclick={async () => {
+                    const url = `${window.location.origin}/share/${s.slug}`;
+                    await copyToClipboard(url);
+                    copiedShareSlug = s.slug;
+                    setTimeout(() => { copiedShareSlug = null; }, 2000);
+                  }}
+                >
+                  {copiedShareSlug === s.slug ? "Copied" : "Copy Link"}
+                </Button>
+                <Button variant="danger" size="sm" onclick={() => revokeShareLink(s.id)}>
+                  Revoke
+                </Button>
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </Card>
+  {/if}
 
   {#if cardErrors.summary}
     <div role="alert" class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-between">
