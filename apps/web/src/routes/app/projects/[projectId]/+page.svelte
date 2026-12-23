@@ -39,6 +39,7 @@
   import PropertyBreakdown from "$lib/components/analytics/PropertyBreakdown.svelte";
   import DeviceAndGeoBreakdown from "$lib/components/analytics/DeviceAndGeoBreakdown.svelte";
   import SessionsCard from "$lib/components/analytics/SessionsCard.svelte";
+  import WebTrafficCard from "$lib/components/analytics/WebTrafficCard.svelte";
   import FilterPicker from "$lib/components/analytics/FilterPicker.svelte";
   import type { QueryExtras } from "$lib/filters";
   import RetentionHeatmap from "$lib/components/analytics/RetentionHeatmap.svelte";
@@ -96,6 +97,10 @@
   let deviceGeoLoading = $state(false);
   let sessions = $state<SessionsResponse | null>(null);
   let sessionsLoading = $state(false);
+  let topPages = $state<BreakdownItem[]>([]);
+  let utmSources = $state<BreakdownItem[]>([]);
+  let utmCampaigns = $state<BreakdownItem[]>([]);
+  let webTrafficLoading = $state(false);
 
   let selectedRange = $state("24h");
   const now = new Date();
@@ -280,6 +285,7 @@
         loadBreakdown(breakdownEvent, breakdownProp, signal),
         loadDeviceAndGeo(signal),
         loadSessions(signal),
+        loadWebTraffic(signal),
         loadRetention(signal),
         loadInsights(signal),
         loadDigest(signal),
@@ -382,6 +388,29 @@
     } finally {
       if (!signal?.aborted) {
         sessionsLoading = false;
+      }
+    }
+  }
+
+  async function loadWebTraffic(signal?: AbortSignal) {
+    webTrafficLoading = true;
+    const range = getDateRange(selectedRange);
+    if (!range) return;
+    const { from, to } = range;
+    try {
+      const [pagesRes, sourcesRes, campaignsRes] = await Promise.all([
+        api.getPropertyBreakdown(projectId, "$pageview", "path", from, to, 5, signal, queryExtras).catch(() => []),
+        api.getPropertyBreakdown(projectId, "$pageview", "utm_source", from, to, 5, signal, queryExtras).catch(() => []),
+        api.getPropertyBreakdown(projectId, "$pageview", "utm_campaign", from, to, 5, signal, queryExtras).catch(() => []),
+      ]);
+      if (!signal?.aborted) {
+        topPages = Array.isArray(pagesRes) ? pagesRes : [];
+        utmSources = Array.isArray(sourcesRes) ? sourcesRes : [];
+        utmCampaigns = Array.isArray(campaignsRes) ? campaignsRes : [];
+      }
+    } finally {
+      if (!signal?.aborted) {
+        webTrafficLoading = false;
       }
     }
   }
@@ -1150,6 +1179,14 @@
   <!-- Web Analytics: Sessions, Entry Pages, Referrers -->
   <svelte:boundary>
     <SessionsCard {sessions} loading={sessionsLoading} />
+    {#snippet failed(err, reset)}
+      <div role="alert" class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between"><span>This widget failed to render.</span><button class="underline font-semibold" onclick={reset}>Retry</button></div>
+    {/snippet}
+  </svelte:boundary>
+
+  <!-- Web Traffic: Top Pages ($pageview), UTM Sources, UTM Campaigns -->
+  <svelte:boundary>
+    <WebTrafficCard {topPages} {utmSources} {utmCampaigns} loading={webTrafficLoading} />
     {#snippet failed(err, reset)}
       <div role="alert" class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-600 dark:text-rose-400 flex items-center justify-between"><span>This widget failed to render.</span><button class="underline font-semibold" onclick={reset}>Retry</button></div>
     {/snippet}
