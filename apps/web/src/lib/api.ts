@@ -151,6 +151,25 @@ export interface VolumeData {
   points: VolumePoint[];
 }
 
+export type AnnotationCategory = "deploy" | "campaign" | "release" | "incident" | "other";
+
+export interface ProjectAnnotation {
+  id: string;
+  project_id: string;
+  label: string;
+  category: AnnotationCategory | string;
+  occurred_at: string;
+  metadata?: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface CreateAnnotationPayload {
+  label: string;
+  category?: AnnotationCategory;
+  occurred_at?: string;
+  metadata?: Record<string, unknown>;
+}
+
 export interface FunnelStep {
   step: number;
   event_name: string;
@@ -457,6 +476,20 @@ export const api = {
       `/projects/${projectId}/analytics/volume?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&interval=${interval}${extrasToQuery(extra)}`,
       { signal }
     ),
+
+  listAnnotations: (projectId: string, from?: string, to?: string, signal?: AbortSignal) => {
+    const params = new URLSearchParams();
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    const qs = params.toString();
+    return request<ProjectAnnotation[]>(`/projects/${projectId}/annotations${qs ? `?${qs}` : ""}`, { signal });
+  },
+
+  createAnnotation: (projectId: string, payload: CreateAnnotationPayload) =>
+    request<ProjectAnnotation>(`/projects/${projectId}/annotations`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   getFunnel: (projectId: string, from: string, to: string, steps: string[], signal?: AbortSignal, extra?: QueryExtras, opts?: FunnelOptions) =>
     request<FunnelData>(

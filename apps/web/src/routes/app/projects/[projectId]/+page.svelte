@@ -19,6 +19,8 @@
     type SummaryData,
     type TopEventItem,
     type VolumeData,
+    type ProjectAnnotation,
+    type AnnotationCategory,
     type FunnelData,
     type BreakdownItem,
     type ProjectApiKey,
@@ -90,6 +92,34 @@
   let digestLoading = $state(false);
   let anomalies = $state<AnomalyResult[]>([]);
   let dismissedAnomalies = $state(false);
+  let annotations = $state<ProjectAnnotation[]>([]);
+  let showAnnotationForm = $state(false);
+  let newAnnotationLabel = $state("");
+  let newAnnotationCategory = $state<AnnotationCategory>("deploy");
+  let savingAnnotation = $state(false);
+  let annotationError = $state("");
+
+  async function submitAnnotation(e: SubmitEvent) {
+    e.preventDefault();
+    const label = newAnnotationLabel.trim();
+    if (!label || !projectId) return;
+    savingAnnotation = true;
+    annotationError = "";
+    try {
+      const created = await api.createAnnotation(projectId, {
+        label,
+        category: newAnnotationCategory,
+        occurred_at: new Date().toISOString(),
+      });
+      annotations = [...annotations, created];
+      newAnnotationLabel = "";
+      showAnnotationForm = false;
+    } catch (err: any) {
+      annotationError = toSafeUserMessage(err, "Failed to save annotation.");
+    } finally {
+      savingAnnotation = false;
+    }
+  }
 
   // Phase 16: Device & Geo Breakdowns
   let devices = $state<DeviceBreakdownItem[]>([]);
@@ -251,12 +281,13 @@
     const { from, to } = range;
 
     try {
-      const [projData, keysData, sumData, topData, volData] = await Promise.all([
+      const [projData, keysData, sumData, topData, volData, annData] = await Promise.all([
         api.getProject(projectId, signal),
         api.listApiKeys(projectId, signal).catch(() => []),
         api.getSummary(projectId, from, to, signal, queryExtras).catch(fail("summary", { total_events: 0, unique_distinct_ids: 0 })),
         api.getTopEvents(projectId, from, to, 10, signal, queryExtras).catch(fail("top", [])),
         api.getVolume(projectId, from, to, selectedRange === "1h" ? "minute" : "hour", signal, queryExtras).catch(fail("volume", { interval: "hour", points: [] })),
+        api.listAnnotations(projectId, from, to, signal).catch(() => []),
       ]);
 
       if (signal.aborted) return;
@@ -271,6 +302,7 @@
           ? (topData as any).items
           : [];
       volume = volData;
+      annotations = Array.isArray(annData) ? annData : [];
 
       if (topEvents.length > 0 && breakdownEvent === "page_view") {
         breakdownEvent = topEvents[0].event_name;
@@ -941,6 +973,16 @@
           </div>
 
           <div class="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onclick={() => {
+                showAnnotationForm = !showAnnotationForm;
+                annotationError = "";
+              }}
+            >
+              + Annotate
+            </Button>
             <Badge variant="emerald">
               {volume?.points?.length ? volume.points.reduce((a, b) => a + b.count, 0).toLocaleString() : 0} total
             </Badge>
@@ -954,13 +996,43 @@
           </div>
         </div>
 
+        {#if showAnnotationForm}
+          <form onsubmit={submitAnnotation} class="p-3 rounded-xl bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] flex flex-wrap items-center gap-2">
+            <select
+              bind:value={newAnnotationCategory}
+              aria-label="Annotation category"
+              class="px-2.5 py-1.5 rounded-lg text-xs bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+            >
+              <option value="deploy">Deploy</option>
+              <option value="release">Release</option>
+              <option value="campaign">Campaign</option>
+              <option value="incident">Incident</option>
+              <option value="other">Other</option>
+            </select>
+            <input
+              type="text"
+              bind:value={newAnnotationLabel}
+              placeholder="e.g. v2.1.0 deployed or Product Hunt launch"
+              maxlength="200"
+              required
+              class="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg text-xs bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
+            />
+            <Button type="submit" size="sm" disabled={savingAnnotation || !newAnnotationLabel.trim()}>
+              {savingAnnotation ? "Saving..." : "Save"}
+            </Button>
+            {#if annotationError}
+              <p class="w-full text-xs text-rose-600 dark:text-rose-400">{annotationError}</p>
+            {/if}
+          </form>
+        {/if}
+
         {#if cardErrors.volume}
           <div role="alert" class="py-12 text-center text-xs text-rose-600 dark:text-rose-400 space-y-3">
             <div>{cardErrors.volume}</div>
             <Button variant="danger" size="sm" onclick={() => loadData(true)}>Retry</Button>
           </div>
         {:else}
-          <VolumeChart points={volume ? volume.points : []} height={215} mode="bars" />
+          <VolumeChart points={volume ? volume.points : []} {annotations} height={215} mode="bars" />
         {/if}
       </Card>
 
