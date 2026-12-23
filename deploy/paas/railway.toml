@@ -1,0 +1,13 @@
+# Railway service configuration template for kinetiq-api.
+# For multi-service Railway deployments (auth, api, worker, web),
+# set each service's Dockerfile path in Railway Settings -> Build.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "apps/api/Dockerfile"
+
+[deploy]
+healthcheckPath = "/readyz"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5

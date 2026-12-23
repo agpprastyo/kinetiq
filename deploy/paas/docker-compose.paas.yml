@@ -1,0 +1,134 @@
+services:
+  kinetiq-db:
+    image: timescale/timescaledb:latest-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kinetiq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-kinetiq}
+    volumes:
+      - kinetiq_postgres_data:/var/lib/postgresql/data
+      - ../../docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kinetiq} -d ${POSTGRES_DB:-kinetiq}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  kinetiq-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - kinetiq_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  kinetiq-migrate:
+    image: migrate/migrate:v4.17.1
+    volumes:
+      - ../../migrations/app:/migrations:ro
+    command:
+      - "-path=/migrations"
+      - "-database=postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
+      - "up"
+    depends_on:
+      kinetiq-db:
+        condition: service_healthy
+
+  kinetiq-auth:
+    build:
+      context: ../../apps/auth
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      PORT: 3001
+      AUTH_PORT: 3001
+      DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
+      AUTH_BASE_URL: ${AUTH_BASE_URL:?AUTH_BASE_URL is required}
+      AUTH_INTERNAL_SECRET: ${AUTH_INTERNAL_SECRET:?AUTH_INTERNAL_SECRET is required}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is required}
+    ports:
+      - "${AUTH_PORT:-3001}:3001"
+    depends_on:
+      kinetiq-db:
+        condition: service_healthy
+      kinetiq-migrate:
+        condition: service_completed_successfully
+
+  kinetiq-api:
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile
+      target: api
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      PORT: 8080
+      DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
+      REDIS_URL: "redis://kinetiq-redis:6379"
+      AUTH_BASE_URL: "http://kinetiq-auth:3001"
+      AUTH_INTERNAL_SECRET: ${AUTH_INTERNAL_SECRET:?AUTH_INTERNAL_SECRET is required}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:?PUBLIC_APP_URL is required}
+      WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is required}
+      KINETIQ_INGEST_ALIAS: ${KINETIQ_INGEST_ALIAS:-}
+      KINETIQ_BACKUP_DIR: ${KINETIQ_BACKUP_DIR:-/app/backups}
+      RATE_LIMIT_RPS: ${RATE_LIMIT_RPS:-500}
+      RATE_LIMIT_BURST: ${RATE_LIMIT_BURST:-1000}
+    volumes:
+      - kinetiq_backups_data:/app/backups
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      kinetiq-db:
+        condition: service_healthy
+      kinetiq-redis:
+        condition: service_healthy
+      kinetiq-migrate:
+        condition: service_completed_successfully
+
+  kinetiq-worker:
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile
+      target: worker
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
+      REDIS_URL: "redis://kinetiq-redis:6379"
+      AUTH_BASE_URL: "http://kinetiq-auth:3001"
+      AUTH_INTERNAL_SECRET: ${AUTH_INTERNAL_SECRET:?AUTH_INTERNAL_SECRET is required}
+      WORKER_BATCH_SIZE: ${WORKER_BATCH_SIZE:-500}
+      WORKER_FLUSH_INTERVAL: ${WORKER_FLUSH_INTERVAL:-1s}
+    depends_on:
+      kinetiq-db:
+        condition: service_healthy
+      kinetiq-redis:
+        condition: service_healthy
+      kinetiq-migrate:
+        condition: service_completed_successfully
+
+  kinetiq-web:
+    build:
+      context: ../../apps/web
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api/v1}
+        VITE_AUTH_URL: ${VITE_AUTH_URL:-}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      - kinetiq-api
+      - kinetiq-auth
+
+volumes:
+  kinetiq_postgres_data:
+  kinetiq_redis_data:
+  kinetiq_backups_data:

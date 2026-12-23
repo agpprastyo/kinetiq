@@ -2,6 +2,8 @@
 
 This guide walks you through deploying **Kinetiq** on your own server or local machine using Docker Compose, verifying stack health, and sending your first telemetry event.
 
+> Using **Coolify**, **Dokploy**, **Railway**, or **Fly.io**? See the **[PaaS Deployment Templates](../deploy/paas/README.md)**.
+
 ---
 
 ## Prerequisites
