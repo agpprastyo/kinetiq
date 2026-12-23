@@ -188,7 +188,7 @@
   let copiedSnippet = $state(false);
 
   const onboardingCurlSnippet = $derived(
-    `curl -X POST ${resolveIngestEndpoint()} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer <YOUR_API_KEY>" \\\n  -d '{"events":[{"event_id":"evt_onboarding_01","event_name":"app_opened","distinct_id":"usr_demo_01","properties":{"platform":"web"}}]}'`
+    `curl -X POST ${resolveIngestEndpoint()} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer <YOUR_API_KEY>" \\\n  -d '{\n    "events": [\n      {\n        "event_id": "evt_onboarding_01",\n        "event_name": "app_opened",\n        "distinct_id": "usr_demo_01",\n        "properties": { "platform": "web" }\n      }\n    ]\n  }'`
   );
 
   async function handleSendTestEvent() {
@@ -783,24 +783,28 @@
           </p>
 
           <!-- Quick Copy cURL Snippet -->
-          <div class="relative rounded-xl bg-slate-900 border border-slate-800 p-3.5 font-mono text-[11px] sm:text-xs text-slate-300 overflow-x-auto">
-            <pre><code>{onboardingCurlSnippet}</code></pre>
-            <button
-              onclick={async () => {
-                await copyToClipboard(onboardingCurlSnippet);
-                copiedSnippet = true;
-                setTimeout(() => { copiedSnippet = false; }, 2000);
-              }}
-              class="absolute right-3 top-3 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-sans flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              {#if copiedSnippet}
-                <Check class="w-3.5 h-3.5 text-emerald-400" />
-                <span class="text-emerald-400">Copied</span>
-              {:else}
-                <Copy class="w-3.5 h-3.5" />
-                <span>Copy</span>
-              {/if}
-            </button>
+          <div class="rounded-xl bg-slate-900 border border-slate-800 overflow-hidden">
+            <div class="flex items-center justify-between px-3.5 py-2 border-b border-slate-800 bg-slate-950/60">
+              <span class="text-[11px] font-mono text-slate-400">cURL</span>
+              <button
+                type="button"
+                onclick={async () => {
+                  await copyToClipboard(onboardingCurlSnippet);
+                  copiedSnippet = true;
+                  setTimeout(() => { copiedSnippet = false; }, 2000);
+                }}
+                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-sans flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                {#if copiedSnippet}
+                  <Check class="w-3.5 h-3.5 text-emerald-400" />
+                  <span class="text-emerald-400">Copied</span>
+                {:else}
+                  <Copy class="w-3.5 h-3.5" />
+                  <span>Copy</span>
+                {/if}
+              </button>
+            </div>
+            <pre class="p-3.5 font-mono text-[11px] sm:text-xs text-slate-300 overflow-x-auto leading-relaxed"><code>{onboardingCurlSnippet}</code></pre>
           </div>
           {#if testEventError}
             <p class="text-xs text-rose-500 font-medium" role="alert">{testEventError}</p>
