@@ -46,6 +46,28 @@ func newFiberConfig(cfg *config.Config) fiber.Config {
 	return fc
 }
 
+func buildPublicIngestPaths(cfg *config.Config) map[string]bool {
+	paths := make(map[string]bool, len(publicIngestPaths)+1)
+	for k, v := range publicIngestPaths {
+		paths[k] = v
+	}
+	if cfg != nil {
+		if alias := cfg.NormalizedIngestAlias(); alias != "" {
+			paths[alias] = true
+		}
+	}
+	return paths
+}
+
+func registerIngestAlias(app *fiber.App, cfg *config.Config, handler fiber.Handler) {
+	if cfg == nil || handler == nil {
+		return
+	}
+	if alias := cfg.NormalizedIngestAlias(); alias != "" {
+		app.Post(alias, handler)
+	}
+}
+
 // registerCORS: public ingestion = any origin, no credentials; everything else =
 // credentialed CORS restricted to WEB_ORIGIN.
 func registerCORS(app *fiber.App, cfg *config.Config) {
@@ -53,14 +75,15 @@ func registerCORS(app *fiber.App, cfg *config.Config) {
 	if cfg != nil {
 		origins = cfg.AllowedWebOrigins()
 	}
+	ingestPaths := buildPublicIngestPaths(cfg)
 	app.Use(cors.New(cors.Config{
-		Next:         func(c *fiber.Ctx) bool { return !publicIngestPaths[c.Path()] },
+		Next:         func(c *fiber.Ctx) bool { return !ingestPaths[c.Path()] },
 		AllowOrigins: "*",
 		AllowHeaders: corsHeaders,
 		AllowMethods: "POST, OPTIONS",
 	}))
 	dashboard := cors.Config{
-		Next:             func(c *fiber.Ctx) bool { return publicIngestPaths[c.Path()] },
+		Next:             func(c *fiber.Ctx) bool { return ingestPaths[c.Path()] },
 		AllowHeaders:     corsHeaders,
 		AllowCredentials: true,
 		AllowMethods:     "GET, POST, HEAD, PUT, DELETE, PATCH, OPTIONS",
@@ -154,6 +177,7 @@ func SetupWithContainer(c *Container) *fiber.App {
 	api := app.Group("/api/v1")
 	// Public ingestion endpoint authenticated by Project API Key
 	api.Post("/ingest", c.IngestionHandler.IngestEvents)
+	registerIngestAlias(app, c.Config, c.IngestionHandler.IngestEvents)
 	api.Post("/identify", c.PersonHandler.Identify)
 	api.Post("/alias", c.PersonHandler.Alias)
 	if c.AnnotationHandler != nil {

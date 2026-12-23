@@ -52,10 +52,11 @@ type Config struct {
 	TrustedProxies []string `env:"TRUSTED_PROXIES" envSeparator:","`
 	ProxyHeader    string   `env:"PROXY_HEADER" envDefault:"X-Forwarded-For"`
 
-	IngestionMaxBodyBytes     int64 `env:"INGESTION_MAX_BODY_BYTES" envDefault:"262144"`
-	IngestionMaxBatchSize     int   `env:"INGESTION_MAX_BATCH_SIZE" envDefault:"100"`
-	IngestionMaxPropertyBytes int64 `env:"INGESTION_MAX_PROPERTY_BYTES" envDefault:"16384"`
-	QueueMaxRetries           int   `env:"QUEUE_MAX_RETRIES" envDefault:"5"`
+	IngestionMaxBodyBytes     int64  `env:"INGESTION_MAX_BODY_BYTES" envDefault:"262144"`
+	IngestionMaxBatchSize     int    `env:"INGESTION_MAX_BATCH_SIZE" envDefault:"100"`
+	IngestionMaxPropertyBytes int64  `env:"INGESTION_MAX_PROPERTY_BYTES" envDefault:"16384"`
+	QueueMaxRetries           int    `env:"QUEUE_MAX_RETRIES" envDefault:"5"`
+	IngestAlias               string `env:"KINETIQ_INGEST_ALIAS" envDefault:""`
 
 	LogLevel string `env:"LOG_LEVEL" envDefault:"debug"`
 
@@ -94,11 +95,34 @@ func (c *Config) AllowedWebOrigins() []string {
 	return out
 }
 
-// Validate refuses wildcard credentialed CORS origins and, in production, default secrets.
+// NormalizedIngestAlias returns the trimmed, leading-slash ingest alias path, or "" if unset.
+func (c *Config) NormalizedIngestAlias() string {
+	alias := strings.TrimSpace(c.IngestAlias)
+	if alias == "" {
+		return ""
+	}
+	if !strings.HasPrefix(alias, "/") {
+		alias = "/" + alias
+	}
+	if len(alias) > 1 {
+		alias = strings.TrimRight(alias, "/")
+	}
+	if alias == "" {
+		return "/"
+	}
+	return alias
+}
+
+// Validate refuses wildcard credentialed CORS origins, invalid ingest aliases, and in production, default secrets.
 func (c *Config) Validate() error {
 	for _, o := range c.AllowedWebOrigins() {
 		if strings.Contains(o, "*") {
 			return errors.New("WEB_ORIGIN must list explicit origins; wildcards are not allowed with credentials")
+		}
+	}
+	if alias := c.NormalizedIngestAlias(); alias != "" {
+		if alias == "/" || strings.ContainsAny(alias, " \t\r\n?#") {
+			return errors.New("KINETIQ_INGEST_ALIAS must be a valid non-root URL path without whitespace or query characters")
 		}
 	}
 	if c.AppEnv != "production" {
@@ -121,6 +145,7 @@ func (c *Config) LogSafeConfig(logger *slog.Logger) {
 		slog.String("auth_base_url", c.AuthBaseURL),
 		slog.Int64("max_body_bytes", c.IngestionMaxBodyBytes),
 		slog.Int("max_batch_size", c.IngestionMaxBatchSize),
+		slog.String("ingest_alias", c.NormalizedIngestAlias()),
 		slog.Int("db_max_open_conns", c.DBMaxOpenConns),
 		slog.Int("db_max_idle_conns", c.DBMaxIdleConns),
 		slog.Int64("db_slow_query_threshold_ms", c.DBSlowQueryThresholdMs),
