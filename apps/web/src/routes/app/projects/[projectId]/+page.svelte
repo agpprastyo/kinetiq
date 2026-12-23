@@ -21,7 +21,6 @@
     type VolumeData,
     type ProjectAnnotation,
     type AnnotationCategory,
-    type SharedDashboard,
     type FunnelData,
     type BreakdownItem,
     type ProjectApiKey,
@@ -49,12 +48,13 @@
   import InsightWidgetGrid from "$lib/components/analytics/InsightWidgetGrid.svelte";
   import CreateInsightModal from "$lib/components/analytics/CreateInsightModal.svelte";
   import WeeklyDigestCard from "$lib/components/analytics/WeeklyDigestCard.svelte";
+  import ShareDashboardPanel from "$lib/components/project/ShareDashboardPanel.svelte";
+  import OverviewKpiCards from "$lib/components/project/OverviewKpiCards.svelte";
   import { copyToClipboard } from "$lib/utils";
   import {
     RefreshCw,
     Copy,
     Check,
-    Users,
     Zap,
     TrendingUp,
     BarChart3,
@@ -122,60 +122,7 @@
     }
   }
 
-  let shares = $state<SharedDashboard[]>([]);
   let showSharePanel = $state(false);
-  let sharesLoading = $state(false);
-  let shareTitle = $state("");
-  let shareRange = $state<"24h" | "7d" | "30d">("7d");
-  let shareCreating = $state(false);
-  let shareError = $state("");
-  let copiedShareSlug = $state<string | null>(null);
-
-  async function openSharePanel() {
-    showSharePanel = !showSharePanel;
-    if (!showSharePanel || !projectId) return;
-    if (!shareTitle && project?.name) {
-      shareTitle = `${project.name} Analytics`;
-    }
-    sharesLoading = true;
-    shareError = "";
-    try {
-      shares = await api.listShares(projectId);
-    } catch (err: any) {
-      shareError = toSafeUserMessage(err, "Failed to load shared links.");
-    } finally {
-      sharesLoading = false;
-    }
-  }
-
-  async function createShareLink(e: SubmitEvent) {
-    e.preventDefault();
-    if (!projectId) return;
-    shareCreating = true;
-    shareError = "";
-    try {
-      const created = await api.createShare(projectId, {
-        title: shareTitle.trim() || `${project?.name || "Project"} Analytics`,
-        range: shareRange,
-      });
-      shares = [created, ...shares];
-    } catch (err: any) {
-      shareError = toSafeUserMessage(err, "Failed to create share link.");
-    } finally {
-      shareCreating = false;
-    }
-  }
-
-  async function revokeShareLink(shareId: string) {
-    if (!projectId) return;
-    shareError = "";
-    try {
-      await api.revokeShare(projectId, shareId);
-      shares = shares.filter((s) => s.id !== shareId);
-    } catch (err: any) {
-      shareError = toSafeUserMessage(err, "Failed to revoke share link.");
-    }
-  }
 
   // Phase 16: Device & Geo Breakdowns
   let devices = $state<DeviceBreakdownItem[]>([]);
@@ -759,7 +706,7 @@
       <Button
         variant="secondary"
         size="sm"
-        onclick={openSharePanel}
+        onclick={() => (showSharePanel = !showSharePanel)}
         title="Share public read-only dashboard"
       >
         Share
@@ -767,87 +714,12 @@
     </div>
   </div>
 
-  {#if showSharePanel}
-    <Card class="space-y-4 border border-[var(--border-subtle)]">
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <h2 class="text-sm font-bold text-[var(--text-primary)]">Public Shareable Dashboards</h2>
-          <p class="text-xs text-[var(--text-muted)]">
-            Share read-only aggregate metrics with stakeholders (zero PII exposed).
-          </p>
-        </div>
-        <Button variant="secondary" size="sm" onclick={() => (showSharePanel = false)}>Close</Button>
-      </div>
-
-      <form onsubmit={createShareLink} class="flex flex-wrap items-center gap-2">
-        <input
-          type="text"
-          bind:value={shareTitle}
-          placeholder="Dashboard title (e.g. Public KPIs)"
-          maxlength="120"
-          class="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg text-xs bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
-        />
-        <select
-          bind:value={shareRange}
-          aria-label="Shared dashboard range"
-          class="px-2.5 py-1.5 rounded-lg text-xs bg-[var(--bg-surface-muted)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
-        >
-          <option value="24h">Last 24h</option>
-          <option value="7d">Last 7d</option>
-          <option value="30d">Last 30d</option>
-        </select>
-        <Button type="submit" size="sm" disabled={shareCreating}>
-          {shareCreating ? "Creating..." : "Create Share Link"}
-        </Button>
-      </form>
-
-      {#if shareError}
-        <p class="text-xs text-rose-600 dark:text-rose-400">{shareError}</p>
-      {/if}
-
-      {#if sharesLoading}
-        <p class="text-xs text-[var(--text-muted)]">Loading share links...</p>
-      {:else if shares.length === 0}
-        <p class="text-xs text-[var(--text-muted)]">No active share links yet.</p>
-      {:else}
-        <div class="divide-y divide-[var(--border-subtle)]">
-          {#each shares as s}
-            <div class="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div class="min-w-0">
-                <div class="font-semibold text-[var(--text-primary)]">{s.scope_config.title}</div>
-                <a
-                  href="/share/{s.slug}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="font-mono text-[11px] text-[var(--brand-primary)] hover:underline"
-                >
-                  /share/{s.slug}
-                </a>
-                <span class="ml-2 text-[11px] text-[var(--text-muted)]">({s.scope_config.range})</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onclick={async () => {
-                    const url = `${window.location.origin}/share/${s.slug}`;
-                    await copyToClipboard(url);
-                    copiedShareSlug = s.slug;
-                    setTimeout(() => { copiedShareSlug = null; }, 2000);
-                  }}
-                >
-                  {copiedShareSlug === s.slug ? "Copied" : "Copy Link"}
-                </Button>
-                <Button variant="danger" size="sm" onclick={() => revokeShareLink(s.id)}>
-                  Revoke
-                </Button>
-              </div>
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </Card>
-  {/if}
+  <ShareDashboardPanel
+    {projectId}
+    projectName={project?.name}
+    open={showSharePanel}
+    onClose={() => (showSharePanel = false)}
+  />
 
   {#if cardErrors.summary}
     <div role="alert" class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-between">
@@ -1007,113 +879,16 @@
 
   <!-- 12-Column Soft-Emerald Bento Grid -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-    <!-- LEFT COLUMN (3 cols): Forest Emerald Hero Project Card + Active Users Card -->
-    <div class="lg:col-span-3 flex flex-col gap-5">
-      <!-- 1. Forest Emerald Hero Project Card -->
-      <div class="rounded-[24px] bg-gradient-to-br from-[#127852] via-[#106B49] to-[#0C5439] text-white p-6 shadow-[var(--shadow-bento)] flex flex-col justify-between relative overflow-hidden min-h-[260px]">
-        <div class="w-36 h-36 rounded-full bg-white/5 absolute -right-10 -top-10 pointer-events-none"></div>
-        <div class="w-24 h-24 rounded-full bg-emerald-300/10 absolute -left-8 -bottom-8 pointer-events-none"></div>
-
-        <div class="flex items-center justify-between relative z-10">
-          <div>
-            <span class="text-xs font-semibold text-emerald-100/90 block">Project Overview</span>
-            <span class="text-[11px] text-emerald-100/70">Live Activity Tracker</span>
-          </div>
-          <a
-            href="/app/projects/{projectId}/settings"
-            class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
-            title="Project Settings"
-          >
-            <ArrowUpRight class="w-4 h-4" />
-          </a>
-        </div>
-
-        <!-- Middle Card Inner Surface -->
-        <div class="my-5 p-4 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 space-y-3 relative z-10">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold tracking-wide uppercase text-emerald-100 truncate max-w-[140px]">
-              {project ? project.name : "Project"}
-            </span>
-            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-400/20 text-emerald-200">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-ping"></span>
-              LIVE
-            </span>
-          </div>
-
-          <div class="min-w-0">
-            <div class="text-[11px] text-emerald-100/75 truncate" title={`Total Recorded Activity (${rangeLabel})`}>Total Recorded Activity ({rangeLabel})</div>
-            <div class="flex items-baseline gap-2.5 mt-0.5">
-              <div class="text-3xl font-extrabold tracking-tight font-sans">
-                {summary ? summary.total_events.toLocaleString() : "..."}
-              </div>
-              {#if summary?.events_delta_pct !== undefined}
-                <span
-                  class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold {summary.events_delta_pct >= 0 ? 'bg-emerald-400/20 text-emerald-100' : 'bg-rose-400/25 text-rose-100'}"
-                  title="vs previous period"
-                >
-                  {summary.events_delta_pct >= 0 ? "+" : ""}{summary.events_delta_pct}%
-                </span>
-              {/if}
-            </div>
-          </div>
-
-          <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-emerald-100/80">
-            <span class="font-mono">{primaryKeyPrefix}••••</span>
-            <span>Saved {project?.retention_days || 90} days</span>
-          </div>
-        </div>
-
-        <!-- Bottom Action Pills -->
-        <div class="flex items-center gap-2 relative z-10">
-          <a
-            href="/app/projects/{projectId}/live"
-            class="flex-1 py-2 px-3 rounded-full bg-white text-[#127852] text-xs font-bold text-center hover:bg-emerald-50 transition-colors flex items-center justify-center gap-1"
-          >
-            <span>Live Feed</span>
-            <ArrowUpRight class="w-3.5 h-3.5" />
-          </a>
-          <a
-            href="/app/projects/{projectId}/settings"
-            class="flex-1 py-2 px-3 rounded-full bg-white/15 text-white text-xs font-semibold text-center hover:bg-white/25 transition-colors"
-          >
-            API Keys ({activeKeyCount})
-          </a>
-        </div>
-      </div>
-
-      <!-- 2. Active Visitors Card -->
-      <Card class="flex flex-col justify-between space-y-3">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="text-xs font-semibold text-[var(--text-secondary)] block">Active People</span>
-            <span class="text-[11px] text-[var(--text-muted)]">Unique visitors ({rangeLabel})</span>
-          </div>
-          <div class="w-9 h-9 rounded-full bg-[var(--brand-soft)] text-[var(--brand-primary)] flex items-center justify-center">
-            <Users class="w-4 h-4" />
-          </div>
-        </div>
-
-        <div class="flex items-baseline justify-between pt-1">
-          <span class="text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-            {summary ? summary.unique_distinct_ids.toLocaleString() : "..."}
-          </span>
-          {#if summary?.users_delta_pct !== undefined}
-            <Badge variant={summary.users_delta_pct >= 0 ? "emerald" : "rose"}>
-              {summary.users_delta_pct >= 0 ? "+" : ""}{summary.users_delta_pct}%
-            </Badge>
-          {:else}
-            <Badge variant="emerald">Active</Badge>
-          {/if}
-        </div>
-
-        <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-          <span>Most Popular Action</span>
-          <span class="font-semibold text-[var(--text-primary)]">
-            {topEvents.length > 0 ? topEvents[0].event_name : "No activity yet"}
-          </span>
-        </div>
-      </Card>
-    </div>
+    <OverviewKpiCards
+      {projectId}
+      projectName={project?.name}
+      retentionDays={project?.retention_days}
+      {rangeLabel}
+      {summary}
+      {primaryKeyPrefix}
+      {activeKeyCount}
+      topEventName={topEvents.length > 0 ? topEvents[0].event_name : null}
+    />
 
     <!-- CENTER COLUMN (6 cols): Activity Chart + Most Frequent Actions Table -->
     <div class="lg:col-span-6 flex flex-col gap-5">
