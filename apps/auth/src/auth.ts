@@ -123,6 +123,36 @@ export function pushDevEmail(item: Omit<OutboxEmailItem, "id" | "createdAt">) {
 
 const webOrigin = process.env.PUBLIC_APP_URL || process.env.WEB_ORIGIN || "http://localhost:5173";
 
+function isConfiguredCredential(value: string | undefined): value is string {
+  const trimmed = value?.trim();
+  return Boolean(trimmed && !trimmed.includes("placeholder"));
+}
+
+export function getConfiguredSocialProviders(env: Record<string, string | undefined> = process.env) {
+  const google =
+    isConfiguredCredential(env.GOOGLE_CLIENT_ID) &&
+    isConfiguredCredential(env.GOOGLE_CLIENT_SECRET);
+  const github =
+    isConfiguredCredential(env.GITHUB_CLIENT_ID) &&
+    isConfiguredCredential(env.GITHUB_CLIENT_SECRET);
+  return { google, github };
+}
+
+const configuredSocial = getConfiguredSocialProviders();
+const socialProviders: Record<string, { clientId: string; clientSecret: string }> = {};
+if (configuredSocial.google) {
+  socialProviders.google = {
+    clientId: process.env.GOOGLE_CLIENT_ID!.trim(),
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET!.trim(),
+  };
+}
+if (configuredSocial.github) {
+  socialProviders.github = {
+    clientId: process.env.GITHUB_CLIENT_ID!.trim(),
+    clientSecret: process.env.GITHUB_CLIENT_SECRET!.trim(),
+  };
+}
+
 export const auth = betterAuth({
   appName: "Kinetiq Analytics",
   database: drizzleAdapter(db, {
@@ -152,16 +182,7 @@ export const auth = betterAuth({
       });
     },
   },
-  socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID || "kinetiq-google-client-id-placeholder",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "kinetiq-google-client-secret-placeholder",
-    },
-    github: {
-      clientId: process.env.GITHUB_CLIENT_ID || "kinetiq-github-client-id-placeholder",
-      clientSecret: process.env.GITHUB_CLIENT_SECRET || "kinetiq-github-client-secret-placeholder",
-    },
-  },
+  socialProviders,
   plugins: [
     organization({
       allowUserToCreateOrganization: true,
