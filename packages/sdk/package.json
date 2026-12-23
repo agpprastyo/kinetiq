@@ -27,7 +27,7 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "build": "bun build ./src/index.ts --outfile ./dist/index.mjs --format esm && bun build ./src/index.ts --outfile ./dist/index.js --format cjs && tsc --emitDeclarationOnly --outDir ./dist --rootDir ./src"
+    "build": "bun build ./src/index.ts --outfile ./dist/index.mjs --format esm && bun build ./src/index.ts --outfile ./dist/index.js --format cjs && bun build ./src/script.ts --outfile ./dist/kinetiq.min.js --format iife --minify && tsc --emitDeclarationOnly --outDir ./dist --rootDir ./src"
   },
   "devDependencies": {
     "vitest": "^4.1.11",
