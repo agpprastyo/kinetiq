@@ -115,8 +115,6 @@ func AuthenticateKey(c *fiber.Ctx, keys auth.APIKeyValidator, l Limiter) (uuid.U
 // @Failure 503 {object} response.Response
 // @Router /api/v1/ingest [post]
 func (h *Handler) IngestEvents(c *fiber.Ctx) error {
-	ctx := c.UserContext()
-
 	// 1. Authenticate API Key (IP-throttled on repeated invalid keys)
 	projectID, ok, err := AuthenticateKey(c, h.keyAuth, h.limiter)
 	if !ok {
@@ -131,6 +129,11 @@ func (h *Handler) IngestEvents(c *fiber.Ctx) error {
 		return response.Error(c, fiber.StatusBadRequest, "INVALID_BODY", "Invalid event JSON payload")
 	}
 
+	return h.ingestNormalizedEvents(c, projectID, events)
+}
+
+func (h *Handler) ingestNormalizedEvents(c *fiber.Ctx, projectID uuid.UUID, events []EventPayload) error {
+	ctx := c.UserContext()
 	observability.DefaultMetrics.IngestEventsReceived(len(events))
 
 	// 3. Check batch limits
