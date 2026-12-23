@@ -1112,6 +1112,14 @@
             </div>
             <pre class="p-3 rounded-xl bg-black/25 text-[11px] font-mono text-emerald-100 overflow-x-auto leading-relaxed">POST /api/v1/ingest
 Authorization: Bearer {primaryActivePrefix}••••</pre>
+            <details class="rounded-xl bg-black/20 px-3 py-2 text-[11px] text-emerald-100/90">
+              <summary class="cursor-pointer font-semibold select-none">
+                Ad-blocker Bypass (First-Party Reverse Proxy)
+              </summary>
+              <p class="mt-1.5 text-emerald-100/80 leading-relaxed">
+                Proxy <code class="font-mono">/_k/*</code> → <code class="font-mono">/api/v1/*</code> on your app domain (or set <code class="font-mono">KINETIQ_INGEST_ALIAS=/e</code>). See <code class="font-mono">docs/sdk.md</code> for Next.js, SvelteKit, Caddy, Nginx, and Cloudflare Workers snippets.
+              </p>
+            </details>
           </div>
         </div>
 

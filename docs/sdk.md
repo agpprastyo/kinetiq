@@ -117,3 +117,121 @@ curl -X POST http://localhost:8080/api/v1/ingest \
 ```
 
 A successful request returns `202 Accepted` and queues the batch into Redis Streams for asynchronous processing into PostgreSQL.
+
+---
+
+## 5. Ad-Blocker Bypass (First-Party Reverse Proxy)
+
+Browser ad-blockers commonly block requests to third-party analytics domains or URLs containing `/api/v1/ingest`. Serving Kinetiq through a first-party path on your own domain (e.g. `https://app.yourdomain.com/_k/*` → your Kinetiq API) prevents client-side blocking.
+
+You can also set `KINETIQ_INGEST_ALIAS=/e` on the Kinetiq API server to expose a neutral ingestion path (`POST /e`).
+
+### Next.js (`next.config.ts`)
+
+```typescript
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  async rewrites() {
+    const kinetiqUrl = process.env.KINETIQ_API_URL ?? "https://analytics.yourdomain.com";
+    return [
+      { source: "/_k/script.js", destination: `${kinetiqUrl}/kinetiq.js` },
+      { source: "/_k/ingest", destination: `${kinetiqUrl}/api/v1/ingest` },
+      { source: "/_k/identify", destination: `${kinetiqUrl}/api/v1/identify` },
+      { source: "/_k/alias", destination: `${kinetiqUrl}/api/v1/alias` },
+    ];
+  },
+};
+
+export default nextConfig;
+```
+
+### SvelteKit (`src/hooks.server.ts`)
+
+```typescript
+import type { Handle } from "@sveltejs/kit";
+
+const KINETIQ_API_URL = process.env.KINETIQ_API_URL ?? "https://analytics.yourdomain.com";
+
+export const handle: Handle = async ({ event, resolve }) => {
+  if (event.url.pathname.startsWith("/_k/")) {
+    const targetPath = event.url.pathname
+      .replace(/^\/_k\/script\.js$/, "/kinetiq.js")
+      .replace(/^\/_k\//, "/api/v1/");
+    const targetUrl = `${KINETIQ_API_URL}${targetPath}${event.url.search}`;
+
+    return fetch(targetUrl, {
+      method: event.request.method,
+      headers: event.request.headers,
+      body: event.request.method === "GET" || event.request.method === "HEAD"
+        ? undefined
+        : await event.request.arrayBuffer(),
+    });
+  }
+
+  return resolve(event);
+};
+```
+
+### Caddy (`Caddyfile`)
+
+```caddyfile
+app.yourdomain.com {
+  handle_path /_k/* {
+    rewrite * /api/v1{path}
+    reverse_proxy https://analytics.yourdomain.com {
+      header_up Host {upstream_hostport}
+    }
+  }
+
+  # Optional: serve kinetiq.js from a neutral path
+  handle /_k/script.js {
+    rewrite * /kinetiq.js
+    reverse_proxy https://analytics.yourdomain.com {
+      header_up Host {upstream_hostport}
+    }
+  }
+}
+```
+
+### Nginx (`nginx.conf`)
+
+```nginx
+location = /_k/script.js {
+  proxy_pass https://analytics.yourdomain.com/kinetiq.js;
+  proxy_ssl_server_name on;
+  proxy_set_header Host analytics.yourdomain.com;
+}
+
+location /_k/ {
+  rewrite ^/_k/(.*)$ /api/v1/$1 break;
+  proxy_pass https://analytics.yourdomain.com;
+  proxy_ssl_server_name on;
+  proxy_set_header Host analytics.yourdomain.com;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+### Cloudflare Workers (`worker.ts`)
+
+```typescript
+const KINETIQ_ORIGIN = "https://analytics.yourdomain.com";
+
+export default {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith("/_k/")) {
+      return fetch(request);
+    }
+
+    const mapped =
+      url.pathname === "/_k/script.js"
+        ? "/kinetiq.js"
+        : url.pathname.replace(/^\/_k\//, "/api/v1/");
+
+    const upstream = new URL(mapped + url.search, KINETIQ_ORIGIN);
+    return fetch(new Request(upstream.toString(), request));
+  },
+};
+```
+
