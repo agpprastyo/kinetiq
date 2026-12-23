@@ -67,6 +67,8 @@ func main() {
 		runDoctor(os.Args[2:])
 	case "upgrade":
 		runUpgrade(os.Args[2:])
+	case "tail":
+		runTail(os.Args[2:])
 	default:
 		fmt.Printf("Unknown command: %s\n", os.Args[1])
 		printUsage()
@@ -84,6 +86,7 @@ func printUsage() {
 	fmt.Println("  kinetiq vacuum [--analyze]")
 	fmt.Println("  kinetiq doctor [--json]")
 	fmt.Println("  kinetiq upgrade [--dry-run] [--skip-health]")
+	fmt.Println("  kinetiq tail --project-id <uuid> [--endpoint <url>] [--token <token>] [--limit <N>]")
 	fmt.Println("  kinetiq version | --version | -v")
 }
 
