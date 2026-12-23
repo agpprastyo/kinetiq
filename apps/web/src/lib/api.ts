@@ -111,6 +111,10 @@ export interface CreateProjectResponse {
 export interface SummaryData {
   total_events: number;
   unique_distinct_ids: number;
+  previous_total_events?: number;
+  previous_unique_distinct_ids?: number;
+  events_delta_pct?: number;
+  users_delta_pct?: number;
   breakdown?: { value: string; count: number }[];
 }
 
@@ -149,6 +153,25 @@ export interface VolumePoint {
 export interface VolumeData {
   interval: string;
   points: VolumePoint[];
+}
+
+export type AnnotationCategory = "deploy" | "campaign" | "release" | "incident" | "other";
+
+export interface ProjectAnnotation {
+  id: string;
+  project_id: string;
+  label: string;
+  category: AnnotationCategory | string;
+  occurred_at: string;
+  metadata?: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface CreateAnnotationPayload {
+  label: string;
+  category?: AnnotationCategory;
+  occurred_at?: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface FunnelStep {
@@ -440,9 +463,16 @@ export const api = {
     return res.json();
   },
 
-  getSummary: (projectId: string, from: string, to: string, signal?: AbortSignal, extra?: QueryExtras) =>
+  getSummary: (
+    projectId: string,
+    from: string,
+    to: string,
+    signal?: AbortSignal,
+    extra?: QueryExtras,
+    compare?: "previous_period"
+  ) =>
     request<SummaryData>(
-      `/projects/${projectId}/analytics/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${extrasToQuery(extra)}`,
+      `/projects/${projectId}/analytics/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${compare ? `&compare=${encodeURIComponent(compare)}` : ""}${extrasToQuery(extra)}`,
       { signal }
     ),
 
@@ -457,6 +487,20 @@ export const api = {
       `/projects/${projectId}/analytics/volume?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&interval=${interval}${extrasToQuery(extra)}`,
       { signal }
     ),
+
+  listAnnotations: (projectId: string, from?: string, to?: string, signal?: AbortSignal) => {
+    const params = new URLSearchParams();
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    const qs = params.toString();
+    return request<ProjectAnnotation[]>(`/projects/${projectId}/annotations${qs ? `?${qs}` : ""}`, { signal });
+  },
+
+  createAnnotation: (projectId: string, payload: CreateAnnotationPayload) =>
+    request<ProjectAnnotation>(`/projects/${projectId}/annotations`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   getFunnel: (projectId: string, from: string, to: string, steps: string[], signal?: AbortSignal, extra?: QueryExtras, opts?: FunnelOptions) =>
     request<FunnelData>(

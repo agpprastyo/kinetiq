@@ -15,11 +15,15 @@ const (
 )
 
 type SummaryResponse struct {
-	From              string                  `json:"from"`
-	To                string                  `json:"to"`
-	TotalEvents       int64                   `json:"total_events"`
-	UniqueDistinctIds int64                   `json:"unique_distinct_ids"`
-	Breakdown         []PropertyBreakdownItem `json:"breakdown,omitempty"`
+	From                      string                  `json:"from"`
+	To                        string                  `json:"to"`
+	TotalEvents               int64                   `json:"total_events"`
+	UniqueDistinctIds         int64                   `json:"unique_distinct_ids"`
+	PreviousTotalEvents       *int64                  `json:"previous_total_events,omitempty"`
+	PreviousUniqueDistinctIds *int64                  `json:"previous_unique_distinct_ids,omitempty"`
+	EventsDeltaPct            *float64                `json:"events_delta_pct,omitempty"`
+	UsersDeltaPct             *float64                `json:"users_delta_pct,omitempty"`
+	Breakdown                 []PropertyBreakdownItem `json:"breakdown,omitempty"`
 }
 
 type TopEventItem struct {
