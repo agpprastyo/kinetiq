@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,7 +26,7 @@ func isVersionArg(arg string) bool {
 }
 
 func printVersion(w io.Writer) {
-	fmt.Fprintf(w, "kinetiq %s\n", Version)
+	_, _ = fmt.Fprintf(w, "kinetiq %s\n", Version)
 }
 
 func main() {
@@ -125,7 +124,7 @@ func runImport(source, filePath string, args []string) {
 		}
 	}
 
-	f, err := os.Open(filePath)
+	f, err := os.Open(filePath) //nolint:gosec // CLI explicitly opens user-provided import file path
 	if err != nil {
 		fmt.Printf("Error opening file: %v\n", err)
 		os.Exit(1)
@@ -267,7 +266,7 @@ func runVacuum(args []string) {
 func legacyBackup() {
 	ts := time.Now().Format("20060102-150405")
 	out := fmt.Sprintf("kinetiq-backup-%s.tar.gz", ts)
-	f, err := os.Create(out)
+	f, err := os.Create(out) // #nosec G304 -- timestamped backup filename in current working directory
 	if err != nil {
 		panic(err)
 	}
@@ -296,7 +295,7 @@ func legacyBackup() {
 
 	fmt.Printf("Backup created: %s\n", out)
 	h := sha256.New()
-	if data, err := os.ReadFile(out); err == nil {
+	if data, err := os.ReadFile(out); err == nil { // #nosec G304 -- out is generated backup filename
 		h.Write(data)
 		fmt.Printf("SHA256: %s\n", hex.EncodeToString(h.Sum(nil)))
 	}
@@ -305,7 +304,7 @@ func legacyBackup() {
 func restore(file string) {
 	fmt.Printf("Restoring from %s (dry-run: true by default)\n", file)
 	h := sha256.New()
-	if data, err := os.ReadFile(file); err == nil {
+	if data, err := os.ReadFile(file); err == nil { //nolint:gosec // CLI explicitly reads user-specified backup file
 		h.Write(data)
 		fmt.Printf("SHA256: %s\n", hex.EncodeToString(h.Sum(nil)))
 	}
@@ -313,18 +312,13 @@ func restore(file string) {
 }
 
 func addFile(tw *tar.Writer, name string) {
-	data, err := os.ReadFile(name)
+	data, err := os.ReadFile(name) //nolint:gosec // internal helper reads fixed backup filenames
 	if err != nil {
 		return
 	}
 	hdr := &tar.Header{Name: name, Mode: 0600, Size: int64(len(data)), ModTime: time.Now()}
-	tw.WriteHeader(hdr)
-	tw.Write(data)
-}
-
-func runCmd(name string, args ...string) error {
-	cmd := exec.Command(name, args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
+	if err := tw.WriteHeader(hdr); err != nil {
+		return
+	}
+	_, _ = tw.Write(data)
 }

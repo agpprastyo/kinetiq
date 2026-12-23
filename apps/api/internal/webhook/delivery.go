@@ -120,13 +120,14 @@ func (cb *CircuitBreaker) GetState() CircuitState {
 // RecordSuccess records success
 func (cb *CircuitBreaker) RecordSuccess() {
 	state := cb.GetState()
-	if state == StateHalfOpen {
+	switch state {
+	case StateHalfOpen:
 		if atomic.AddInt32(&cb.successCount, 1) >= cb.successThreshold {
 			atomic.StoreInt32(&cb.state, int32(StateClosed))
 			atomic.StoreInt32(&cb.failCount, 0)
 			atomic.StoreInt32(&cb.successCount, 0)
 		}
-	} else if state == StateClosed {
+	case StateClosed:
 		atomic.StoreInt32(&cb.failCount, 0)
 	}
 }
@@ -180,7 +181,7 @@ func (d *Dispatcher) Deliver(ctx context.Context, targetURL, secret string, payl
 			continue
 		}
 		lastStatus = resp.StatusCode
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			return DeliveryResult{StatusCode: resp.StatusCode, ResponseTimeMs: int(elapsed), Success: true}
 		}

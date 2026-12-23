@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -23,8 +22,8 @@ import (
 )
 
 func TestDataLifecycle_Retention_GDPR_Importer(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	ctx := context.Background()
 	container, err := app.NewContainer(ctx)
@@ -73,7 +72,9 @@ func TestDataLifecycle_Retention_GDPR_Importer(t *testing.T) {
 			Success bool             `json:"success"`
 			Data    retention.Policy `json:"data"`
 		}
-		json.NewDecoder(resp.Body).Decode(&polResp)
+		if err := json.NewDecoder(resp.Body).Decode(&polResp); err != nil {
+			t.Fatalf("failed to decode retention policy: %v", err)
+		}
 		if polResp.Data.RetentionDays != 90 {
 			t.Errorf("expected 90 days default, got %d", polResp.Data.RetentionDays)
 		}
@@ -91,7 +92,9 @@ func TestDataLifecycle_Retention_GDPR_Importer(t *testing.T) {
 			t.Fatalf("expected 200 OK, got %d", putResp.StatusCode)
 		}
 
-		json.NewDecoder(putResp.Body).Decode(&polResp)
+		if err := json.NewDecoder(putResp.Body).Decode(&polResp); err != nil {
+			t.Fatalf("failed to decode updated retention policy: %v", err)
+		}
 		if polResp.Data.RetentionDays != 30 {
 			t.Errorf("expected 30 days after update, got %d", polResp.Data.RetentionDays)
 		}
@@ -176,7 +179,9 @@ func TestDataLifecycle_Retention_GDPR_Importer(t *testing.T) {
 		var prevResult struct {
 			Data retention.PreviewResult `json:"data"`
 		}
-		json.NewDecoder(prevResp.Body).Decode(&prevResult)
+		if err := json.NewDecoder(prevResp.Body).Decode(&prevResult); err != nil {
+			t.Fatalf("failed to decode preview response: %v", err)
+		}
 		if prevResult.Data.AffectedEvents != 5 {
 			t.Errorf("expected 5 affected events in preview, got %d", prevResult.Data.AffectedEvents)
 		}
@@ -195,7 +200,9 @@ func TestDataLifecycle_Retention_GDPR_Importer(t *testing.T) {
 		var purgeResult struct {
 			Data retention.PurgeResult `json:"data"`
 		}
-		json.NewDecoder(runResp.Body).Decode(&purgeResult)
+		if err := json.NewDecoder(runResp.Body).Decode(&purgeResult); err != nil {
+			t.Fatalf("failed to decode purge response: %v", err)
+		}
 		if purgeResult.Data.DeletedEvents != 5 {
 			t.Errorf("expected 5 deleted events, got %d", purgeResult.Data.DeletedEvents)
 		}
@@ -277,7 +284,9 @@ func TestDataLifecycle_Retention_GDPR_Importer(t *testing.T) {
 				PseudonymID  string `json:"pseudonym_id"`
 			} `json:"data"`
 		}
-		json.NewDecoder(pseudoResp.Body).Decode(&pseudoRes)
+		if err := json.NewDecoder(pseudoResp.Body).Decode(&pseudoRes); err != nil {
+			t.Fatalf("failed to decode pseudonymize response: %v", err)
+		}
 		if pseudoRes.Data.AffectedRows != 4 || pseudoRes.Data.PseudonymID == "" {
 			t.Errorf("expected 4 pseudonymized rows with pseudonym ID, got %+v", pseudoRes)
 		}
@@ -451,8 +460,8 @@ not-json
 
 // Regression for #159: cross-tenant IDOR on retention + GDPR deletion endpoints.
 func TestRetentionCompliance_CrossTenantIDOR(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	ctx := context.Background()
 	container, err := app.NewContainer(ctx)

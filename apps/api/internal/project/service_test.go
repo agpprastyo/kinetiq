@@ -5,16 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
-
 	"kinetiq/internal/project"
 )
-
-type mockRepo struct {
-	createFunc func(ctx context.Context, ownerUserID, name string) (*project.Project, error)
-	listFunc   func(ctx context.Context, ownerUserID string) ([]project.Project, error)
-	getFunc    func(ctx context.Context, ownerUserID string, projectID uuid.UUID) (*project.Project, error)
-}
 
 func TestProjectService_Unit(t *testing.T) {
 	t.Run("Create rejects empty or whitespace-only names", func(t *testing.T) {

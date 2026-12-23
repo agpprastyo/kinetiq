@@ -24,7 +24,11 @@ func main() {
 		log.Fatalf("failed to initialize dependencies container: %v", err)
 	}
 	defer container.DBRouter.Close()
-	defer container.RedisClient.Close()
+	defer func() {
+		if err := container.RedisClient.Close(); err != nil {
+			log.Printf("Error closing redis client: %v", err)
+		}
+	}()
 
 	port := container.Config.Port
 	fiberApp := app.SetupWithContainer(container)
@@ -47,7 +51,9 @@ func main() {
 	}
 	cancel()
 	container.DBPool.Close()
-	container.RedisClient.Close()
+	if err := container.RedisClient.Close(); err != nil {
+		log.Printf("Error closing redis client: %v", err)
+	}
 
 	if serveErr != nil {
 		os.Exit(1)

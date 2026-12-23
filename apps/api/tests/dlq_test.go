@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 
 	"github.com/google/uuid"
@@ -19,8 +18,8 @@ import (
 )
 
 func TestDLQEndpointsAndReplay(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	server := setupTestServer()
 	userCookie := "admin_session_cookie"

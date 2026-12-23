@@ -26,8 +26,8 @@ import (
 
 func personTestEnv(t *testing.T) (*app.Container, *person.Service, *db.Queries) {
 	t.Helper()
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 	c, err := app.NewContainer(context.Background())
 	if err != nil {
 		t.Fatalf("container: %v", err)
@@ -67,9 +67,15 @@ func personTestEvent(t *testing.T, q *db.Queries, pid uuid.UUID, distinct string
 func personCount(t *testing.T, pool *pgxpool.Pool, pid uuid.UUID) (persons, mappings, orphans int) {
 	t.Helper()
 	ctx := context.Background()
-	pool.QueryRow(ctx, `SELECT count(*) FROM persons WHERE project_id=$1`, pid).Scan(&persons)
-	pool.QueryRow(ctx, `SELECT count(*) FROM person_distinct_ids WHERE project_id=$1`, pid).Scan(&mappings)
-	pool.QueryRow(ctx, `SELECT count(*) FROM persons p WHERE p.project_id=$1 AND NOT EXISTS (SELECT 1 FROM person_distinct_ids d WHERE d.person_id=p.id)`, pid).Scan(&orphans)
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM persons WHERE project_id=$1`, pid).Scan(&persons); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM person_distinct_ids WHERE project_id=$1`, pid).Scan(&mappings); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM persons p WHERE p.project_id=$1 AND NOT EXISTS (SELECT 1 FROM person_distinct_ids d WHERE d.person_id=p.id)`, pid).Scan(&orphans); err != nil {
+		t.Fatal(err)
+	}
 	return
 }
 
@@ -192,7 +198,9 @@ func TestPersonIdentity(t *testing.T) {
 			t.Fatal(err)
 		}
 		var got map[string]any
-		json.Unmarshal(props, &got)
+		if err := json.Unmarshal(props, &got); err != nil {
+			t.Fatal(err)
+		}
 		if got["k"] != float64(1) || got["once"] != float64(0) {
 			t.Fatalf("props=%v", got)
 		}
@@ -303,7 +311,9 @@ func TestPersonHTTP(t *testing.T) {
 			APIKey string `json:"api_key"`
 		} `json:"data"`
 	}
-	json.NewDecoder(cresp.Body).Decode(&pw)
+	if err := json.NewDecoder(cresp.Body).Decode(&pw); err != nil {
+		t.Fatal(err)
+	}
 	key := pw.Data.APIKey
 
 	post := func(path, auth string, body map[string]any) (int, map[string]any) {
@@ -318,7 +328,9 @@ func TestPersonHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out map[string]any
-		json.NewDecoder(resp.Body).Decode(&out)
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+			t.Fatal(err)
+		}
 		return resp.StatusCode, out
 	}
 
@@ -373,7 +385,9 @@ func TestPersonWorkerCapture(t *testing.T) {
 		t.Fatalf("person not created by worker: %v", err)
 	}
 	var got map[string]any
-	json.Unmarshal(props, &got)
+	if err := json.Unmarshal(props, &got); err != nil {
+		t.Fatal(err)
+	}
 	if got["plan"] != "team" || got["src"] != "ads" {
 		t.Fatalf("props=%v", got)
 	}

@@ -88,8 +88,8 @@ generate:
 test: test-unit test-component test-sdk test-web
 
 test-unit:
-	@echo "Running Unit Tests..."
-	@cd apps/api && go test -v ./internal/... ./cmd/...
+	@echo "Running Unit Tests (with -race)..."
+	@cd apps/api && go test -race -count=1 -v ./internal/... ./cmd/...
 
 test-component:
 	@echo "Running Component & Integration Tests..."
@@ -148,9 +148,20 @@ lint:
 	@echo "Running linters..."
 	@cd apps/api && go vet ./...
 	@cd apps/api && test -z "$$(gofmt -l .)" || (echo "Unformatted Go files found:" && gofmt -l . && exit 1)
+	@GOLANGCI_BIN="$$(command -v golangci-lint || echo "$$(go env GOPATH)/bin/golangci-lint")"; \
+	if [ -x "$$GOLANGCI_BIN" ]; then \
+		echo "Running golangci-lint..."; \
+		(cd apps/api && "$$GOLANGCI_BIN" run --config ../../.golangci.yml ./...); \
+	elif [ "$${CI:-false}" = "true" ]; then \
+		echo "ERROR: golangci-lint is required in CI"; exit 1; \
+	else \
+		echo "ℹ️  golangci-lint not installed locally, skipping (install v2: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest)"; \
+	fi
 	@echo "Go lint passed."
 	@echo "Running Auth TypeScript typecheck..."
-	@cd apps/auth && bunx tsc --noEmit
+	@cd apps/auth && bun x tsc --noEmit
+	@echo "Running SDK TypeScript typecheck..."
+	@cd packages/sdk && bun run typecheck
 	@echo "TypeScript typecheck passed."
 	@echo "Running Web SvelteKit check & build..."
 	@cd apps/web && bun run check && bun run build

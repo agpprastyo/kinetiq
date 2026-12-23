@@ -57,7 +57,7 @@ func TestRunBackupAndGzipVerify(t *testing.T) {
 		t.Fatalf("expected non-empty SHA256")
 	}
 
-	f, err := os.Open(filepath.Join(dir, bf.Name))
+	f, err := os.Open(filepath.Join(dir, bf.Name)) // #nosec G304 -- test opens temp backup file in t.TempDir()
 	if err != nil {
 		t.Fatalf("open backup: %v", err)
 	}

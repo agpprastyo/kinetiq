@@ -3,7 +3,6 @@ package tests
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"testing"
 	"time"
 
@@ -13,8 +12,8 @@ import (
 )
 
 func TestWorkerPublishesToProjectChannel(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	ctx := context.Background()
 	container, err := app.NewContainer(ctx)

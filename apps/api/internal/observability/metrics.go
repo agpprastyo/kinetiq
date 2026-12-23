@@ -183,7 +183,7 @@ func (m *MetricsRegistry) FormatPrometheus() string {
 	for k, v := range m.httpRequestsTotal {
 		parts := strings.Split(k, ":")
 		if len(parts) == 3 {
-			sb.WriteString(fmt.Sprintf("http_requests_total{method=\"%s\",route=\"%s\",status=\"%s\"} %d\n", parts[0], parts[1], parts[2], atomic.LoadInt64(v)))
+			fmt.Fprintf(&sb, "http_requests_total{method=\"%s\",route=\"%s\",status=\"%s\"} %d\n", parts[0], parts[1], parts[2], atomic.LoadInt64(v))
 		}
 	}
 
@@ -193,64 +193,64 @@ func (m *MetricsRegistry) FormatPrometheus() string {
 		parts := strings.Split(k, ":")
 		if len(parts) == 3 {
 			for i, le := range defaultBuckets {
-				sb.WriteString(fmt.Sprintf("http_request_duration_seconds_bucket{method=\"%s\",route=\"%s\",status=\"%s\",le=\"%.3g\"} %d\n", parts[0], parts[1], parts[2], le, hist.buckets[i]))
+				fmt.Fprintf(&sb, "http_request_duration_seconds_bucket{method=\"%s\",route=\"%s\",status=\"%s\",le=\"%.3g\"} %d\n", parts[0], parts[1], parts[2], le, hist.buckets[i])
 			}
-			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_bucket{method=\"%s\",route=\"%s\",status=\"%s\",le=\"+Inf\"} %d\n", parts[0], parts[1], parts[2], hist.count))
-			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_sum{method=\"%s\",route=\"%s\",status=\"%s\"} %.6f\n", parts[0], parts[1], parts[2], hist.sum))
-			sb.WriteString(fmt.Sprintf("http_request_duration_seconds_count{method=\"%s\",route=\"%s\",status=\"%s\"} %d\n", parts[0], parts[1], parts[2], hist.count))
+			fmt.Fprintf(&sb, "http_request_duration_seconds_bucket{method=\"%s\",route=\"%s\",status=\"%s\",le=\"+Inf\"} %d\n", parts[0], parts[1], parts[2], hist.count)
+			fmt.Fprintf(&sb, "http_request_duration_seconds_sum{method=\"%s\",route=\"%s\",status=\"%s\"} %.6f\n", parts[0], parts[1], parts[2], hist.sum)
+			fmt.Fprintf(&sb, "http_request_duration_seconds_count{method=\"%s\",route=\"%s\",status=\"%s\"} %d\n", parts[0], parts[1], parts[2], hist.count)
 		}
 	}
 
 	sb.WriteString("# HELP ingest_events_received_total Total event objects received by ingestion endpoint\n")
 	sb.WriteString("# TYPE ingest_events_received_total counter\n")
-	sb.WriteString(fmt.Sprintf("ingest_events_received_total %d\n", atomic.LoadInt64(&m.ingestEventsReceivedTotal)))
+	fmt.Fprintf(&sb, "ingest_events_received_total %d\n", atomic.LoadInt64(&m.ingestEventsReceivedTotal))
 
 	sb.WriteString("# HELP ingest_events_accepted_total Total event objects accepted and enqueued\n")
 	sb.WriteString("# TYPE ingest_events_accepted_total counter\n")
-	sb.WriteString(fmt.Sprintf("ingest_events_accepted_total %d\n", atomic.LoadInt64(&m.ingestEventsAcceptedTotal)))
+	fmt.Fprintf(&sb, "ingest_events_accepted_total %d\n", atomic.LoadInt64(&m.ingestEventsAcceptedTotal))
 
 	sb.WriteString("# HELP ingest_requests_rejected_total Total ingestion requests rejected by reason\n")
 	sb.WriteString("# TYPE ingest_requests_rejected_total counter\n")
 	for reason, v := range m.ingestRequestsRejectedTotal {
-		sb.WriteString(fmt.Sprintf("ingest_requests_rejected_total{reason=\"%s\"} %d\n", reason, atomic.LoadInt64(v)))
+		fmt.Fprintf(&sb, "ingest_requests_rejected_total{reason=\"%s\"} %d\n", reason, atomic.LoadInt64(v))
 	}
 	m.mu.RUnlock()
 
 	sb.WriteString("# HELP worker_events_persisted_total Total events successfully persisted to PostgreSQL\n")
 	sb.WriteString("# TYPE worker_events_persisted_total counter\n")
-	sb.WriteString(fmt.Sprintf("worker_events_persisted_total %d\n", atomic.LoadInt64(&m.workerEventsPersistedTotal)))
+	fmt.Fprintf(&sb, "worker_events_persisted_total %d\n", atomic.LoadInt64(&m.workerEventsPersistedTotal))
 
 	sb.WriteString("# HELP worker_retries_total Total retry attempts executed by consumer worker\n")
 	sb.WriteString("# TYPE worker_retries_total counter\n")
-	sb.WriteString(fmt.Sprintf("worker_retries_total %d\n", atomic.LoadInt64(&m.workerRetriesTotal)))
+	fmt.Fprintf(&sb, "worker_retries_total %d\n", atomic.LoadInt64(&m.workerRetriesTotal))
 
 	sb.WriteString("# HELP worker_dead_letter_total Total messages routed to dead_letter_events table\n")
 	sb.WriteString("# TYPE worker_dead_letter_total counter\n")
-	sb.WriteString(fmt.Sprintf("worker_dead_letter_total %d\n", atomic.LoadInt64(&m.workerDeadLetterTotal)))
+	fmt.Fprintf(&sb, "worker_dead_letter_total %d\n", atomic.LoadInt64(&m.workerDeadLetterTotal))
 
 	sb.WriteString("# HELP analytics_cache_hits_total Total analytics query cache hits from Redis\n")
 	sb.WriteString("# TYPE analytics_cache_hits_total counter\n")
-	sb.WriteString(fmt.Sprintf("analytics_cache_hits_total %d\n", atomic.LoadInt64(&m.analyticsCacheHitsTotal)))
+	fmt.Fprintf(&sb, "analytics_cache_hits_total %d\n", atomic.LoadInt64(&m.analyticsCacheHitsTotal))
 
 	sb.WriteString("# HELP analytics_cache_misses_total Total analytics query cache misses requiring DB queries\n")
 	sb.WriteString("# TYPE analytics_cache_misses_total counter\n")
-	sb.WriteString(fmt.Sprintf("analytics_cache_misses_total %d\n", atomic.LoadInt64(&m.analyticsCacheMissesTotal)))
+	fmt.Fprintf(&sb, "analytics_cache_misses_total %d\n", atomic.LoadInt64(&m.analyticsCacheMissesTotal))
 
 	sb.WriteString("# HELP worker_queue_lag Current pending message lag in Redis ingestion stream\n")
 	sb.WriteString("# TYPE worker_queue_lag gauge\n")
-	sb.WriteString(fmt.Sprintf("worker_queue_lag %d\n", atomic.LoadInt64(&m.workerQueueLag)))
+	fmt.Fprintf(&sb, "worker_queue_lag %d\n", atomic.LoadInt64(&m.workerQueueLag))
 
 	sb.WriteString("# HELP db_pool_acquired_conns Current number of acquired PostgreSQL pool connections\n")
 	sb.WriteString("# TYPE db_pool_acquired_conns gauge\n")
-	sb.WriteString(fmt.Sprintf("db_pool_acquired_conns %d\n", atomic.LoadInt64(&m.dbPoolAcquiredConns)))
+	fmt.Fprintf(&sb, "db_pool_acquired_conns %d\n", atomic.LoadInt64(&m.dbPoolAcquiredConns))
 
 	sb.WriteString("# HELP db_pool_idle_conns Current number of idle PostgreSQL pool connections\n")
 	sb.WriteString("# TYPE db_pool_idle_conns gauge\n")
-	sb.WriteString(fmt.Sprintf("db_pool_idle_conns %d\n", atomic.LoadInt64(&m.dbPoolIdleConns)))
+	fmt.Fprintf(&sb, "db_pool_idle_conns %d\n", atomic.LoadInt64(&m.dbPoolIdleConns))
 
 	sb.WriteString("# HELP db_pool_max_conns Configured maximum PostgreSQL pool connections\n")
 	sb.WriteString("# TYPE db_pool_max_conns gauge\n")
-	sb.WriteString(fmt.Sprintf("db_pool_max_conns %d\n", atomic.LoadInt64(&m.dbPoolMaxConns)))
+	fmt.Fprintf(&sb, "db_pool_max_conns %d\n", atomic.LoadInt64(&m.dbPoolMaxConns))
 
 	sb.WriteString("# HELP kinetiq_degraded_mode Active graceful degradation mode indicator (1 = active, 0 = inactive)\n")
 	sb.WriteString("# TYPE kinetiq_degraded_mode gauge\n")
@@ -261,7 +261,7 @@ func (m *MetricsRegistry) FormatPrometheus() string {
 	}
 	sort.Strings(modes)
 	for _, mode := range modes {
-		sb.WriteString(fmt.Sprintf("kinetiq_degraded_mode{mode=\"%s\"} %d\n", mode, m.degradedModes[mode]))
+		fmt.Fprintf(&sb, "kinetiq_degraded_mode{mode=\"%s\"} %d\n", mode, m.degradedModes[mode])
 	}
 	m.mu.RUnlock()
 

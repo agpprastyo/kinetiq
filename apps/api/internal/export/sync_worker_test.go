@@ -44,7 +44,7 @@ func TestSyncWorker_CompressAndUpload(t *testing.T) {
 	var capturedData []byte
 	mockDriver.On("UploadGzip", ctx, mock.Anything, "test.jsonl.gz", mock.Anything).
 		Run(func(args mock.Arguments) {
-			r := args.Get(3).(io.Reader)
+			r, _ := args.Get(3).(io.Reader)
 			data, _ := io.ReadAll(r)
 			capturedData = data
 		}).

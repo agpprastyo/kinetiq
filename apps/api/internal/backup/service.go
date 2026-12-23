@@ -120,7 +120,7 @@ func defaultPgDump(ctx context.Context, databaseURL string, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, pgDump, "--no-owner", "--no-acl", databaseURL)
+	cmd := exec.CommandContext(ctx, pgDump, "--no-owner", "--no-acl", databaseURL) // #nosec G204 -- pgDump resolved via LookPath("pg_dump")
 	cmd.Stdout = w
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
@@ -163,7 +163,7 @@ func (s *Service) acquireLock() (func(), error) {
 		return nil, err
 	}
 	lockPath := filepath.Join(s.backupDir, lockFileName)
-	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600) // #nosec G304 -- lockPath is fixed inside s.backupDir
 	if err != nil {
 		s.mu.Unlock()
 		return nil, err
@@ -258,7 +258,7 @@ func (s *Service) RunBackup(ctx context.Context) (*BackupFile, error) {
 	finalPath := filepath.Join(s.backupDir, name)
 	tmpPath := finalPath + ".tmp"
 
-	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) // #nosec G304 -- tmpPath is timestamp-generated inside s.backupDir
 	if err != nil {
 		s.recordRun("failed", err.Error())
 		return nil, err
@@ -327,7 +327,7 @@ func (s *Service) uploadBackupIfConfiguredLocked(ctx context.Context, localPath,
 		return "", nil
 	}
 
-	f, err := os.Open(localPath)
+	f, err := os.Open(localPath) // #nosec G304 -- localPath is generated inside s.backupDir
 	if err != nil {
 		return "", fmt.Errorf("open backup for upload: %w", err)
 	}

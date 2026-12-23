@@ -263,7 +263,7 @@ func (w *ConsumerWorker) processMessage(ctx context.Context, msg redis.XMessage)
 		}
 
 		// Exponential backoff: base 50ms * 2^(attempt-1) + jitter
-		backoff := time.Duration(50*(1<<uint(attempt-1)))*time.Millisecond + time.Duration(rand.Intn(20))*time.Millisecond
+		backoff := time.Duration(50*(1<<uint(attempt-1)))*time.Millisecond + time.Duration(rand.Intn(20))*time.Millisecond // #nosec G404 -- non-cryptographic retry jitter
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -305,7 +305,7 @@ func (w *ConsumerWorker) processMessage(ctx context.Context, msg redis.XMessage)
 
 	// Evaluate alert rules if alerting engine is enabled
 	if w.alertingSvc != nil {
-		go func(pID uuid.UUID, evName string) {
+		go func(pID uuid.UUID, evName string) { // #nosec G118 -- async alert evaluation must outlive message batch context
 			evalCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			_ = w.alertingSvc.TrackEventAndEvaluate(evalCtx, pID, evName)

@@ -23,10 +23,17 @@ if [ -n "$UNFORMATTED" ]; then
 fi
 echo "-> go vet"
 (cd apps/api && go vet ./...)
-echo "-> go test (offline unit tests)"
-(cd apps/api && go test -count=1 ./internal/... ./cmd/...)
+GOLANGCI_BIN="$(command -v golangci-lint || echo "$(go env GOPATH)/bin/golangci-lint")"
+if [ -x "$GOLANGCI_BIN" ]; then
+    echo "-> golangci-lint"
+    (cd apps/api && "$GOLANGCI_BIN" run --config ../../.golangci.yml ./...)
+fi
+echo "-> go test (offline unit tests with -race)"
+(cd apps/api && go test -race -count=1 ./internal/... ./cmd/...)
 echo "-> auth tsc --noEmit"
-(cd apps/auth && bunx tsc --noEmit)
+(cd apps/auth && bun x tsc --noEmit)
+echo "-> sdk tsc --noEmit"
+(cd packages/sdk && bun run typecheck)
 echo "-> web svelte-check"
 (cd apps/web && bun run check)
 

@@ -50,7 +50,7 @@ type personData struct {
 func (h *Handler) Identify(c *fiber.Ctx) error {
 	var b identifyBody
 	return h.run(c, &b, func(ctx context.Context, pid uuid.UUID) (*Person, error) {
-		return h.svc.Identify(ctx, pid, IdentifyInput{DistinctID: b.DistinctID, AnonymousID: b.AnonymousID, Set: b.Set, SetOnce: b.SetOnce})
+		return h.svc.Identify(ctx, pid, IdentifyInput(b))
 	})
 }
 

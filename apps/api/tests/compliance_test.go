@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 
 	"github.com/google/uuid"
@@ -17,8 +16,8 @@ import (
 )
 
 func TestWorkspaceAudit_RecordAndQuery(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	container, err := app.NewContainer(context.Background())
 	if err != nil {
@@ -47,7 +46,9 @@ func TestWorkspaceAudit_RecordAndQuery(t *testing.T) {
 				ID string `json:"id"`
 			} `json:"data"`
 		}
-		json.NewDecoder(createResp.Body).Decode(&projResult)
+		if err := json.NewDecoder(createResp.Body).Decode(&projResult); err != nil {
+			t.Fatalf("failed to decode project response: %v", err)
+		}
 		projectID := projResult.Data.ID
 
 		// 2. Create an additional API key
@@ -68,7 +69,9 @@ func TestWorkspaceAudit_RecordAndQuery(t *testing.T) {
 				ID string `json:"id"`
 			} `json:"data"`
 		}
-		json.NewDecoder(keyResp.Body).Decode(&keyResult)
+		if err := json.NewDecoder(keyResp.Body).Decode(&keyResult); err != nil {
+			t.Fatalf("failed to decode key response: %v", err)
+		}
 		keyID := keyResult.Data.ID
 
 		// 3. Revoke the API key
@@ -106,7 +109,9 @@ func TestWorkspaceAudit_RecordAndQuery(t *testing.T) {
 				} `json:"items"`
 			} `json:"data"`
 		}
-		json.NewDecoder(auditResp.Body).Decode(&auditResult)
+		if err := json.NewDecoder(auditResp.Body).Decode(&auditResult); err != nil {
+			t.Fatalf("failed to decode audit response: %v", err)
+		}
 
 		if auditResult.Data.Pagination.Total < 3 {
 			t.Errorf("expected at least 3 audit log entries, got %d", auditResult.Data.Pagination.Total)
@@ -158,8 +163,8 @@ func (s staticAuthClient) ValidateSession(string) (*auth.IntrospectResponse, err
 }
 
 func TestComplianceRBAC_DefaultRoleAndOrgIsolation(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	ctx := context.Background()
 

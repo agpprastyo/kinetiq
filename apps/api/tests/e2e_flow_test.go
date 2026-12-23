@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 	"time"
 
@@ -18,8 +17,8 @@ import (
 )
 
 func TestEndToEndGoldenFlowAndEdgeCases(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	ctx := context.Background()
 	container, err := app.NewContainer(ctx)
@@ -249,7 +248,9 @@ func TestEndToEndGoldenFlowAndEdgeCases(t *testing.T) {
 				APIKey string `json:"api_key"`
 			} `json:"data"`
 		}
-		json.NewDecoder(respCreate.Body).Decode(&pResp)
+		if err := json.NewDecoder(respCreate.Body).Decode(&pResp); err != nil {
+			t.Fatalf("failed to decode project response: %v", err)
+		}
 
 		exactFrom := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
 		inside := time.Date(2026, 10, 15, 12, 30, 0, 0, time.UTC)
@@ -288,10 +289,14 @@ func TestEndToEndGoldenFlowAndEdgeCases(t *testing.T) {
 		reqIngest := httptest.NewRequest(http.MethodPost, "/api/v1/ingest", bytes.NewReader(bBody))
 		reqIngest.Header.Set("Content-Type", "application/json")
 		reqIngest.Header.Set("Authorization", "Bearer "+pResp.Data.APIKey)
-		server.Test(reqIngest)
+		if _, err := server.Test(reqIngest); err != nil {
+			t.Fatalf("failed to ingest: %v", err)
+		}
 
 		// Process with worker
-		w.ProcessBatch(ctx)
+		if _, err := w.ProcessBatch(ctx); err != nil {
+			t.Fatalf("failed to process batch: %v", err)
+		}
 
 		// Query [exactFrom, exactTo)
 		fromParam := exactFrom.Format(time.RFC3339)
@@ -308,7 +313,9 @@ func TestEndToEndGoldenFlowAndEdgeCases(t *testing.T) {
 		var summary struct {
 			TotalEvents int64 `json:"total_events"`
 		}
-		decodeData(respQuery.Body, &summary)
+		if err := decodeData(respQuery.Body, &summary); err != nil {
+			t.Fatalf("failed to decode summary: %v", err)
+		}
 
 		// b_evt_from and b_evt_mid should be included (2 events). b_evt_to must be excluded.
 		if summary.TotalEvents != 2 {
@@ -336,7 +343,9 @@ func TestEndToEndGoldenFlowAndEdgeCases(t *testing.T) {
 				ID string `json:"id"`
 			} `json:"data"`
 		}
-		json.NewDecoder(respCreate.Body).Decode(&pResp)
+		if err := json.NewDecoder(respCreate.Body).Decode(&pResp); err != nil {
+			t.Fatalf("failed to decode project response: %v", err)
+		}
 		projID := pResp.Data.ID
 
 		// User 2 attempts to query User 1's project details

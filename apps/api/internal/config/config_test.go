@@ -1,16 +1,15 @@
 package config_test
 
 import (
-	"os"
 	"testing"
 
 	"kinetiq/internal/config"
 )
 
 func TestConfig_Load(t *testing.T) {
-	os.Setenv("PORT", "9090")
-	os.Setenv("APP_ENV", "testing")
-	os.Setenv("INGESTION_MAX_BATCH_SIZE", "250")
+	t.Setenv("PORT", "9090")
+	t.Setenv("APP_ENV", "testing")
+	t.Setenv("INGESTION_MAX_BATCH_SIZE", "250")
 
 	cfg, err := config.Load()
 	if err != nil {

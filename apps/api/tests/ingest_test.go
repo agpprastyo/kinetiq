@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 	"time"
 
@@ -16,8 +15,8 @@ import (
 )
 
 func TestIngestSeam(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	container, err := app.NewContainer(context.Background())
 	if err != nil {
@@ -78,7 +77,9 @@ func TestIngestSeam(t *testing.T) {
 				APIKey string `json:"api_key"`
 			} `json:"data"`
 		}
-		json.NewDecoder(createResp.Body).Decode(&projectWrapper)
+		if err := json.NewDecoder(createResp.Body).Decode(&projectWrapper); err != nil {
+			t.Fatalf("failed to decode project response: %v", err)
+		}
 		validAPIKey := projectWrapper.Data.APIKey
 		if validAPIKey == "" {
 			t.Fatalf("failed to obtain raw API key")
@@ -128,7 +129,9 @@ func TestIngestSeam(t *testing.T) {
 				Rejected int    `json:"rejected"`
 			} `json:"data"`
 		}
-		json.NewDecoder(respValid.Body).Decode(&ingestResp)
+		if err := json.NewDecoder(respValid.Body).Decode(&ingestResp); err != nil {
+			t.Fatalf("failed to decode ingest response: %v", err)
+		}
 		if !ingestResp.Success || ingestResp.Data.Accepted != 1 {
 			t.Errorf("expected 1 accepted event, got %+v", ingestResp)
 		}
@@ -146,7 +149,9 @@ func TestIngestSeam(t *testing.T) {
 				APIKey string `json:"api_key"`
 			} `json:"data"`
 		}
-		json.NewDecoder(createResp.Body).Decode(&projectWrapper)
+		if err := json.NewDecoder(createResp.Body).Decode(&projectWrapper); err != nil {
+			t.Fatalf("failed to decode project response: %v", err)
+		}
 		apiKey := projectWrapper.Data.APIKey
 
 		eventID := "evt_enrich_test_" + uuid.NewString()[:8]
@@ -185,7 +190,9 @@ func TestIngestSeam(t *testing.T) {
 				APIKey string `json:"api_key"`
 			} `json:"data"`
 		}
-		json.NewDecoder(createResp.Body).Decode(&projectWrapper)
+		if err := json.NewDecoder(createResp.Body).Decode(&projectWrapper); err != nil {
+			t.Fatalf("failed to decode project response: %v", err)
+		}
 		validAPIKey := projectWrapper.Data.APIKey
 
 		// Batch where second event has empty event_id

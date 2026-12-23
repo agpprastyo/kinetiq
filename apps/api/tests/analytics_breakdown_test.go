@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"testing"
 	"time"
 
@@ -19,8 +18,8 @@ import (
 )
 
 func TestPropertyBreakdown(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	ctx := context.Background()
 	container, err := app.NewContainer(ctx)
@@ -150,7 +149,9 @@ func TestPropertyBreakdown(t *testing.T) {
 			Count      int64  `json:"count"`
 		} `json:"data"`
 	}
-	json.NewDecoder(devResp.Body).Decode(&devResult)
+	if err := json.NewDecoder(devResp.Body).Decode(&devResult); err != nil {
+		t.Fatalf("failed to decode device breakdown: %v", err)
+	}
 	if len(devResult.Data) < 2 {
 		t.Fatalf("expected at least 2 device types, got %d", len(devResult.Data))
 	}
@@ -173,7 +174,9 @@ func TestPropertyBreakdown(t *testing.T) {
 			Count       int64  `json:"count"`
 		} `json:"data"`
 	}
-	json.NewDecoder(geoResp.Body).Decode(&geoResult)
+	if err := json.NewDecoder(geoResp.Body).Decode(&geoResult); err != nil {
+		t.Fatalf("failed to decode geo breakdown: %v", err)
+	}
 	if len(geoResult.Data) < 2 {
 		t.Fatalf("expected at least 2 geo countries, got %d", len(geoResult.Data))
 	}

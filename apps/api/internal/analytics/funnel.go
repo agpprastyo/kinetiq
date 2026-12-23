@@ -66,7 +66,7 @@ func ParseFunnelParams(steps, window, order string) (FunnelParams, error) {
 		}
 	}
 	if len(p.Steps) < MinFunnelSteps || len(p.Steps) > MaxFunnelSteps {
-		return p, fmt.Errorf("Funnel steps must contain between %d and %d comma-separated event names", MinFunnelSteps, MaxFunnelSteps)
+		return p, fmt.Errorf("funnel steps must contain between %d and %d comma-separated event names", MinFunnelSteps, MaxFunnelSteps)
 	}
 	var err error
 	if p.Window, err = ParseFunnelWindow(window); err != nil {
