@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -120,7 +121,34 @@ func (h *Handler) GetSummary(c *fiber.Ctx) error {
 		return h.fail(c, "failed to get analytics summary", err)
 	}
 
+	if strings.EqualFold(strings.TrimSpace(c.Query("compare")), "previous_period") {
+		duration := to.Sub(from)
+		prevFrom, prevTo := from.Add(-duration), from
+		prevSummary, prevErr := h.analyticsService.GetSummary(c.UserContext(), projectID, prevFrom, prevTo, opts)
+		if prevErr != nil {
+			return h.fail(c, "failed to get previous period summary", prevErr)
+		}
+		prevEvents := prevSummary.TotalEvents
+		prevUsers := prevSummary.UniqueDistinctIds
+		eventsDelta := calcDeltaPct(summary.TotalEvents, prevEvents)
+		usersDelta := calcDeltaPct(summary.UniqueDistinctIds, prevUsers)
+		summary.PreviousTotalEvents = &prevEvents
+		summary.PreviousUniqueDistinctIds = &prevUsers
+		summary.EventsDeltaPct = &eventsDelta
+		summary.UsersDeltaPct = &usersDelta
+	}
+
 	return response.Success(c, fiber.StatusOK, summary)
+}
+
+func calcDeltaPct(current, previous int64) float64 {
+	if previous == 0 {
+		if current == 0 {
+			return 0
+		}
+		return 100
+	}
+	return math.Round(((float64(current)-float64(previous))/float64(previous))*1000) / 10
 }
 
 // GetTopEvents godoc
