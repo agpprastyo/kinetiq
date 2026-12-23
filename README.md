@@ -110,7 +110,13 @@ Once running, open **[http://localhost:3000](http://localhost:3000)** in your br
 
 ## 📦 Client SDK Quick Usage
 
-Install the official `@agpprastyo/kinetiq-sdk`:
+For zero-build HTML/SPA sites, drop in the `< 4 KB` script served by your Kinetiq API:
+
+```html
+<script defer src="http://localhost:8080/kinetiq.js" data-key="tlk_live_your_project_api_key_here" data-spa="true"></script>
+```
+
+Or install the official `@agpprastyo/kinetiq-sdk`:
 
 ```bash
 bun add @agpprastyo/kinetiq-sdk

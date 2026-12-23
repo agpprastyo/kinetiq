@@ -34,7 +34,7 @@
   let result = $state<CreateProjectResponse | null>(null);
   let copied = $state(false);
   let snippetCopied = $state(false);
-  let activeTab = $state<"sdk" | "curl" | "fetch">("sdk");
+  let activeTab = $state<"script" | "sdk" | "curl" | "fetch">("sdk");
 
   // Interactive test event state
   let sendingTest = $state(false);
@@ -322,7 +322,15 @@
 
           <div class="space-y-3">
             <div class="flex items-center justify-between">
-              <div class="flex items-center gap-1 bg-[var(--bg-surface-muted)] p-1 rounded-full border border-[var(--border-subtle)]">
+              <div class="flex flex-wrap items-center gap-1 bg-[var(--bg-surface-muted)] p-1 rounded-full border border-[var(--border-subtle)]">
+                <button
+                  type="button"
+                  onclick={() => (activeTab = "script")}
+                  class="px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer {activeTab === 'script' ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-xs' : 'text-[var(--text-secondary)]'}"
+                >
+                  <Zap class="w-3 h-3 inline mr-1" />
+                  &lt;script&gt; Tag
+                </button>
                 <button
                   type="button"
                   onclick={() => (activeTab = "sdk")}

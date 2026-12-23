@@ -1,4 +1,5 @@
 export interface OnboardingSnippets {
+  script: string;
   sdk: string;
   curl: string;
   fetch: string;
@@ -25,7 +26,7 @@ export interface FirstEventListenerOptions {
 }
 
 /**
- * Generates copy-pasteable onboarding snippets for JS/TS (@agpprastyo/kinetiq-sdk),
+ * Generates copy-pasteable onboarding snippets for <script>, JS/TS (@agpprastyo/kinetiq-sdk),
  * cURL, and Fetch API pre-filled with the project's API key and ingest endpoint.
  */
 export function buildOnboardingSnippets(
@@ -34,9 +35,16 @@ export function buildOnboardingSnippets(
 ): OnboardingSnippets {
   const key = apiKey || "tlk_live_your_api_key";
   const ingestEndpoint = endpoint || "http://localhost:8080/api/v1/ingest";
+  const apiBase = ingestEndpoint.replace(/\/api\/v1\/ingest\/?$/, "");
   const sampleTimestamp = new Date().toISOString();
 
   return {
+    script: `<script
+  defer
+  src="${apiBase}/kinetiq.js"
+  data-key="${key}"
+  data-spa="true"
+></script>`,
     sdk: `import { KinetiqClient } from "@agpprastyo/kinetiq-sdk";
 
 const kinetiq = new KinetiqClient({

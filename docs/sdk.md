@@ -4,7 +4,36 @@ Kinetiq provides the official `@agpprastyo/kinetiq-sdk` for TypeScript/JavaScrip
 
 ---
 
-## 1. Installation
+## 0. Zero-Build `<script>` Tag (Fastest Setup)
+
+Drop a single `<script>` tag into your HTML `<head>` — served directly by your Kinetiq API server (`GET /kinetiq.js`, `< 4 KB` gzipped):
+
+```html
+<script
+  defer
+  src="http://localhost:8080/kinetiq.js"
+  data-key="tlk_live_your_project_api_key_here"
+  data-spa="true"
+></script>
+```
+
+- **Declarative click tracking** (no JS required):
+  ```html
+  <button data-kinetiq-event="pricing_cta_click" data-kinetiq-plan="pro">
+    Get Started
+  </button>
+  ```
+- **Pre-load queue** (safe to call before the script finishes loading):
+  ```html
+  <script>
+    window.kinetiq = window.kinetiq || [];
+    window.kinetiq.push(["track", "hero_viewed", { variant: "b" }]);
+  </script>
+  ```
+
+---
+
+## 1. NPM / Bun Installation
 
 ```bash
 bun add @agpprastyo/kinetiq-sdk

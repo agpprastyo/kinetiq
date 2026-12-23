@@ -12,6 +12,11 @@ describe("buildOnboardingSnippets", () => {
       "https://analytics.example.com/api/v1/ingest"
     );
 
+    expect(snippets.script).toContain("<script");
+    expect(snippets.script).toContain("https://analytics.example.com/kinetiq.js");
+    expect(snippets.script).toContain('data-key="example-key"');
+    expect(snippets.script).toContain('data-spa="true"');
+
     expect(snippets.sdk).toContain("@agpprastyo/kinetiq-sdk");
     expect(snippets.sdk).toContain('apiKey: "example-key"');
     expect(snippets.sdk).toContain('endpoint: "https://analytics.example.com/api/v1/ingest"');
