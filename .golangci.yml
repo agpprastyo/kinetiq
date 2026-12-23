@@ -1,26 +1,38 @@
+version: "2"
+
 run:
   timeout: 5m
   tests: true
 
+formatters:
+  enable:
+    - gofmt
+
 linters:
   enable:
     - errcheck
-    - gosimple
     - govet
     - ineffassign
     - staticcheck
     - unused
-    - gofmt
     - gosec
-
-linters-settings:
-  gosec:
-    excludes:
-      - G101 # Allow example test strings containing 'secret' or 'token'
-      - G115 # Allow integer conversion bounds for simple counters
-  errcheck:
-    check-type-assertions: true
-
-issues:
-  exclude-dirs:
-    - docs/swagger
+  settings:
+    gosec:
+      excludes:
+        - G101 # Allow example test strings containing 'secret' or 'token'
+        - G115 # Allow integer conversion bounds for simple counters
+    errcheck:
+      check-type-assertions: true
+      exclude-functions:
+        - (io.Closer).Close
+        - (*os.File).Close
+        - (net.Listener).Close
+        - (net.Conn).Close
+        - (*compress/gzip.Reader).Close
+        - (*github.com/redis/go-redis/v9.Client).Close
+        - (*github.com/redis/go-redis/v9.PubSub).Close
+        - (github.com/jackc/pgx/v5.Tx).Rollback
+        - (*github.com/jackc/pgx/v5.Conn).Close
+  exclusions:
+    paths:
+      - docs/swagger

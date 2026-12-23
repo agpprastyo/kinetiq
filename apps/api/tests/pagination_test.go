@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 	"time"
 
@@ -51,8 +50,8 @@ func fetchCursorPage(t *testing.T, server interface {
 // Keyset pagination must return every row exactly once, even when timestamps collide,
 // and must stay tenant-scoped.
 func TestTimelineCursorDuplicateTimestampsAndIDOR(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	ctx := context.Background()
 	container, err := app.NewContainer(ctx)
@@ -136,8 +135,8 @@ func TestTimelineCursorDuplicateTimestampsAndIDOR(t *testing.T) {
 
 // Rows removed between page fetches (replay/purge) must not cause later rows to be skipped.
 func TestDLQCursorStableUnderMutation(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	ctx := context.Background()
 	container, err := app.NewContainer(ctx)
@@ -160,7 +159,9 @@ func TestDLQCursorStableUnderMutation(t *testing.T) {
 		}
 		ids = append(ids, id)
 	}
-	defer pool.Exec(ctx, `DELETE FROM event_dead_letters`)
+	defer func() {
+		_, _ = pool.Exec(ctx, `DELETE FROM event_dead_letters`)
+	}()
 
 	cookie := "admin_session_cookie"
 	first := fetchCursorPage(t, server, "/api/v1/ops/dlq?limit=2", cookie)

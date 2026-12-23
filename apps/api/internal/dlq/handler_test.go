@@ -58,9 +58,19 @@ func TestListDeadLetters_DefaultsAndClamp(t *testing.T) {
 
 func TestListDeadLetters_EmptyAndLastPage(t *testing.T) {
 	status, body := call(t, &fakeDLQ{items: []dlq.DeadLetterItem{}}, "/ops/dlq")
-	data := body["data"].(map[string]any)
-	pg := data["pagination"].(map[string]any)
-	if status != 200 || len(data["items"].([]any)) != 0 || pg["next_cursor"] != nil || pg["has_more"] != false {
+	data, ok := body["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected data object, got %T", body["data"])
+	}
+	pg, ok := data["pagination"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected pagination object, got %T", data["pagination"])
+	}
+	items, ok := data["items"].([]any)
+	if !ok {
+		t.Fatalf("expected items array, got %T", data["items"])
+	}
+	if status != 200 || len(items) != 0 || pg["next_cursor"] != nil || pg["has_more"] != false {
 		t.Fatalf("empty: %d %v", status, body)
 	}
 	if data["summary"] == nil {
@@ -72,7 +82,14 @@ func TestListDeadLetters_NextCursor(t *testing.T) {
 	ts := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	f := &fakeDLQ{items: []dlq.DeadLetterItem{{ID: 9, FailedAt: ts}, {ID: 8, FailedAt: ts}}, more: true}
 	_, body := call(t, f, "/ops/dlq?limit=2")
-	pg := body["data"].(map[string]any)["pagination"].(map[string]any)
+	data, ok := body["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected data object, got %T", body["data"])
+	}
+	pg, ok := data["pagination"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected pagination object, got %T", data["pagination"])
+	}
 	next, _ := pg["next_cursor"].(string)
 	cur, err := response.DecodeCursor(next)
 	if err != nil || cur.ID != "8" || !cur.T.Equal(ts) || pg["has_more"] != true {
@@ -87,7 +104,8 @@ func TestListDeadLetters_NextCursor(t *testing.T) {
 
 func TestListDeadLetters_InvalidCursor(t *testing.T) {
 	status, body := call(t, &fakeDLQ{}, "/ops/dlq?cursor=not-a-cursor!")
-	if status != 400 || body["error"].(map[string]any)["code"] != "INVALID_CURSOR" {
+	errObj, ok := body["error"].(map[string]any)
+	if status != 400 || !ok || errObj["code"] != "INVALID_CURSOR" {
 		t.Fatalf("got %d %v", status, body)
 	}
 }

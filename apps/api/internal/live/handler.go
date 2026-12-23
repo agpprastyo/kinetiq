@@ -67,7 +67,9 @@ func (h *Handler) StreamLiveEvents(c *fiber.Ctx) error {
 		ch := pubsub.Channel()
 
 		// Initial connection acknowledgment comment
-		fmt.Fprintf(w, ": connected\n\n")
+		if _, err := fmt.Fprintf(w, ": connected\n\n"); err != nil {
+			return
+		}
 		if err := w.Flush(); err != nil {
 			return
 		}
@@ -90,7 +92,9 @@ func (h *Handler) StreamLiveEvents(c *fiber.Ctx) error {
 				if !ok {
 					return
 				}
-				fmt.Fprintf(w, "data: %s\n\n", msg.Payload)
+				if _, err := fmt.Fprintf(w, "data: %s\n\n", msg.Payload); err != nil {
+					return
+				}
 				if err := w.Flush(); err != nil {
 					return
 				}
@@ -100,7 +104,9 @@ func (h *Handler) StreamLiveEvents(c *fiber.Ctx) error {
 				}
 			case <-ticker.C:
 				// Heartbeat comment to keep connection alive
-				fmt.Fprintf(w, ": ping\n\n")
+				if _, err := fmt.Fprintf(w, ": ping\n\n"); err != nil {
+					return
+				}
 				if err := w.Flush(); err != nil {
 					return
 				}

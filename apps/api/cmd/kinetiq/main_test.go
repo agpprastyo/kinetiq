@@ -102,7 +102,7 @@ func TestBackup_SHA256MatchesWrittenArchive(t *testing.T) {
 		t.Fatalf("expected 'SHA256: <hash>' in output, got:\n%s", output)
 	}
 
-	archiveBytes, err := os.ReadFile(backupFile)
+	archiveBytes, err := os.ReadFile(backupFile) //nolint:gosec // test reads backup archive created in t.TempDir()
 	if err != nil {
 		t.Fatalf("failed to read backup archive %s: %v", backupFile, err)
 	}

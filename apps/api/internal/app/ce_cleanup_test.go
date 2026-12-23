@@ -23,7 +23,7 @@ func TestCECleanupGuards_NoCloudPlatformStaffOrBilling(t *testing.T) {
 	}
 
 	for _, rel := range files {
-		raw, err := os.ReadFile(rel)
+		raw, err := os.ReadFile(rel) //nolint:gosec // test reads static repo source files
 		if err != nil {
 			t.Fatalf("failed to read %s: %v", rel, err)
 		}

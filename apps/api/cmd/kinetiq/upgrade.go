@@ -101,7 +101,7 @@ func releaseNotes(changelog string, maxLines int) string {
 }
 
 func runUpgradeFlow(ctx context.Context, d upgradeDeps, o upgradeOpts) error {
-	p := func(f string, a ...any) { fmt.Fprintf(d.Out, f+"\n", a...) }
+	p := func(f string, a ...any) { _, _ = fmt.Fprintf(d.Out, f+"\n", a...) }
 
 	cur, dirty, err := d.Version(ctx)
 	if err != nil {
@@ -341,7 +341,7 @@ func takeSnapshot(ctx context.Context, dbURL, root string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	cmd := exec.CommandContext(ctx, pgDump, "-Fc", "-f", filepath.Join(dir, snapshotDumpName))
+	cmd := exec.CommandContext(ctx, pgDump, "-Fc", "-f", filepath.Join(dir, snapshotDumpName)) // #nosec G204 -- pgDump resolved via LookPath("pg_dump")
 	cmd.Env = append(os.Environ(),
 		"PGHOST="+cfg.Host, "PGPORT="+strconv.Itoa(int(cfg.Port)),
 		"PGUSER="+cfg.User, "PGPASSWORD="+cfg.Password, "PGDATABASE="+cfg.Database)
@@ -349,7 +349,7 @@ func takeSnapshot(ctx context.Context, dbURL, root string) (string, error) {
 		return "", fmt.Errorf("pg_dump: %w: %s", err, strings.TrimSpace(string(out)))
 	}
 	if data, err := os.ReadFile(".env"); err == nil {
-		if err := os.WriteFile(filepath.Join(dir, ".env"), data, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, ".env"), data, 0o600); err != nil { // #nosec G703 -- dir is created via os.MkdirTemp/local backup dir
 			return "", err
 		}
 	}
@@ -384,11 +384,11 @@ func waitHealthy(ctx context.Context, base string, attempts int, delay time.Dura
 }
 
 func probeStatus(ctx context.Context, u string) (int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil) // #nosec G704 -- CLI healthcheck probes user-configured local/base URL
 	if err != nil {
 		return 0, err
 	}
-	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req) // #nosec G704 -- CLI healthcheck probes user-configured local/base URL
 	if err != nil {
 		return 0, err
 	}

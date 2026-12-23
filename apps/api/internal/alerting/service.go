@@ -189,7 +189,7 @@ func (s *AlertingService) EvaluateAndTrigger(ctx context.Context, rule AlertRule
 		IsTest:         false,
 	}
 
-	go func(r AlertRule, p DispatchPayload, triggerTime time.Time) {
+	go func(r AlertRule, p DispatchPayload, triggerTime time.Time) { // #nosec G118 -- async alert dispatch must outlive caller context
 		bgCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
@@ -225,7 +225,7 @@ func (s *AlertingService) triggerRecovery(ctx context.Context, rule AlertRule, c
 		IsRecovery:     true,
 	}
 
-	go func(r AlertRule, p DispatchPayload) {
+	go func(r AlertRule, p DispatchPayload) { // #nosec G118 -- async recovery dispatch must outlive caller context
 		bgCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 

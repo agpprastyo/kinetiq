@@ -1,6 +1,7 @@
 package validator
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -28,14 +29,19 @@ func (cv *CustomValidator) Validate(i interface{}) []ValidationError {
 		return nil
 	}
 
-	var errors []ValidationError
-	for _, err := range err.(validator.ValidationErrors) {
-		errors = append(errors, ValidationError{
-			Field:   strings.ToLower(err.Field()),
-			Message: formatMessage(err),
+	var valErrs validator.ValidationErrors
+	if !errors.As(err, &valErrs) {
+		return []ValidationError{{Field: "body", Message: err.Error()}}
+	}
+
+	var out []ValidationError
+	for _, fieldErr := range valErrs {
+		out = append(out, ValidationError{
+			Field:   strings.ToLower(fieldErr.Field()),
+			Message: formatMessage(fieldErr),
 		})
 	}
-	return errors
+	return out
 }
 
 func formatMessage(err validator.FieldError) string {

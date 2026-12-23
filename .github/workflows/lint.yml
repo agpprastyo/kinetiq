@@ -60,8 +60,17 @@ jobs:
       - name: Install Bun Dependencies
         if: steps.filter.outputs.has_code_changes == 'true'
         run: |
-          cd apps/auth && bun install
-          cd ../web && bun install
+          (cd apps/auth && bun install --frozen-lockfile --ignore-scripts)
+          (cd packages/sdk && bun install --frozen-lockfile --ignore-scripts)
+          (cd apps/web && bun install --frozen-lockfile --ignore-scripts)
+
+      - name: Run golangci-lint
+        if: steps.filter.outputs.has_code_changes == 'true'
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.16.0
+          working-directory: apps/api
+          args: --config=../../.golangci.yml
 
       - name: Run Linters & Typecheck
         if: steps.filter.outputs.has_code_changes == 'true'

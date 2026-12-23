@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
@@ -18,8 +17,8 @@ import (
 )
 
 func TestProjectSeam(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	server := setupTestServer()
 
@@ -113,7 +112,9 @@ func TestProjectSeam(t *testing.T) {
 				} `json:"pagination"`
 			} `json:"data"`
 		}
-		json.NewDecoder(respList1.Body).Decode(&listResp1)
+		if err := json.NewDecoder(respList1.Body).Decode(&listResp1); err != nil {
+			t.Fatalf("failed to decode project list: %v", err)
+		}
 		if listResp1.Data.Pagination.Limit != 24 || listResp1.Data.Pagination.HasMore || listResp1.Data.Pagination.NextCursor != nil {
 			t.Errorf("unexpected pagination meta: %+v", listResp1.Data.Pagination)
 		}
@@ -139,7 +140,9 @@ func TestProjectSeam(t *testing.T) {
 		var detailWrapper struct {
 			Data map[string]interface{} `json:"data"`
 		}
-		json.NewDecoder(respDetail.Body).Decode(&detailWrapper)
+		if err := json.NewDecoder(respDetail.Body).Decode(&detailWrapper); err != nil {
+			t.Fatalf("failed to decode project detail: %v", err)
+		}
 		detailMap := detailWrapper.Data
 		if _, exists := detailMap["key_hash"]; exists {
 			t.Errorf("detail response leaked key_hash!")
@@ -159,7 +162,9 @@ func TestProjectSeam(t *testing.T) {
 				} `json:"items"`
 			} `json:"data"`
 		}
-		json.NewDecoder(respList2.Body).Decode(&listResp2)
+		if err := json.NewDecoder(respList2.Body).Decode(&listResp2); err != nil {
+			t.Fatalf("failed to decode user2 project list: %v", err)
+		}
 		for _, p := range listResp2.Data.Items {
 			if p.ID == createdProject.ID {
 				t.Errorf("leak! User 2 should not see User 1's project")
@@ -530,8 +535,8 @@ func TestProjectSeam(t *testing.T) {
 }
 
 func TestSecurity_CrossTenantProjectIDORAndAlertingIDOR(t *testing.T) {
-	os.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
-	os.Setenv("AUTH_BASE_URL", "http://localhost:3001")
+	t.Setenv("AUTH_INTERNAL_SECRET", "test-internal-secret")
+	t.Setenv("AUTH_BASE_URL", "http://localhost:3001")
 
 	ctx := context.Background()
 	container, err := app.NewContainer(ctx)

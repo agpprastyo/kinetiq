@@ -20,7 +20,8 @@ func (m *mockS3Client) HeadBucket(ctx context.Context, params *s3.HeadBucketInpu
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*s3.HeadBucketOutput), args.Error(1)
+	out, _ := args.Get(0).(*s3.HeadBucketOutput)
+	return out, args.Error(1)
 }
 
 func (m *mockS3Client) PutObject(ctx context.Context, params *s3.PutObjectInput, optFns ...func(*s3.Options)) (*s3.PutObjectOutput, error) {
@@ -28,7 +29,8 @@ func (m *mockS3Client) PutObject(ctx context.Context, params *s3.PutObjectInput,
 	if args.Get(0) == nil {
 		return nil, args.Error(1)
 	}
-	return args.Get(0).(*s3.PutObjectOutput), args.Error(1)
+	out, _ := args.Get(0).(*s3.PutObjectOutput)
+	return out, args.Error(1)
 }
 
 func TestStorageDriver_TestConnection(t *testing.T) {

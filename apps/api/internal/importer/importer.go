@@ -77,7 +77,9 @@ func (imp *Importer) ImportStream(ctx context.Context, source string, r io.Reade
 		}
 
 		br := imp.pool.SendBatch(ctx, b)
-		defer br.Close()
+		defer func() {
+			_ = br.Close()
+		}()
 
 		for i := 0; i < len(batch); i++ {
 			cmdTag, err := br.Exec()

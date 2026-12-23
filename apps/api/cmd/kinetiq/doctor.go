@@ -342,9 +342,9 @@ func renderDoctor(w io.Writer, r DoctorReport, asJSON bool) error {
 		if !noColor {
 			badge = color[c.Status] + badge + "\033[0m"
 		}
-		fmt.Fprintf(w, "[%s] %-9s %-18s %s\n", badge, c.Category, c.Name, c.Detail)
+		_, _ = fmt.Fprintf(w, "[%s] %-9s %-18s %s\n", badge, c.Category, c.Name, c.Detail)
 		if c.Remediation != "" {
-			fmt.Fprintf(w, "       fix: %s\n", c.Remediation)
+			_, _ = fmt.Fprintf(w, "       fix: %s\n", c.Remediation)
 		}
 	}
 	_, err := fmt.Fprintf(w, "\n%d passed, %d warnings, %d failed\n", r.Pass, r.Warn, r.Fail)
@@ -397,7 +397,7 @@ func containerEngineVersion(ctx context.Context) (string, error) {
 		if _, err := exec.LookPath(bin); err != nil {
 			continue
 		}
-		out, err := exec.CommandContext(ctx, bin, "--version").Output()
+		out, err := exec.CommandContext(ctx, bin, "--version").Output() // #nosec G204 -- fixed allowlisted binaries ("docker", "podman")
 		if err == nil {
 			return strings.TrimSpace(string(out)), nil
 		}
@@ -406,7 +406,7 @@ func containerEngineVersion(ctx context.Context) (string, error) {
 }
 
 func portFree(port int) bool {
-	l, err := net.Listen("tcp", ":"+strconv.Itoa(port))
+	l, err := net.Listen("tcp", ":"+strconv.Itoa(port)) // #nosec G102 -- probes local port availability across interfaces
 	if err != nil {
 		return false
 	}
@@ -478,7 +478,11 @@ func certExpiry(ctx context.Context, hostport string) (time.Time, error) {
 		return time.Time{}, err
 	}
 	defer conn.Close()
-	certs := conn.(*tls.Conn).ConnectionState().PeerCertificates
+	tlsConn, ok := conn.(*tls.Conn)
+	if !ok {
+		return time.Time{}, errors.New("unexpected non-TLS connection")
+	}
+	certs := tlsConn.ConnectionState().PeerCertificates
 	if len(certs) == 0 {
 		return time.Time{}, errors.New("no peer certificate")
 	}

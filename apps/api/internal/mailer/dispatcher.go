@@ -163,7 +163,7 @@ func (d *Dispatcher) DispatchBatch(ctx context.Context, batchSize int) error {
 				errMsg := sendErr.Error()
 				// 2^retry_count * 30 seconds + jitter (0-5s)
 				backoffSec := int(math.Pow(2, float64(nextRetryCount))) * 30
-				jitter := rand.Intn(5)
+				jitter := rand.Intn(5) // #nosec G404 -- non-cryptographic retry jitter
 				nextRetryTime := time.Now().UTC().Add(time.Duration(backoffSec+jitter) * time.Second)
 
 				_, err = tx.Exec(ctx, `
