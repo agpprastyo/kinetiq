@@ -254,7 +254,7 @@
       const [projData, keysData, sumData, topData, volData] = await Promise.all([
         api.getProject(projectId, signal),
         api.listApiKeys(projectId, signal).catch(() => []),
-        api.getSummary(projectId, from, to, signal, queryExtras).catch(fail("summary", { total_events: 0, unique_distinct_ids: 0 })),
+        api.getSummary(projectId, from, to, signal, queryExtras, "previous_period").catch(fail("summary", { total_events: 0, unique_distinct_ids: 0 })),
         api.getTopEvents(projectId, from, to, 10, signal, queryExtras).catch(fail("top", [])),
         api.getVolume(projectId, from, to, selectedRange === "1h" ? "minute" : "hour", signal, queryExtras).catch(fail("volume", { interval: "hour", points: [] })),
       ]);
@@ -864,8 +864,18 @@
 
           <div class="min-w-0">
             <div class="text-[11px] text-emerald-100/75 truncate" title={`Total Recorded Activity (${rangeLabel})`}>Total Recorded Activity ({rangeLabel})</div>
-            <div class="text-3xl font-extrabold tracking-tight mt-0.5 font-sans">
-              {summary ? summary.total_events.toLocaleString() : "..."}
+            <div class="flex items-baseline gap-2.5 mt-0.5">
+              <div class="text-3xl font-extrabold tracking-tight font-sans">
+                {summary ? summary.total_events.toLocaleString() : "..."}
+              </div>
+              {#if summary?.events_delta_pct !== undefined}
+                <span
+                  class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold {summary.events_delta_pct >= 0 ? 'bg-emerald-400/20 text-emerald-100' : 'bg-rose-400/25 text-rose-100'}"
+                  title="vs previous period"
+                >
+                  {summary.events_delta_pct >= 0 ? "+" : ""}{summary.events_delta_pct}%
+                </span>
+              {/if}
             </div>
           </div>
 
@@ -909,7 +919,13 @@
           <span class="text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
             {summary ? summary.unique_distinct_ids.toLocaleString() : "..."}
           </span>
-          <Badge variant="emerald">Active</Badge>
+          {#if summary?.users_delta_pct !== undefined}
+            <Badge variant={summary.users_delta_pct >= 0 ? "emerald" : "rose"}>
+              {summary.users_delta_pct >= 0 ? "+" : ""}{summary.users_delta_pct}%
+            </Badge>
+          {:else}
+            <Badge variant="emerald">Active</Badge>
+          {/if}
         </div>
 
         <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">

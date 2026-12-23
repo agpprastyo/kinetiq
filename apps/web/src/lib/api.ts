@@ -111,6 +111,10 @@ export interface CreateProjectResponse {
 export interface SummaryData {
   total_events: number;
   unique_distinct_ids: number;
+  previous_total_events?: number;
+  previous_unique_distinct_ids?: number;
+  events_delta_pct?: number;
+  users_delta_pct?: number;
   breakdown?: { value: string; count: number }[];
 }
 
@@ -440,9 +444,16 @@ export const api = {
     return res.json();
   },
 
-  getSummary: (projectId: string, from: string, to: string, signal?: AbortSignal, extra?: QueryExtras) =>
+  getSummary: (
+    projectId: string,
+    from: string,
+    to: string,
+    signal?: AbortSignal,
+    extra?: QueryExtras,
+    compare?: "previous_period"
+  ) =>
     request<SummaryData>(
-      `/projects/${projectId}/analytics/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${extrasToQuery(extra)}`,
+      `/projects/${projectId}/analytics/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${compare ? `&compare=${encodeURIComponent(compare)}` : ""}${extrasToQuery(extra)}`,
       { signal }
     ),
 
