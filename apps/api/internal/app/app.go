@@ -30,6 +30,11 @@ var publicIngestPaths = map[string]bool{
 	"/api/v1/ingest":   true,
 	"/api/v1/identify": true,
 	"/api/v1/alias":    true,
+	"/capture":         true,
+	"/batch":           true,
+	"/v1/t":            true,
+	"/v1/i":            true,
+	"/v1/batch":        true,
 }
 
 // newFiberConfig derives client IP strictly from the configured trusted proxies:
@@ -156,6 +161,13 @@ func SetupWithContainer(c *Container) *fiber.App {
 	api.Post("/ingest", c.IngestionHandler.IngestEvents)
 	api.Post("/identify", c.PersonHandler.Identify)
 	api.Post("/alias", c.PersonHandler.Alias)
+
+	// PostHog & Segment drop-in compatibility adapters
+	app.Post("/capture", c.IngestionHandler.IngestPostHogCapture)
+	app.Post("/batch", c.IngestionHandler.IngestPostHogBatch)
+	app.Post("/v1/t", c.IngestionHandler.IngestSegmentTrack)
+	app.Post("/v1/i", c.IngestionHandler.IngestSegmentIdentify)
+	app.Post("/v1/batch", c.IngestionHandler.IngestSegmentBatch)
 	if c.AnnotationHandler != nil {
 		// Supports either Project API Key (for CI/CD) or dashboard session cookie
 		api.Post("/projects/:projectID/annotations", c.AnnotationHandler.CreateAnnotation)
