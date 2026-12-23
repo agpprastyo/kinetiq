@@ -25,11 +25,13 @@ describe("Public Shareable Dashboards (Refs #139)", () => {
     expect(src).not.toContain("listUsers");
   });
 
-  it("project overview exposes Share Dashboard management UI", () => {
-    const src = readFileSync(join(webRoot, "src/routes/app/projects/[projectId]/+page.svelte"), "utf8");
-    expect(src).toContain("api.listShares(");
-    expect(src).toContain("api.createShare(");
-    expect(src).toContain("api.revokeShare(");
-    expect(src).toContain("/share/");
+  it("project overview exposes Share Dashboard management UI via ShareDashboardPanel", () => {
+    const overviewSrc = readFileSync(join(webRoot, "src/routes/app/projects/[projectId]/+page.svelte"), "utf8");
+    const panelSrc = readFileSync(join(webRoot, "src/lib/components/project/ShareDashboardPanel.svelte"), "utf8");
+    expect(overviewSrc).toContain("<ShareDashboardPanel");
+    expect(panelSrc).toContain("api.listShares(");
+    expect(panelSrc).toContain("api.createShare(");
+    expect(panelSrc).toContain("api.revokeShare(");
+    expect(panelSrc).toContain("/share/");
   });
 });

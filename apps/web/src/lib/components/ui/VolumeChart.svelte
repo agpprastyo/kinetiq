@@ -1,5 +1,10 @@
 <script lang="ts">
   import type { ProjectAnnotation, VolumePoint } from "$lib/api";
+  import {
+    bucketVolumePoints,
+    computeWaveAnnotationPositions,
+    mapAnnotationsToBuckets,
+  } from "$lib/analytics-ui";
 
   interface Props {
     points: VolumePoint[];
@@ -14,47 +19,10 @@
   let hoveredIndex = $state<number | null>(null);
 
   // Sample down or bucket up to 8-12 clean pill bars for the Quixotic Pill-Bar aesthetic
-  let barBuckets = $derived.by(() => {
-    if (!points || points.length === 0) return [];
-    const maxBars = 8;
-    if (points.length <= maxBars) return points;
-    const chunkSize = Math.ceil(points.length / maxBars);
-    const result: VolumePoint[] = [];
-    for (let i = 0; i < points.length; i += chunkSize) {
-      const slice = points.slice(i, i + chunkSize);
-      const sum = slice.reduce((acc, p) => acc + p.count, 0);
-      result.push({
-        timestamp: slice[0].timestamp || (slice[0] as any).bucket,
-        count: sum,
-      });
-    }
-    return result;
-  });
+  let barBuckets = $derived(bucketVolumePoints(points, 8));
 
   // Map annotations onto the closest bar bucket by occurred_at timestamp
-  let bucketAnnotations = $derived.by(() => {
-    const map = new Map<number, ProjectAnnotation[]>();
-    if (!annotations || annotations.length === 0 || barBuckets.length === 0) return map;
-
-    const bucketTimes = barBuckets.map((b) => new Date(b.timestamp || (b as any).bucket).getTime());
-    for (const ann of annotations) {
-      const ts = new Date(ann.occurred_at).getTime();
-      if (Number.isNaN(ts)) continue;
-      let bestIdx = 0;
-      let bestDiff = Infinity;
-      for (let i = 0; i < bucketTimes.length; i++) {
-        const diff = Math.abs(ts - bucketTimes[i]);
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          bestIdx = i;
-        }
-      }
-      const existing = map.get(bestIdx) || [];
-      existing.push(ann);
-      map.set(bestIdx, existing);
-    }
-    return map;
-  });
+  let bucketAnnotations = $derived(mapAnnotationsToBuckets(barBuckets, annotations));
 
   let maxBarCount = $derived(Math.max(...barBuckets.map((p) => p.count), 1));
   let peakBarIndex = $derived.by(() => {
@@ -94,20 +62,9 @@
     return { area: areaPath, line: linePath, coords };
   });
 
-  let waveAnnotationPositions = $derived.by(() => {
-    if (!annotations || annotations.length === 0 || points.length < 2) return [];
-    const firstTs = new Date(points[0].timestamp || (points[0] as any).bucket).getTime();
-    const lastTs = new Date(points[points.length - 1].timestamp || (points[points.length - 1] as any).bucket).getTime();
-    const span = Math.max(lastTs - firstTs, 1);
-    return annotations
-      .map((ann) => {
-        const ts = new Date(ann.occurred_at).getTime();
-        if (Number.isNaN(ts)) return null;
-        const ratio = Math.min(1, Math.max(0, (ts - firstTs) / span));
-        return { ann, x: ratio * width };
-      })
-      .filter((item): item is { ann: ProjectAnnotation; x: number } => item !== null);
-  });
+  let waveAnnotationPositions = $derived(
+    computeWaveAnnotationPositions(points, annotations, width),
+  );
 
   function formatTime(iso: string): string {
     try {
