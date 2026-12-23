@@ -23,6 +23,7 @@
   import Badge from "$lib/components/ui/Badge.svelte";
   import WorkspaceRolesSection from "./WorkspaceRolesSection.svelte";
   import BackupRetentionSection from "./BackupRetentionSection.svelte";
+  import DLQInspectorSection from "./DLQInspectorSection.svelte";
   import {
     Building2,
     Users,
@@ -40,10 +41,11 @@
     ExternalLink,
     RefreshCw,
     Activity,
-    Code
+    Code,
+    Inbox
   } from "lucide-svelte";
 
-  type SectionType = "team" | "roles" | "general" | "backup";
+  type SectionType = "team" | "roles" | "general" | "backup" | "dlq";
   let activeSection = $state<SectionType>("team");
 
   let workspace = $state<WorkspaceInfo | null>(null);
@@ -339,6 +341,14 @@
         class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 {activeSection === 'backup' ? 'bg-[var(--brand-primary)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
       >
         Backup &amp; Retention
+      </button>
+      <button
+        type="button"
+        onclick={() => (activeSection = "dlq")}
+        class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 {activeSection === 'dlq' ? 'bg-[var(--brand-primary)] text-white' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}"
+      >
+        <Inbox class="w-3.5 h-3.5" />
+        Dead Letter Queue
       </button>
     </div>
   </div>
@@ -670,6 +680,8 @@
           />
         {:else if activeSection === "backup"}
           <BackupRetentionSection />
+        {:else if activeSection === "dlq"}
+          <DLQInspectorSection />
         {:else if activeSection === "general"}
           <!-- WORKSPACE GENERAL SETTINGS -->
           <Card>
