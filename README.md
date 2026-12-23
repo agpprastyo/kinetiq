@@ -75,6 +75,37 @@ flowchart TD
 
 ---
 
+## ⚡ Benchmarks & Resource Footprint
+
+Measured on a self-hosted Docker Compose stack (`make benchmark` via `grafana/k6:latest`, `VUS=10`, `DURATION=30s`):
+
+### Ingestion Throughput (`ingest` scenario)
+
+| Metric | Measured Result |
+| --- | --- |
+| **Throughput** | `189.77 events/sec` (5,701 accepted in 30s) |
+| **Latency (avg)** | `1.87 ms` |
+| **Latency (p90)** | `2.11 ms` |
+| **Latency (p95)** | `2.44 ms` |
+| **Latency (max)** | `41.96 ms` |
+| **Error Rate** | `0.00%` (0 / 5,701 failed) |
+
+### Container Memory Footprint (`docker stats --no-stream`)
+
+| Container | Memory Usage |
+| --- | --- |
+| `kinetiq-api` | `40.16 MiB` |
+| `kinetiq-worker` | `21.02 MiB` |
+| `kinetiq-auth` | `63.26 MiB` |
+| `kinetiq-web` | `11.18 MiB` |
+| `kinetiq-postgres` | `89.70 MiB` |
+| `kinetiq-redis` | `8.29 MiB` |
+| **Total Stack** | **`~233.6 MiB`** |
+
+> **Test Environment:** Linux `7.0.0-48-generic` (`x86_64`, 12 vCPU, 14 GiB RAM), Docker Engine `27.5.1`, Go `1.23.0`, PostgreSQL + Redis 7.
+
+---
+
 ## 🚀 60-Second Self-Hosted Quickstart
 
 Deploy the complete Kinetiq stack using Docker Compose:
