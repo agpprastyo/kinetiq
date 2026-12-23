@@ -34,8 +34,8 @@ echo "-> auth tsc --noEmit"
 (cd apps/auth && bun x tsc --noEmit)
 echo "-> sdk tsc --noEmit"
 (cd packages/sdk && bun run typecheck)
-echo "-> web svelte-check"
-(cd apps/web && bun run check)
+echo "-> web svelte-check & test typecheck"
+(cd apps/web && bun run check && bun x tsc -p tsconfig.tests.json --noEmit)
 
 # Live-DB integration tests + coverage: opt-in (CI runs them in isolation).
 # Run with: RUN_INTEGRATION=1 git push

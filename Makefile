@@ -163,8 +163,8 @@ lint:
 	@echo "Running SDK TypeScript typecheck..."
 	@cd packages/sdk && bun run typecheck
 	@echo "TypeScript typecheck passed."
-	@echo "Running Web SvelteKit check & build..."
-	@cd apps/web && bun run check && bun run build
+	@echo "Running Web SvelteKit check, test typecheck & build..."
+	@cd apps/web && bun run check && bun x tsc -p tsconfig.tests.json --noEmit && bun run build
 	@echo "Web check passed."
 
 test-e2e:
