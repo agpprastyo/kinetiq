@@ -31,6 +31,12 @@ Sesuai standar TDD (*Red-Green Loop*), verifikasi berikut telah dijalankan:
 - [ ] **Security**: Tidak ada password, Better Auth token/cookie, atau raw API key (`tlk_live_...`) yang tercatat di log.
 - [ ] Error response mengikuti format standar: `{"success": false, "error": {...}}`.
 
+## 🧹 Code Quality & Maintainability
+- [ ] **Need Check**: Perubahan langsung menjawab scope issue tanpa kode spekulatif, dead code, atau tambal sulam (*band-aid*).
+- [ ] **Boy Scout Rule**: <!-- Sebutkan apa yang disederhanakan, dirapikan, atau di-refactor pada file yang disentuh (atau tulis N/A jika file baru) -->
+- [ ] **Behavioral Tests**: Logic/helper diuji berdasarkan perilaku (*input -> output / state transitions*), bukan sekadar string matching.
+- [ ] **File Size Guard**: Jika menyentuh file >500 LOC, pertimbangkan ekstraksi komponen/modul/helper yang kohesif.
+
 ## 🚀 Deployment / Migration Notes (Ops)
 <!-- Catatan khusus jika ada env var baru di .env.example atau langkah migrasi -->
 
