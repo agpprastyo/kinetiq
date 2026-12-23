@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, it } from "bun:test";
 import app from "./index";
 
 describe("Security Audit Regression Suite (Issue #45)", () => {

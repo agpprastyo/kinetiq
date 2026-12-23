@@ -34,6 +34,43 @@ func NewHandler(rdb *redis.Client, projectService project.Service, logger *slog.
 	}
 }
 
+func writeSSELoop(userCtx context.Context, w *bufio.Writer, ch <-chan *redis.Message, shutdown <-chan struct{}, limit int) {
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+
+	sent := 0
+	for {
+		select {
+		case <-userCtx.Done():
+			return
+		case <-shutdown:
+			return
+		case msg, ok := <-ch:
+			if !ok {
+				return
+			}
+			if _, err := fmt.Fprintf(w, "data: %s\n\n", msg.Payload); err != nil {
+				return
+			}
+			if err := w.Flush(); err != nil {
+				return
+			}
+			sent++
+			if limit > 0 && sent >= limit {
+				return
+			}
+		case <-ticker.C:
+			// Heartbeat comment to keep connection alive
+			if _, err := fmt.Fprintf(w, ": ping\n\n"); err != nil {
+				return
+			}
+			if err := w.Flush(); err != nil {
+				return
+			}
+		}
+	}
+}
+
 func (h *Handler) StreamLiveEvents(c *fiber.Ctx) error {
 	userID, ok := c.Locals("userID").(string)
 	if !ok || userID == "" {
@@ -78,40 +115,7 @@ func (h *Handler) StreamLiveEvents(c *fiber.Ctx) error {
 			return
 		}
 
-		ticker := time.NewTicker(15 * time.Second)
-		defer ticker.Stop()
-
-		sent := 0
-		for {
-			select {
-			case <-userCtx.Done():
-				return
-			case <-h.shutdown:
-				return
-			case msg, ok := <-ch:
-				if !ok {
-					return
-				}
-				if _, err := fmt.Fprintf(w, "data: %s\n\n", msg.Payload); err != nil {
-					return
-				}
-				if err := w.Flush(); err != nil {
-					return
-				}
-				sent++
-				if limit > 0 && sent >= limit {
-					return
-				}
-			case <-ticker.C:
-				// Heartbeat comment to keep connection alive
-				if _, err := fmt.Fprintf(w, ": ping\n\n"); err != nil {
-					return
-				}
-				if err := w.Flush(); err != nil {
-					return
-				}
-			}
-		}
+		writeSSELoop(userCtx, w, ch, h.shutdown, limit)
 	}))
 
 	return nil

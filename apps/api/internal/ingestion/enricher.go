@@ -57,52 +57,61 @@ func (e *FastEnricher) Enrich(clientIP, userAgent, headerCountry string) ClientM
 		return meta
 	}
 
-	// OS Detection
-	if strings.Contains(lowerUA, "iphone") {
-		meta.OS = "iOS"
-		meta.DeviceType = "mobile"
-	} else if strings.Contains(lowerUA, "ipad") {
-		meta.OS = "iOS"
-		meta.DeviceType = "tablet"
-	} else if strings.Contains(lowerUA, "android") {
-		meta.OS = "Android"
-		if strings.Contains(lowerUA, "mobile") {
-			meta.DeviceType = "mobile"
-		} else {
-			meta.DeviceType = "tablet"
-		}
-	} else if strings.Contains(lowerUA, "macintosh") || strings.Contains(lowerUA, "mac os x") {
-		meta.OS = "macOS"
-		meta.DeviceType = "desktop"
-	} else if strings.Contains(lowerUA, "windows") {
-		meta.OS = "Windows"
-		meta.DeviceType = "desktop"
-	} else if strings.Contains(lowerUA, "linux") {
-		meta.OS = "Linux"
-		meta.DeviceType = "desktop"
-	}
-
-	// Tablet check
-	if strings.Contains(lowerUA, "tablet") {
-		meta.DeviceType = "tablet"
-	}
+	// OS & Device Detection
+	meta.OS, meta.DeviceType = detectOSAndDevice(lowerUA)
 
 	// Browser Detection (Order matters!)
-	if strings.Contains(lowerUA, "edg/") || strings.Contains(lowerUA, "edge/") {
-		meta.Browser = "Edge"
-	} else if strings.Contains(lowerUA, "chrome") || strings.Contains(lowerUA, "crios") {
-		meta.Browser = "Chrome"
-	} else if strings.Contains(lowerUA, "firefox") || strings.Contains(lowerUA, "fxios") {
-		meta.Browser = "Firefox"
-	} else if strings.Contains(lowerUA, "safari") && !strings.Contains(lowerUA, "chrome") && !strings.Contains(lowerUA, "android") {
-		meta.Browser = "Safari"
-	}
-
-	if meta.DeviceType == "unknown" && (meta.OS == "macOS" || meta.OS == "Windows" || meta.OS == "Linux") {
-		meta.DeviceType = "desktop"
-	}
+	meta.Browser = detectBrowser(lowerUA)
 
 	return meta
+}
+
+func detectOSAndDevice(lowerUA string) (string, string) {
+	osName := "unknown"
+	deviceType := "unknown"
+
+	switch {
+	case strings.Contains(lowerUA, "iphone"):
+		osName, deviceType = "iOS", "mobile"
+	case strings.Contains(lowerUA, "ipad"):
+		osName, deviceType = "iOS", "tablet"
+	case strings.Contains(lowerUA, "android"):
+		osName = "Android"
+		if strings.Contains(lowerUA, "mobile") {
+			deviceType = "mobile"
+		} else {
+			deviceType = "tablet"
+		}
+	case strings.Contains(lowerUA, "macintosh"), strings.Contains(lowerUA, "mac os x"):
+		osName, deviceType = "macOS", "desktop"
+	case strings.Contains(lowerUA, "windows"):
+		osName, deviceType = "Windows", "desktop"
+	case strings.Contains(lowerUA, "linux"):
+		osName, deviceType = "Linux", "desktop"
+	}
+
+	if strings.Contains(lowerUA, "tablet") {
+		deviceType = "tablet"
+	}
+	if deviceType == "unknown" && (osName == "macOS" || osName == "Windows" || osName == "Linux") {
+		deviceType = "desktop"
+	}
+	return osName, deviceType
+}
+
+func detectBrowser(lowerUA string) string {
+	switch {
+	case strings.Contains(lowerUA, "edg/"), strings.Contains(lowerUA, "edge/"):
+		return "Edge"
+	case strings.Contains(lowerUA, "chrome"), strings.Contains(lowerUA, "crios"):
+		return "Chrome"
+	case strings.Contains(lowerUA, "firefox"), strings.Contains(lowerUA, "fxios"):
+		return "Firefox"
+	case strings.Contains(lowerUA, "safari") && !strings.Contains(lowerUA, "chrome") && !strings.Contains(lowerUA, "android"):
+		return "Safari"
+	default:
+		return "other"
+	}
 }
 
 func isLocalOrPrivateIP(ipStr string) bool {

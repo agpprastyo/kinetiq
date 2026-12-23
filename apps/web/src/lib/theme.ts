@@ -1,6 +1,5 @@
 export type Theme = "dark" | "light";
 
-let currentTheme: Theme = "light";
 const listeners = new Set<(theme: Theme) => void>();
 
 export function getTheme(): Theme {
@@ -14,7 +13,6 @@ export function getTheme(): Theme {
 }
 
 export function setTheme(theme: Theme) {
-  currentTheme = theme;
   if (typeof window !== "undefined") {
     localStorage.setItem("kinetiq_theme", theme);
     const root = document.documentElement;

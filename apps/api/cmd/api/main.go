@@ -19,9 +19,14 @@ func main() {
 	if *healthcheck {
 		os.Exit(runHealthcheck())
 	}
+	os.Exit(run())
+}
+
+func run() int {
 	container, err := app.NewContainer(context.Background())
 	if err != nil {
-		log.Fatalf("failed to initialize dependencies container: %v", err)
+		log.Printf("failed to initialize dependencies container: %v", err)
+		return 1
 	}
 	defer container.DBRouter.Close()
 	defer func() {
@@ -51,14 +56,12 @@ func main() {
 	}
 	cancel()
 	container.DBPool.Close()
-	if err := container.RedisClient.Close(); err != nil {
-		log.Printf("Error closing redis client: %v", err)
-	}
 
 	if serveErr != nil {
-		os.Exit(1)
+		return 1
 	}
 	log.Println("Server gracefully stopped.")
+	return 0
 }
 
 func runHealthcheck() int {

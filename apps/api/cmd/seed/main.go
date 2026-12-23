@@ -26,8 +26,6 @@ func main() {
 		fmt.Fprintf(os.Stderr, "failed to connect db: %v\n", err)
 		os.Exit(1)
 	}
-	defer pool.Close()
-
 	nullLogger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	projectRepo := project.NewSQLCRepository(pool, nullLogger)
 	projectSvc := project.NewProjectService(projectRepo, nullLogger)
@@ -36,6 +34,7 @@ func main() {
 	proj, err := projectSvc.Create(ctx, userID, "LoadTest Benchmark Project")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to create project: %v\n", err)
+		pool.Close()
 		os.Exit(1)
 	}
 
@@ -45,4 +44,5 @@ func main() {
 	fmt.Printf("PROJECT_ID=%s\n", proj.ID.String())
 	fmt.Printf("API_KEY=%s\n", proj.APIKey)
 	fmt.Printf("COOKIE=%s\n", cookie)
+	pool.Close()
 }

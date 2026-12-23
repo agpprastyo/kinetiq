@@ -209,23 +209,27 @@ func (s *intelligenceService) CheckTrafficAnomaly(ctx context.Context, projectID
 	}
 
 	// Only evaluate anomaly if baseline has meaningful traffic (e.g. at least 5 events average)
-	if baselineHourly >= 5.0 {
-		drop := (baselineHourly - float64(currentCount)) / baselineHourly
-		result.DropPercentage = math.Round(drop*1000) / 10
-		if drop >= 0.50 {
-			result.IsAnomaly = true
+	if baselineHourly < 5.0 {
+		return result, nil
+	}
+	drop := (baselineHourly - float64(currentCount)) / baselineHourly
+	result.DropPercentage = math.Round(drop*1000) / 10
+	if drop < 0.50 {
+		return result, nil
+	}
+	result.IsAnomaly = true
 
-			// Trigger registered alert rule if alerting service is available
-			if s.alertingSvc != nil {
-				rules, err := s.alertingSvc.ListRules(ctx, projectID)
-				if err == nil {
-					for _, r := range rules {
-						if (r.EventName == "*" || r.EventName == eventName) && r.Condition == "drop_lt" {
-							s.alertingSvc.EvaluateAndTrigger(ctx, r, currentCount, now)
-						}
-					}
-				}
-			}
+	// Trigger registered alert rule if alerting service is available
+	if s.alertingSvc == nil {
+		return result, nil
+	}
+	rules, err := s.alertingSvc.ListRules(ctx, projectID)
+	if err != nil {
+		return result, nil
+	}
+	for _, r := range rules {
+		if (r.EventName == "*" || r.EventName == eventName) && r.Condition == "drop_lt" {
+			s.alertingSvc.EvaluateAndTrigger(ctx, r, currentCount, now)
 		}
 	}
 

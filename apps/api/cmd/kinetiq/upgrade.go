@@ -100,6 +100,54 @@ func releaseNotes(changelog string, maxLines int) string {
 	return strings.TrimSpace(strings.Join(out, "\n"))
 }
 
+func applyPendingMigrations(ctx context.Context, d upgradeDeps, skipHealth bool, all []migrationFile, pending []int, cur int, snap string, p func(string, ...any)) error {
+	var applied []int // indexes into all, in apply order
+	fail := func(cause error) error {
+		p("Upgrade failed: %v", cause)
+		p("Rolling back %d applied migration(s)...", len(applied))
+		if rbErr := rollbackApplied(ctx, d, all, applied, cur); rbErr != nil {
+			p("Automatic rollback incomplete: %v", rbErr)
+		} else {
+			p("Schema rolled back to version %d.", cur)
+		}
+		p("To restore the full pre-upgrade state: pg_restore --clean --if-exists -d \"$DATABASE_URL\" %s", filepath.Join(snap, snapshotDumpName))
+		return cause
+	}
+
+	for _, i := range pending {
+		m := all[i]
+		p("Applying %d %s ...", m.Version, m.Name)
+		sql, err := fs.ReadFile(d.Migrations, m.Up)
+		if err != nil {
+			return fail(err)
+		}
+		if err := d.SetVersion(ctx, m.Version, true); err != nil {
+			return fail(err)
+		}
+		if err := d.Exec(ctx, string(sql)); err != nil {
+			// Multi-statement simple query is one implicit transaction: nothing of this file persisted.
+			if rerr := d.SetVersion(ctx, prevVersion(all, i), false); rerr != nil {
+				p("Could not reset version marker: %v", rerr)
+			}
+			return fail(fmt.Errorf("migration %d failed: %w", m.Version, err))
+		}
+		if err := d.SetVersion(ctx, m.Version, false); err != nil {
+			return fail(err)
+		}
+		applied = append(applied, i)
+	}
+
+	if skipHealth {
+		p("Health verification skipped.")
+		return nil
+	}
+	p("Verifying /healthz and /readyz ...")
+	if err := d.Health(ctx); err != nil {
+		return fail(fmt.Errorf("post-upgrade health check failed: %w", err))
+	}
+	return nil
+}
+
 func runUpgradeFlow(ctx context.Context, d upgradeDeps, o upgradeOpts) error {
 	p := func(f string, a ...any) { _, _ = fmt.Fprintf(d.Out, f+"\n", a...) }
 
@@ -151,50 +199,8 @@ func runUpgradeFlow(ctx context.Context, d upgradeDeps, o upgradeOpts) error {
 	}
 	p("Pre-upgrade snapshot: %s", snap)
 
-	var applied []int // indexes into all, in apply order
-	fail := func(cause error) error {
-		p("Upgrade failed: %v", cause)
-		p("Rolling back %d applied migration(s)...", len(applied))
-		rbErr := rollbackApplied(ctx, d, all, applied, cur)
-		if rbErr != nil {
-			p("Automatic rollback incomplete: %v", rbErr)
-		} else {
-			p("Schema rolled back to version %d.", cur)
-		}
-		p("To restore the full pre-upgrade state: pg_restore --clean --if-exists -d \"$DATABASE_URL\" %s", filepath.Join(snap, snapshotDumpName))
-		return cause
-	}
-
-	for _, i := range pending {
-		m := all[i]
-		p("Applying %d %s ...", m.Version, m.Name)
-		sql, err := fs.ReadFile(d.Migrations, m.Up)
-		if err != nil {
-			return fail(err)
-		}
-		if err := d.SetVersion(ctx, m.Version, true); err != nil {
-			return fail(err)
-		}
-		if err := d.Exec(ctx, string(sql)); err != nil {
-			// Multi-statement simple query is one implicit transaction: nothing of this file persisted.
-			if rerr := d.SetVersion(ctx, prevVersion(all, i), false); rerr != nil {
-				p("Could not reset version marker: %v", rerr)
-			}
-			return fail(fmt.Errorf("migration %d failed: %w", m.Version, err))
-		}
-		if err := d.SetVersion(ctx, m.Version, false); err != nil {
-			return fail(err)
-		}
-		applied = append(applied, i)
-	}
-
-	if o.SkipHealth {
-		p("Health verification skipped.")
-	} else {
-		p("Verifying /healthz and /readyz ...")
-		if err := d.Health(ctx); err != nil {
-			return fail(fmt.Errorf("post-upgrade health check failed: %w", err))
-		}
+	if err := applyPendingMigrations(ctx, d, o.SkipHealth, all, pending, cur, snap, p); err != nil {
+		return err
 	}
 	p("Upgrade complete: schema %d -> %d.", cur, target)
 	return nil
@@ -271,7 +277,6 @@ func runUpgrade(args []string) {
 		fmt.Printf("Database connection failed: %v\n", err)
 		os.Exit(1)
 	}
-	defer conn.Close(ctx)
 
 	notes, _ := os.ReadFile(upgradeChangelog)
 	d := upgradeDeps{
@@ -308,7 +313,9 @@ func runUpgrade(args []string) {
 		Health:   func(ctx context.Context) error { return waitHealthy(ctx, apiURL, 10, 3*time.Second) },
 	}
 
-	if err := runUpgradeFlow(ctx, d, o); err != nil {
+	err = runUpgradeFlow(ctx, d, o)
+	_ = conn.Close(ctx)
+	if err != nil {
 		fmt.Printf("Error: %v\n", err)
 		os.Exit(1)
 	}

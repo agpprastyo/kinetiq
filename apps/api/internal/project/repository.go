@@ -471,55 +471,82 @@ func (r *SQLCRepository) GetProject(ctx context.Context, ownerUserID string, pro
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
-		// Fallback for minimal test databases before member table exists
-		fallbackErr := r.pool.QueryRow(ctx, `
-			SELECT id, owner_user_id, name, status,
-			       COALESCE(retention_days, 90),
-			       COALESCE(allowed_origins, '*'),
-			       COALESCE(rate_limit_per_sec, 500),
-			       COALESCE(anonymize_ip, true),
-			       created_at, updated_at
-			FROM projects
-			WHERE id = $1 AND owner_user_id = $2
-		`, projectID, ownerUserID).Scan(
-			&p.ID, &p.OwnerUserID, &p.Name, &p.Status,
-			&p.RetentionDays, &p.AllowedOrigins, &p.RateLimitPerSec, &p.AnonymizeIP,
-			&p.CreatedAt, &p.UpdatedAt,
-		)
-		if fallbackErr == nil {
-			p.Role = "owner"
-			return &p, nil
-		}
-		if errors.Is(fallbackErr, pgx.ErrNoRows) {
-			return nil, nil
-		}
-
-		row, sqlcErr := r.queries.GetProjectByIDAndOwner(ctx, db.GetProjectByIDAndOwnerParams{
-			ID:          toPgUUID(projectID),
-			OwnerUserID: ownerUserID,
-		})
-		if sqlcErr != nil {
-			if errors.Is(sqlcErr, pgx.ErrNoRows) {
-				return nil, nil
-			}
-			return nil, err
-		}
-		return &Project{
-			ID:              toUUID(row.ID),
-			OwnerUserID:     row.OwnerUserID,
-			Name:            row.Name,
-			Role:            "owner",
-			Status:          row.Status,
-			RetentionDays:   90,
-			AllowedOrigins:  "*",
-			RateLimitPerSec: 500,
-			AnonymizeIP:     true,
-			CreatedAt:       row.CreatedAt.Time,
-			UpdatedAt:       row.UpdatedAt.Time,
-		}, nil
+		return r.getProjectFallback(ctx, projectID, ownerUserID, err)
 	}
 
 	return &p, nil
+}
+
+func (r *SQLCRepository) getProjectFallback(ctx context.Context, projectID uuid.UUID, ownerUserID string, origErr error) (*Project, error) {
+	var p Project
+	fallbackErr := r.pool.QueryRow(ctx, `
+		SELECT id, owner_user_id, name, status,
+		       COALESCE(retention_days, 90),
+		       COALESCE(allowed_origins, '*'),
+		       COALESCE(rate_limit_per_sec, 500),
+		       COALESCE(anonymize_ip, true),
+		       created_at, updated_at
+		FROM projects
+		WHERE id = $1 AND owner_user_id = $2
+	`, projectID, ownerUserID).Scan(
+		&p.ID, &p.OwnerUserID, &p.Name, &p.Status,
+		&p.RetentionDays, &p.AllowedOrigins, &p.RateLimitPerSec, &p.AnonymizeIP,
+		&p.CreatedAt, &p.UpdatedAt,
+	)
+	if fallbackErr == nil {
+		p.Role = "owner"
+		return &p, nil
+	}
+	if errors.Is(fallbackErr, pgx.ErrNoRows) {
+		return nil, nil
+	}
+
+	row, sqlcErr := r.queries.GetProjectByIDAndOwner(ctx, db.GetProjectByIDAndOwnerParams{
+		ID:          toPgUUID(projectID),
+		OwnerUserID: ownerUserID,
+	})
+	if sqlcErr != nil {
+		if errors.Is(sqlcErr, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, origErr
+	}
+	return &Project{
+		ID:              toUUID(row.ID),
+		OwnerUserID:     row.OwnerUserID,
+		Name:            row.Name,
+		Role:            "owner",
+		Status:          row.Status,
+		RetentionDays:   90,
+		AllowedOrigins:  "*",
+		RateLimitPerSec: 500,
+		AnonymizeIP:     true,
+		CreatedAt:       row.CreatedAt.Time,
+		UpdatedAt:       row.UpdatedAt.Time,
+	}, nil
+}
+
+func (r *SQLCRepository) validateNewProjectName(ctx context.Context, ownerUserID string, projectID uuid.UUID, rawName string) (string, error) {
+	trimmed := strings.TrimSpace(rawName)
+	if trimmed == "" {
+		return "", errors.New("project name cannot be empty")
+	}
+	if len(trimmed) > 100 {
+		return "", errors.New("project name exceeds maximum length of 100 characters")
+	}
+	var dupCount int64
+	err := r.pool.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM projects
+		WHERE owner_user_id = $1 AND id <> $2 AND LOWER(TRIM(name)) = LOWER(TRIM($3))
+	`, ownerUserID, projectID, trimmed).Scan(&dupCount)
+	if err != nil {
+		return "", err
+	}
+	if dupCount > 0 {
+		return "", ErrDuplicateProjectName
+	}
+	return trimmed, nil
 }
 
 func canManageProject(p *Project) bool {
@@ -544,27 +571,11 @@ func (r *SQLCRepository) UpdateProject(ctx context.Context, ownerUserID string, 
 
 	newName := existing.Name
 	if input.Name != nil {
-		trimmed := strings.TrimSpace(*input.Name)
-		if trimmed == "" {
-			return nil, errors.New("project name cannot be empty")
-		}
-		if len(trimmed) > 100 {
-			return nil, errors.New("project name exceeds maximum length of 100 characters")
-		}
-		// Check duplicate name against other projects of this owner
-		var dupCount int64
-		err := r.pool.QueryRow(ctx, `
-			SELECT COUNT(*)
-			FROM projects
-			WHERE owner_user_id = $1 AND id <> $2 AND LOWER(TRIM(name)) = LOWER(TRIM($3))
-		`, existing.OwnerUserID, projectID, trimmed).Scan(&dupCount)
+		validatedName, err := r.validateNewProjectName(ctx, existing.OwnerUserID, projectID, *input.Name)
 		if err != nil {
 			return nil, err
 		}
-		if dupCount > 0 {
-			return nil, ErrDuplicateProjectName
-		}
-		newName = trimmed
+		newName = validatedName
 	}
 
 	newStatus := existing.Status

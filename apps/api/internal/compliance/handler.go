@@ -72,17 +72,12 @@ func (h *Handler) ListWorkspaceAuditLogs(c *fiber.Ctx) error {
 
 	params := response.ParseOffsetParams(c, false)
 
-	var projectID *uuid.UUID
-	if pIDStr := strings.TrimSpace(c.Query("project_id")); pIDStr != "" {
-		if parsed, err := uuid.Parse(pIDStr); err == nil {
-			if h.access != nil {
-				role, accessErr := h.access(ctx, userID, parsed)
-				if accessErr != nil || (strings.ToLower(role) != "owner" && strings.ToLower(role) != "admin") {
-					return response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can view project audit logs")
-				}
-			}
-			projectID = &parsed
-		}
+	projectID, ok, err := h.resolveAuditProjectFilter(c, ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return nil
 	}
 
 	action := strings.TrimSpace(c.Query("action"))
@@ -178,4 +173,22 @@ func (h *Handler) DeleteUserData(c *fiber.Ctx) error {
 	}
 
 	return response.Success(c, fiber.StatusOK, result)
+}
+
+func (h *Handler) resolveAuditProjectFilter(c *fiber.Ctx, ctx context.Context, userID string) (*uuid.UUID, bool, error) {
+	pIDStr := strings.TrimSpace(c.Query("project_id"))
+	if pIDStr == "" {
+		return nil, true, nil
+	}
+	parsed, err := uuid.Parse(pIDStr)
+	if err != nil {
+		return nil, true, nil
+	}
+	if h.access != nil {
+		role, accessErr := h.access(ctx, userID, parsed)
+		if accessErr != nil || (strings.ToLower(role) != "owner" && strings.ToLower(role) != "admin") {
+			return nil, false, response.Error(c, fiber.StatusForbidden, "FORBIDDEN", "Only project owner or admin can view project audit logs")
+		}
+	}
+	return &parsed, true, nil
 }

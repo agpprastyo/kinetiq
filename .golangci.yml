@@ -12,6 +12,9 @@ linters:
     - staticcheck
     - unused
     - gosec
+    - nestif
+    - gocognit
+    - gocritic
   settings:
     gosec:
       excludes:
@@ -29,6 +32,15 @@ linters:
         - (*github.com/redis/go-redis/v9.PubSub).Close
         - (github.com/jackc/pgx/v5.Tx).Rollback
         - (*github.com/jackc/pgx/v5.Conn).Close
+    nestif:
+      min-complexity: 6
+    gocognit:
+      min-complexity: 25
   exclusions:
     paths:
       - docs/swagger
+    rules:
+      - path: _test\.go
+        linters:
+          - gocognit
+          - nestif

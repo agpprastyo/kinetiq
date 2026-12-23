@@ -18,46 +18,51 @@ func StartIntelligenceSchedulers(ctx context.Context, intelSvc intelligence.Serv
 	wg.Add(2)
 
 	// 1. Hourly anomaly detection sweep across active alert rules
-	anomalyTicker := time.NewTicker(30 * time.Minute)
-	go func() {
-		defer wg.Done()
-		defer anomalyTicker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-anomalyTicker.C:
-				anomalies, err := intelSvc.RunAnomalySweep(ctx)
-				if err != nil && logger != nil {
-					logger.WarnContext(ctx, "failed anomaly detection sweep", slog.String("error", err.Error()))
-				} else if len(anomalies) > 0 && logger != nil {
-					logger.WarnContext(ctx, "traffic anomaly sweep detected drops", slog.Int("detected_count", len(anomalies)))
-				}
-			}
-		}
-	}()
+	go runAnomalyLoop(ctx, wg, intelSvc, logger)
 
 	// 2. Periodic check for weekly digest dispatch (runs daily, checks if Monday UTC)
-	digestTicker := time.NewTicker(6 * time.Hour)
-	go func() {
-		defer wg.Done()
-		defer digestTicker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-digestTicker.C:
-				now := time.Now().UTC()
-				if now.Weekday() == time.Monday && now.Hour() >= 8 && now.Hour() <= 14 {
-					count, err := intelSvc.DispatchWeeklyDigests(ctx)
-					if err != nil && logger != nil {
-						logger.ErrorContext(ctx, "failed weekly digest dispatch", slog.String("error", err.Error()))
-					} else if count > 0 && logger != nil {
-						logger.InfoContext(ctx, "weekly performance digests dispatched", slog.Int("count", count))
-					}
-				}
+	go runDigestLoop(ctx, wg, intelSvc, logger)
+	return wg
+}
+
+func runAnomalyLoop(ctx context.Context, wg *sync.WaitGroup, intelSvc intelligence.Service, logger *slog.Logger) {
+	defer wg.Done()
+	ticker := time.NewTicker(30 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			anomalies, err := intelSvc.RunAnomalySweep(ctx)
+			if err != nil && logger != nil {
+				logger.WarnContext(ctx, "failed anomaly detection sweep", slog.String("error", err.Error()))
+			} else if len(anomalies) > 0 && logger != nil {
+				logger.WarnContext(ctx, "traffic anomaly sweep detected drops", slog.Int("detected_count", len(anomalies)))
 			}
 		}
-	}()
-	return wg
+	}
+}
+
+func runDigestLoop(ctx context.Context, wg *sync.WaitGroup, intelSvc intelligence.Service, logger *slog.Logger) {
+	defer wg.Done()
+	ticker := time.NewTicker(6 * time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			now := time.Now().UTC()
+			if now.Weekday() != time.Monday || now.Hour() < 8 || now.Hour() > 14 {
+				continue
+			}
+			count, err := intelSvc.DispatchWeeklyDigests(ctx)
+			if err != nil && logger != nil {
+				logger.ErrorContext(ctx, "failed weekly digest dispatch", slog.String("error", err.Error()))
+			} else if count > 0 && logger != nil {
+				logger.InfoContext(ctx, "weekly performance digests dispatched", slog.Int("count", count))
+			}
+		}
+	}
 }

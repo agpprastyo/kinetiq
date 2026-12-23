@@ -65,27 +65,7 @@ func (f *Filter) isGroup() bool { return f.Group != "" }
 
 func (f *Filter) validate(depth int, count *int) error {
 	if f.isGroup() {
-		if f.Group != "and" && f.Group != "or" {
-			return errors.New("group must be 'and' or 'or'")
-		}
-		if f.Property != "" || f.Op != "" || len(f.Value) > 0 || f.Scope != "" {
-			return errors.New("group cannot carry property/op/value/scope")
-		}
-		if depth > maxFilterDepth {
-			return errors.New("filter nesting too deep")
-		}
-		if len(f.Filters) == 0 {
-			return errors.New("group must contain at least one filter")
-		}
-		for _, c := range f.Filters {
-			if c == nil {
-				return errors.New("null filter in group")
-			}
-			if err := c.validate(depth+1, count); err != nil {
-				return err
-			}
-		}
-		return nil
+		return f.validateGroup(depth, count)
 	}
 	if len(f.Filters) > 0 {
 		return errors.New("filters requires 'group'")
@@ -102,6 +82,30 @@ func (f *Filter) validate(depth int, count *int) error {
 	}
 	_, err := f.leafValue()
 	return err
+}
+
+func (f *Filter) validateGroup(depth int, count *int) error {
+	if f.Group != "and" && f.Group != "or" {
+		return errors.New("group must be 'and' or 'or'")
+	}
+	if f.Property != "" || f.Op != "" || len(f.Value) > 0 || f.Scope != "" {
+		return errors.New("group cannot carry property/op/value/scope")
+	}
+	if depth > maxFilterDepth {
+		return errors.New("filter nesting too deep")
+	}
+	if len(f.Filters) == 0 {
+		return errors.New("group must contain at least one filter")
+	}
+	for _, c := range f.Filters {
+		if c == nil {
+			return errors.New("null filter in group")
+		}
+		if err := c.validate(depth+1, count); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // leafValue validates op/value and returns the bind argument (nil for is_set/is_not_set).
