@@ -7,6 +7,7 @@
   import { ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-svelte";
   import { onMount } from "svelte";
   import { getEnabledOAuthProviders, getSetupStatus, type OAuthProviders } from "$lib/setup";
+  import { getLoginErrorMessage } from "$lib/login-error";
 
   let email = $state("");
   let password = $state("");
@@ -69,18 +70,18 @@
       });
 
       if (res.error) {
-        error = res.error.message || "Invalid email or password.";
+        error = getLoginErrorMessage(res.error);
       } else if ((res.data as any)?.twoFactorRedirect) {
         requiresTwoFactor = true;
       } else {
         goto(safeRedirect(page.url.searchParams.get("redirect")));
       }
-    } catch (err: any) {
-      if (/failed to fetch|networkerror|err_connection_refused/i.test(err?.message || "")) {
-        error = "Authentication service is currently unavailable. Please try again in a moment.";
-      } else {
-        error = "Unable to sign in right now. Please try again.";
-      }
+    } catch (err: unknown) {
+      const msg =
+        err && typeof err === "object" && "message" in err
+          ? String((err as { message?: unknown }).message ?? "")
+          : "";
+      error = getLoginErrorMessage({ status: 0, message: msg });
     } finally {
       loading = false;
     }
