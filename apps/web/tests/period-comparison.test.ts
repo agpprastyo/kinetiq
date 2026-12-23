@@ -19,8 +19,10 @@ describe("Period-over-Period Comparison (Refs #137)", () => {
 
   test("project overview requests previous_period and renders delta badges", () => {
     const overview = readWebFile("routes/app/projects/[projectId]/+page.svelte");
+    const kpiCards = readWebFile("lib/components/project/OverviewKpiCards.svelte");
     expect(overview).toContain('"previous_period"');
-    expect(overview).toContain("events_delta_pct");
-    expect(overview).toContain("users_delta_pct");
+    expect(overview).toContain("<OverviewKpiCards");
+    expect(kpiCards).toContain("events_delta_pct");
+    expect(kpiCards).toContain("users_delta_pct");
   });
 });
