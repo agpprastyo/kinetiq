@@ -1,0 +1,75 @@
+# Lightweight 2-container standalone deployment (PostgreSQL + Single-Binary Kinetiq)
+# Run `./scripts/generate-secrets.sh` first, then:
+#   docker compose -f docker-compose.standalone.yml up -d --build
+services:
+  kinetiq-db:
+    image: timescale/timescaledb:latest-pg16
+    container_name: kinetiq-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kinetiq}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kinetiq_secure_password}
+      POSTGRES_DB: ${POSTGRES_DB:-kinetiq}
+    volumes:
+      - kinetiq_postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kinetiq} -d ${POSTGRES_DB:-kinetiq}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  kinetiq-migrate:
+    image: migrate/migrate:v4.17.1
+    container_name: kinetiq-migrate
+    volumes:
+      - ./migrations/app:/migrations:ro
+    command:
+      - "-path=/migrations"
+      - "-database=postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:-kinetiq_secure_password}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
+      - "up"
+    depends_on:
+      kinetiq-db:
+        condition: service_healthy
+
+  kinetiq:
+    build:
+      context: .
+      dockerfile: Dockerfile.standalone
+    container_name: kinetiq-server
+    restart: unless-stopped
+    env_file:
+      - ./docker/secrets/env
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      PORT: 8080
+      DATABASE_URL: "postgres://${POSTGRES_USER:-kinetiq}:${POSTGRES_PASSWORD:-kinetiq_secure_password}@kinetiq-db:5432/${POSTGRES_DB:-kinetiq}?sslmode=disable"
+      REDIS_URL: ""
+      KINETIQ_WITH_WORKER: "true"
+      KINETIQ_AUTH_MODE: "native"
+      KINETIQ_WAL_DIR: "/app/data/wal"
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
+      KINETIQ_INGEST_ALIAS: ${KINETIQ_INGEST_ALIAS:-}
+    ports:
+      - "8080:8080"
+    volumes:
+      - kinetiq_wal_data:/app/data/wal
+      - kinetiq_backups:/app/backups
+    depends_on:
+      kinetiq-db:
+        condition: service_healthy
+      kinetiq-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/readyz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  kinetiq_postgres_data:
+  kinetiq_wal_data:
+  kinetiq_backups:
