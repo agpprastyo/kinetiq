@@ -58,6 +58,7 @@ type Config struct {
 	QueueMaxRetries           int    `env:"QUEUE_MAX_RETRIES" envDefault:"5"`
 	IngestAlias               string `env:"KINETIQ_INGEST_ALIAS" envDefault:""`
 	WithWorker                bool   `env:"KINETIQ_WITH_WORKER" envDefault:"false"`
+	WALDir                    string `env:"KINETIQ_WAL_DIR" envDefault:"./data/wal"`
 
 	LogLevel string `env:"LOG_LEVEL" envDefault:"debug"`
 

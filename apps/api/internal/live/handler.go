@@ -12,12 +12,14 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/valyala/fasthttp"
 
+	"kinetiq/internal/memstore"
 	"kinetiq/internal/project"
 	"kinetiq/internal/response"
 )
 
 type Handler struct {
 	rdb            *redis.Client
+	broker         *memstore.Broker
 	projectService project.Service
 	logger         *slog.Logger
 	shutdown       <-chan struct{}
@@ -25,6 +27,9 @@ type Handler struct {
 
 // SetShutdown makes open SSE streams close when done is closed (server shutdown).
 func (h *Handler) SetShutdown(done <-chan struct{}) { h.shutdown = done }
+
+// SetBroker configures the in-memory pub/sub broker used when Redis is disabled.
+func (h *Handler) SetBroker(b *memstore.Broker) { h.broker = b }
 
 func NewHandler(rdb *redis.Client, projectService project.Service, logger *slog.Logger) *Handler {
 	return &Handler{
@@ -34,7 +39,7 @@ func NewHandler(rdb *redis.Client, projectService project.Service, logger *slog.
 	}
 }
 
-func writeSSELoop(userCtx context.Context, w *bufio.Writer, ch <-chan *redis.Message, shutdown <-chan struct{}, limit int) {
+func writeSSELoop(userCtx context.Context, w *bufio.Writer, ch <-chan string, shutdown <-chan struct{}, limit int) {
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 
@@ -45,11 +50,11 @@ func writeSSELoop(userCtx context.Context, w *bufio.Writer, ch <-chan *redis.Mes
 			return
 		case <-shutdown:
 			return
-		case msg, ok := <-ch:
+		case payload, ok := <-ch:
 			if !ok {
 				return
 			}
-			if _, err := fmt.Fprintf(w, "data: %s\n\n", msg.Payload); err != nil {
+			if _, err := fmt.Fprintf(w, "data: %s\n\n", payload); err != nil {
 				return
 			}
 			if err := w.Flush(); err != nil {
@@ -98,10 +103,30 @@ func (h *Handler) StreamLiveEvents(c *fiber.Ctx) error {
 		ctx, cancel := context.WithCancel(userCtx)
 		defer cancel()
 
-		pubsub := h.rdb.Subscribe(ctx, fmt.Sprintf("events:pubsub:%s", projectID))
-		defer pubsub.Close()
-
-		ch := pubsub.Channel()
+		topic := fmt.Sprintf("events:pubsub:%s", projectID)
+		var ch <-chan string
+		switch {
+		case h.rdb != nil:
+			pubsub := h.rdb.Subscribe(ctx, topic)
+			defer pubsub.Close()
+			redisCh := pubsub.Channel()
+			strCh := make(chan string, 64)
+			go func() {
+				defer close(strCh)
+				for msg := range redisCh {
+					select {
+					case strCh <- msg.Payload:
+					case <-ctx.Done():
+						return
+					}
+				}
+			}()
+			ch = strCh
+		case h.broker != nil:
+			ch = h.broker.Subscribe(ctx, topic)
+		default:
+			ch = make(chan string)
+		}
 
 		// Initial connection acknowledgment comment
 		if _, err := fmt.Fprintf(w, ": connected\n\n"); err != nil {

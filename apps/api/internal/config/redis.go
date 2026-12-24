@@ -8,19 +8,23 @@ import (
 )
 
 // NewRedisClient returns a Sentinel failover client when REDIS_SENTINEL_ADDRS is set,
-// otherwise a standalone client from REDIS_URL.
+// a standalone client from REDIS_URL, or nil when both are empty (standalone Go-native mode).
 func (c *Config) NewRedisClient() (*redis.Client, error) {
-	opts, err := redis.ParseURL(c.RedisURL)
-	if err != nil {
-		return nil, err
-	}
-
 	var addrs []string
 	for _, a := range c.RedisSentinelAddrs {
 		if a = strings.TrimSpace(a); a != "" {
 			addrs = append(addrs, a)
 		}
 	}
+	if strings.TrimSpace(c.RedisURL) == "" && len(addrs) == 0 {
+		return nil, nil
+	}
+
+	opts, err := redis.ParseURL(c.RedisURL)
+	if err != nil {
+		return nil, err
+	}
+
 	if len(addrs) == 0 {
 		return redis.NewClient(opts), nil
 	}

@@ -37,8 +37,15 @@ func run(withWorkerFlag bool) int {
 	}
 	defer container.DBRouter.Close()
 	defer func() {
-		if err := container.RedisClient.Close(); err != nil {
-			log.Printf("Error closing redis client: %v", err)
+		if container.RedisClient != nil {
+			if err := container.RedisClient.Close(); err != nil {
+				log.Printf("Error closing redis client: %v", err)
+			}
+		}
+		if container.WAL != nil {
+			if err := container.WAL.Close(); err != nil {
+				log.Printf("Error closing disk WAL: %v", err)
+			}
 		}
 	}()
 
@@ -51,6 +58,8 @@ func run(withWorkerFlag bool) int {
 		workerWG, werr = worker.StartInProcess(wctx, worker.InProcessDeps{
 			DBPool:              container.DBPool,
 			RedisClient:         container.RedisClient,
+			WAL:                 container.WAL,
+			Broker:              container.Broker,
 			Logger:              container.Logger,
 			AlertingService:     container.AlertingService,
 			IntelligenceService: container.IntelligenceService,

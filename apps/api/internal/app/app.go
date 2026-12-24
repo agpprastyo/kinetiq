@@ -350,6 +350,9 @@ func registerReadiness(app *fiber.App, c *Container) {
 		if err := c.DBPool.Ping(cctx); err != nil {
 			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "unavailable", "error": "database unavailable: " + err.Error()})
 		}
+		if c.RedisClient == nil {
+			return ctx.JSON(fiber.Map{"status": "ready", "services": fiber.Map{"postgres": "connected", "redis": "disabled (standalone)"}})
+		}
 		if err := c.RedisClient.Ping(cctx).Err(); err != nil {
 			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "unavailable", "error": "redis unavailable: " + err.Error()})
 		}
