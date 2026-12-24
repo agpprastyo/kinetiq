@@ -29,6 +29,7 @@ import (
 	"kinetiq/internal/intelligence"
 	"kinetiq/internal/live"
 	"kinetiq/internal/mailer"
+	"kinetiq/internal/memstore"
 	"kinetiq/internal/observability"
 	"kinetiq/internal/person"
 	"kinetiq/internal/project"
@@ -44,6 +45,8 @@ type Container struct {
 	DBPool              *pgxpool.Pool
 	DBRouter            database.DBRouting
 	RedisClient         *redis.Client
+	WAL                 *memstore.DiskWAL
+	Broker              *memstore.Broker
 	AuthClient          auth.Client
 	APIKeyValidator     auth.APIKeyValidator
 	Validator           *validator.CustomValidator
@@ -135,6 +138,17 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		return nil, err
 	}
 
+	var wal *memstore.DiskWAL
+	var broker *memstore.Broker
+	if rdb == nil {
+		wal, err = memstore.OpenDiskWAL(cfg.WALDir)
+		if err != nil {
+			return nil, err
+		}
+		broker = memstore.NewBroker()
+		logger.Info("redis disabled: using Go-native in-memory cache/pubsub/ratelimiter and DiskWAL", slog.String("wal_dir", cfg.WALDir))
+	}
+
 	v := validator.New()
 	authClient := auth.NewHTTPClient(cfg.AuthBaseURL, cfg.AuthInternalSecret)
 	queries := db.New(pool)
@@ -156,7 +170,12 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	intelligenceService := intelligence.NewService(dbRouter.Reader(), rdb, alertingService, logger)
 	intelligenceHandler := intelligence.NewHandler(intelligenceService, projectService, logger)
 
-	ingestionService := ingestion.NewIngestionService(rdb, logger)
+	var ingestionService *ingestion.IngestionService
+	if rdb != nil {
+		ingestionService = ingestion.NewIngestionService(rdb, logger)
+	} else {
+		ingestionService = ingestion.NewWALIngestionService(wal, logger)
+	}
 	ingestionHandler := ingestion.NewHandler(ingestionService, keyValidator, v, logger, cfg.IngestionMaxBatchSize, cfg.IngestionMaxPropertyBytes)
 
 	personHandler := person.NewHandler(person.NewService(dbRouter.Writer()), keyValidator)
@@ -169,6 +188,9 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	cachedAnalyticsService := analytics.NewCachedAnalyticsService(baseAnalyticsService, rdb, logger)
 	analyticsHandler := analytics.NewHandler(cachedAnalyticsService, projectService, logger)
 	liveHandler := live.NewHandler(rdb, projectService, logger)
+	if broker != nil {
+		liveHandler.SetBroker(broker)
+	}
 	exportHandler := export.NewHandler(dbRouter.Reader(), projectService, logger)
 
 	dlqService := dlq.NewService(dbRouter.Writer(), rdb, logger)
@@ -227,6 +249,8 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		DBPool:              pool,
 		DBRouter:            dbRouter,
 		RedisClient:         rdb,
+		WAL:                 wal,
+		Broker:              broker,
 		AuthClient:          authClient,
 		APIKeyValidator:     keyValidator,
 		Validator:           v,

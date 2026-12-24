@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
+
+	"kinetiq/internal/memstore"
 )
 
 const (
@@ -34,11 +36,16 @@ type LimitLookup func(ctx context.Context, projectID uuid.UUID) (int, error)
 
 type Limiter struct {
 	rdb    *redis.Client
+	mem    *memstore.Limiter
 	lookup LimitLookup
 }
 
 func New(rdb *redis.Client, lookup LimitLookup) *Limiter {
-	return &Limiter{rdb: rdb, lookup: lookup}
+	var mem *memstore.Limiter
+	if rdb == nil {
+		mem = memstore.NewLimiter()
+	}
+	return &Limiter{rdb: rdb, mem: mem, lookup: lookup}
 }
 
 func retry(pttlMs int64) time.Duration {
@@ -57,6 +64,9 @@ func (l *Limiter) AllowProject(ctx context.Context, projectID uuid.UUID, n int) 
 			limit = v
 		}
 	}
+	if l.rdb == nil {
+		return l.mem.Allow("rl:proj:"+projectID.String(), n, limit, time.Second)
+	}
 	res, err := hit.Run(ctx, l.rdb, []string{"rl:proj:" + projectID.String()}, n, 1000).Int64Slice()
 	if err != nil || len(res) != 2 {
 		return true, 0
@@ -70,6 +80,9 @@ func (l *Limiter) AllowProject(ctx context.Context, projectID uuid.UUID, n int) 
 // IPBlocked reports whether ip exceeded BadKeyMax invalid-key attempts in the current window.
 func (l *Limiter) IPBlocked(ctx context.Context, ip string) (bool, time.Duration) {
 	key := "rl:badkey:" + ip
+	if l.rdb == nil {
+		return l.mem.Blocked(key, BadKeyMax)
+	}
 	v, err := l.rdb.Get(ctx, key).Result()
 	if err != nil {
 		return false, 0
@@ -83,21 +96,30 @@ func (l *Limiter) IPBlocked(ctx context.Context, ip string) (bool, time.Duration
 
 // RecordBadKey registers one failed API-key attempt for ip.
 func (l *Limiter) RecordBadKey(ctx context.Context, ip string) {
-	_, _ = hit.Run(ctx, l.rdb, []string{"rl:badkey:" + ip}, 1, BadKeyWindow.Milliseconds()).Result()
+	key := "rl:badkey:" + ip
+	if l.rdb == nil {
+		_, _ = l.mem.Allow(key, 1, BadKeyMax, BadKeyWindow)
+		return
+	}
+	_, _ = hit.Run(ctx, l.rdb, []string{key}, 1, BadKeyWindow.Milliseconds()).Result()
 }
 
-// ProjectLimitLookup reads projects.rate_limit_per_sec, cached briefly in Redis.
+// ProjectLimitLookup reads projects.rate_limit_per_sec, cached briefly in Redis when available.
 func ProjectLimitLookup(pool *pgxpool.Pool, rdb *redis.Client) LimitLookup {
 	return func(ctx context.Context, id uuid.UUID) (int, error) {
 		key := "rl:cfg:" + id.String()
-		if v, err := rdb.Get(ctx, key).Int(); err == nil {
-			return v, nil
+		if rdb != nil {
+			if v, err := rdb.Get(ctx, key).Int(); err == nil {
+				return v, nil
+			}
 		}
 		var v int
 		if err := pool.QueryRow(ctx, `SELECT COALESCE(rate_limit_per_sec, $2) FROM projects WHERE id = $1`, id, defaultProjectLimit).Scan(&v); err != nil {
 			return 0, fmt.Errorf("lookup rate limit: %w", err)
 		}
-		_ = rdb.Set(ctx, key, v, limitCacheTTL).Err()
+		if rdb != nil {
+			_ = rdb.Set(ctx, key, v, limitCacheTTL).Err()
+		}
 		return v, nil
 	}
 }
