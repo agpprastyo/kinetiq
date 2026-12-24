@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 
@@ -79,6 +80,12 @@ func Load() (*Config, error) {
 	cfg := &Config{}
 	if err := env.Parse(cfg); err != nil {
 		return nil, err
+	}
+	if rawRedis, ok := os.LookupEnv("REDIS_URL"); ok {
+		trimmed := strings.TrimSpace(rawRedis)
+		if trimmed == "" || strings.EqualFold(trimmed, "none") || strings.EqualFold(trimmed, "off") || strings.EqualFold(trimmed, "disabled") {
+			cfg.RedisURL = ""
+		}
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
