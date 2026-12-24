@@ -44,3 +44,18 @@ func TestConfig_HardeningDefaults(t *testing.T) {
 		t.Errorf("statement_timeout should fire before handler deadline")
 	}
 }
+
+func TestConfig_RedisDisable(t *testing.T) {
+	for _, val := range []string{"", "none", "off", "disabled", "NONE"} {
+		t.Run("val="+val, func(t *testing.T) {
+			t.Setenv("REDIS_URL", val)
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatalf("unexpected load error: %v", err)
+			}
+			if cfg.RedisURL != "" {
+				t.Errorf("expected empty RedisURL for %q, got %q", val, cfg.RedisURL)
+			}
+		})
+	}
+}
