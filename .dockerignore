@@ -1,0 +1,12 @@
+.git
+.github
+bin
+dist
+data
+backups
+**/node_modules
+apps/web/build
+apps/web/.svelte-kit
+apps/api/internal/app/webui_dist
+docker/secrets
+*.log

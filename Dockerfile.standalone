@@ -1,0 +1,45 @@
+# Multi-stage Dockerfile for Kinetiq CE Standalone Single Binary
+# Bundles: Go API + In-Process Worker + Go-Native Auth + Embedded SvelteKit UI
+FROM oven/bun:1-alpine AS web-builder
+
+WORKDIR /web
+COPY apps/web/package.json apps/web/bun.lock* ./
+RUN bun install --frozen-lockfile --ignore-scripts
+COPY apps/web/ .
+RUN VITE_API_URL="" bun run build
+
+FROM golang:alpine AS go-builder
+
+WORKDIR /src
+RUN apk add --no-cache git ca-certificates
+
+COPY apps/api/go.mod apps/api/go.sum ./
+RUN go mod download
+
+COPY apps/api/ .
+COPY --from=web-builder /web/build ./internal/app/webui_dist
+RUN CGO_ENABLED=0 GOOS=linux go build -tags embed_web -ldflags="-s -w" -o /out/kinetiq-server ./cmd/api
+
+FROM alpine:3.21 AS runtime
+
+RUN apk add --no-cache ca-certificates postgresql16-client tzdata \
+    && adduser -D -u 65532 nonroot \
+    && mkdir -p /app/data/wal /app/backups \
+    && chown -R nonroot:nonroot /app
+
+USER nonroot
+WORKDIR /app
+
+COPY --from=go-builder /out/kinetiq-server /app/kinetiq-server
+
+ENV PORT=8080 \
+    KINETIQ_WITH_WORKER=true \
+    KINETIQ_AUTH_MODE=native \
+    KINETIQ_WAL_DIR=/app/data/wal \
+    REDIS_URL=""
+
+EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
+    CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
+
+CMD ["/app/kinetiq-server"]
