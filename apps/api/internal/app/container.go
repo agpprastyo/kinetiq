@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"kinetiq/internal/database"
 	"kinetiq/internal/dlq"
 	"kinetiq/internal/export"
+	"kinetiq/internal/goauth"
 	"kinetiq/internal/ingestion"
 	"kinetiq/internal/insight"
 	"kinetiq/internal/intelligence"
@@ -45,6 +47,7 @@ type Container struct {
 	DBRouter            database.DBRouting
 	RedisClient         *redis.Client
 	AuthClient          auth.Client
+	GoAuthHandler       *goauth.Handler
 	APIKeyValidator     auth.APIKeyValidator
 	Validator           *validator.CustomValidator
 	ProjectRepo         project.Repository
@@ -136,7 +139,15 @@ func NewContainer(ctx context.Context) (*Container, error) {
 	}
 
 	v := validator.New()
-	authClient := auth.NewHTTPClient(cfg.AuthBaseURL, cfg.AuthInternalSecret)
+	var authClient auth.Client
+	var goAuthHandler *goauth.Handler
+	if cfg.IsNativeAuth() {
+		authClient = goauth.NewClient(pool)
+		goAuthHandler = goauth.NewHandler(pool, logger, strings.HasPrefix(cfg.PublicAppURL, "https://"))
+		logger.Info("auth mode: Go-native PostgreSQL auth enabled")
+	} else {
+		authClient = auth.NewHTTPClient(cfg.AuthBaseURL, cfg.AuthInternalSecret)
+	}
 	queries := db.New(pool)
 	keyValidator := auth.NewProjectKeyValidator(queries, rdb, logger)
 
@@ -228,6 +239,7 @@ func NewContainer(ctx context.Context) (*Container, error) {
 		DBRouter:            dbRouter,
 		RedisClient:         rdb,
 		AuthClient:          authClient,
+		GoAuthHandler:       goAuthHandler,
 		APIKeyValidator:     keyValidator,
 		Validator:           v,
 		ProjectRepo:         projectRepo,

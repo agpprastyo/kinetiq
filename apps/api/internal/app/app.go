@@ -178,6 +178,9 @@ func SetupWithContainer(c *Container) *fiber.App {
 
 	// Public drop-in browser tracker script
 	app.Get("/kinetiq.js", serveKinetiqScript)
+	if c.GoAuthHandler != nil {
+		c.GoAuthHandler.RegisterRoutes(app)
+	}
 
 	api := app.Group("/api/v1")
 	// Public ingestion endpoint authenticated by Project API Key
