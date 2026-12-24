@@ -328,6 +328,8 @@ func SetupWithContainer(c *Container) *fiber.App {
 		opsGroup.Get("/mailer/metrics", auth.RequireOrganizationPermission("mailer", "read"), c.MailerHandler.GetMetrics)
 	}
 
+	registerWebUI(app, embeddedWebFS)
+
 	return app
 }
 

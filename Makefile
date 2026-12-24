@@ -175,5 +175,16 @@ test-e2e:
 	@echo "Running Interactive Browser E2E Suite via Orca CLI..."
 	@bash scripts/run-browser-e2e.sh
 
+build-single-binary:
+	@echo "Building SvelteKit static UI..."
+	@cd apps/web && bun run build
+	@rm -rf apps/api/internal/app/webui_dist
+	@mkdir -p apps/api/internal/app/webui_dist bin
+	@cp -r apps/web/build/* apps/api/internal/app/webui_dist/
+	@echo "Building single Go binary (embed_web)..."
+	@cd apps/api && go build -tags embed_web -o ../../bin/kinetiq-server ./cmd/api
+	@rm -rf apps/api/internal/app/webui_dist
+	@echo "Built bin/kinetiq-server (run with --with-worker for API + worker + Web UI)"
+
 clean:
 	docker compose down -v
