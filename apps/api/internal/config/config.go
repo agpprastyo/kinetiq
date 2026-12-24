@@ -42,6 +42,7 @@ type Config struct {
 
 	AuthBaseURL        string `env:"AUTH_BASE_URL" envDefault:"http://localhost:3001"`
 	AuthInternalSecret string `env:"AUTH_INTERNAL_SECRET" envDefault:"test-internal-secret"`
+	AuthMode           string `env:"KINETIQ_AUTH_MODE" envDefault:"sidecar"`
 
 	PublicAppURL string `env:"PUBLIC_APP_URL" envDefault:"http://localhost:5173"`
 	// WebOrigin is a comma-separated list of dashboard origins allowed (with credentials) by CORS.
@@ -95,6 +96,11 @@ func (c *Config) AllowedWebOrigins() []string {
 		}
 	}
 	return out
+}
+
+// IsNativeAuth reports whether Go-native in-process auth is enabled.
+func (c *Config) IsNativeAuth() bool {
+	return strings.EqualFold(strings.TrimSpace(c.AuthMode), "native") || strings.TrimSpace(c.AuthBaseURL) == ""
 }
 
 // NormalizedIngestAlias returns the trimmed, leading-slash ingest alias path, or "" if unset.
