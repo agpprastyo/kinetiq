@@ -12,9 +12,9 @@ import (
 
 func TestRegisterWebUIServesStaticAndSPAFallback(t *testing.T) {
 	mockFS := fstest.MapFS{
-		"index.html":               {Data: []byte("<!doctype html><html><body>SPA</body></html>")},
-		"_app/immutable/app.js":    {Data: []byte("console.log('kinetiq');")},
-		"favicon.svg":              {Data: []byte("<svg></svg>")},
+		"index.html":            {Data: []byte("<!doctype html><html><body>SPA</body></html>")},
+		"_app/immutable/app.js": {Data: []byte("console.log('kinetiq');")},
+		"favicon.svg":           {Data: []byte("<svg></svg>")},
 	}
 
 	a := fiber.New()
