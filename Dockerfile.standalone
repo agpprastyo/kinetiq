@@ -20,7 +20,7 @@ COPY apps/api/ .
 COPY --from=web-builder /web/build ./internal/app/webui_dist
 RUN CGO_ENABLED=0 GOOS=linux go build -tags embed_web -ldflags="-s -w" -o /out/kinetiq-server ./cmd/api
 
-FROM alpine:3.21 AS runtime
+FROM alpine:3.25 AS runtime
 
 RUN apk add --no-cache ca-certificates postgresql16-client tzdata \
     && adduser -D -u 65532 nonroot \
