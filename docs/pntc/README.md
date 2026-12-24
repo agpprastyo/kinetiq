@@ -15,7 +15,7 @@ This directory contains structured **Positive & Negative Test Cases (PNTC)** and
      -e POSTGRES_USER=kinetiq \
      -e POSTGRES_PASSWORD=kinetiq_pntc_pass \
      -e POSTGRES_DB=kinetiq \
-     -p 15432:5432 postgres:16-alpine
+     -p 15433:5432 postgres:16-alpine
 
    for f in migrations/app/*.up.sql; do
      docker exec -i kinetiq-pntc-pg psql -v ON_ERROR_STOP=1 -U kinetiq -d kinetiq < "$f"
@@ -25,8 +25,8 @@ This directory contains structured **Positive & Negative Test Cases (PNTC)** and
 3. **Run `kinetiq-server` in Redis-free, Go-native auth, in-process worker mode:**
    ```bash
    mkdir -p /tmp/kinetiq-pntc-wal
-   PORT=18080 \
-   DATABASE_URL="postgres://kinetiq:kinetiq_pntc_pass@localhost:15432/kinetiq?sslmode=disable" \
+   PORT=18081 \
+   DATABASE_URL="postgres://kinetiq:kinetiq_pntc_pass@localhost:15433/kinetiq?sslmode=disable" \
    REDIS_URL="" \
    KINETIQ_AUTH_MODE=native \
    KINETIQ_WITH_WORKER=true \
@@ -42,21 +42,21 @@ Test case IDs follow `PNTC-<AREA>-<P|N><NN>`:
 - `P` = Positive test case (expected success / `2xx`)
 - `N` = Negative test case (expected rejection / `4xx`)
 - Areas:
-  - `AUTH` — Setup & Go-Native Auth (`internal/goauth`)
-  - `PROJ` — Workspace & Projects RBAC
+  - `AUTH` / `RBAC` — Setup, Go-Native Auth (`internal/goauth`), 2FA/TOTP, OAuth Gating & Multi-Tenant RBAC
   - `INGEST` — Zero-Build SDK & Event Ingestion (Native, Neutral Alias, PostHog, Segment)
-  - `ANALYTICS` — In-Process Worker & Analytics Queries
-  - `GROWTH` — Deploy Annotations & Public Share Dashboards
-  - `UI` — Embedded SvelteKit UI
-  - `WAL` — Redis-Free Resilience (`DiskWAL`)
+  - `ANALYTICS` / `PROJ` / `GROWTH` — Analytics Queries, Project Pagination, Funnels/Retention & Growth Loops
+  - `UI` / `WAL` / `OPS` / `CLI` / `SEC` — Embedded UI, Redis-Free `DiskWAL`, Health/DLQ, CLI & Security
 
 ## Coverage Matrix
 
-| Area | Positive Cases | Negative Cases | Suite |
-| :--- | :---: | :---: | :--- |
-| Setup & Go-Native Auth | 5 | 4 | [single-binary-v1.3.0.md](./single-binary-v1.3.0.md#1-setup--go-native-auth-internalgoauth) |
-| Workspace & Projects RBAC | 6 | 3 | [single-binary-v1.3.0.md](./single-binary-v1.3.0.md#2-workspace--projects-rbac) |
-| Zero-Build SDK & Ingestion | 8 | 3 | [single-binary-v1.3.0.md](./single-binary-v1.3.0.md#3-zero-build-sdk--ingestion) |
-| Worker, Analytics & Growth Loops | 6 | 2 | [single-binary-v1.3.0.md](./single-binary-v1.3.0.md#4-in-process-worker-analytics--growth-loops) |
-| Embedded SvelteKit UI | 4 | 0 | [single-binary-v1.3.0.md](./single-binary-v1.3.0.md#5-embedded-sveltekit-ui) |
-| Redis-Free Resilience (`DiskWAL`) | 1 | 0 | [single-binary-v1.3.0.md](./single-binary-v1.3.0.md#6-redis-free-resilience-diskwal) |
+| Module | Positive Cases | Negative Cases | Total | Suite |
+| :--- | :---: | :---: | :---: | :--- |
+| Auth, 2FA, OAuth & RBAC | 14 | 16 | 30 | [auth-rbac.md](./auth-rbac.md) |
+| SDK, Ingestion & Adapters | 12 | 15 | 27 | [ingestion-adapters.md](./ingestion-adapters.md) |
+| Analytics, Pagination & Growth | 16 | 12 | 28 | [analytics-growth.md](./analytics-growth.md) |
+| Ops, Resilience, CLI & Security | 12 | 11 | 23 | [ops-resilience.md](./ops-resilience.md) |
+| **Total** | **54** | **54** | **108** | — |
+
+## Execution Runs
+- [2026-12-24-full-v1.3.0.md](./runs/2026-12-24-full-v1.3.0.md) — Full 108-case modular PNTC run against single-binary `v1.3.0`
+- [2026-12-24-single-binary.md](./runs/2026-12-24-single-binary.md) — Initial 35-case smoke run against single-binary `v1.3.0`
