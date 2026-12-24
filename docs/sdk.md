@@ -235,3 +235,15 @@ export default {
 };
 ```
 
+---
+
+## 6. Drop-In PostHog & Segment Compatibility
+
+Migrating from **PostHog** or **Segment**? Point your existing SDK `api_host` / ingestion endpoint at Kinetiq with your project API key (`tlk_live_...`) before swapping SDKs:
+
+| Source | Supported Endpoints | Authentication |
+| --- | --- | --- |
+| **PostHog** | `POST /capture`, `POST /batch` | `Authorization: Bearer <API_KEY>` or `api_key` in JSON body |
+| **Segment** | `POST /v1/t`, `POST /v1/i`, `POST /v1/batch` | `Authorization: Bearer <API_KEY>`, `Basic <base64(API_KEY:)>`, or `writeKey` in JSON body |
+
+
