@@ -30,6 +30,8 @@ Whether you are tracking website pageviews, mobile user interactions, SaaS produ
 - 🎨 **Modern Bento Dashboard**: SvelteKit 5 web interface featuring real-time stream inspector, interactive graphs, and dark/light modes.
 - 📦 **Multi-Tenant RBAC & API Keys**: Project-scoped API keys (`tlk_live_...`), team invitations, and role-based permissions.
 - 🔔 **Multi-Channel Alerting & Webhooks**: Native webhooks with HMAC signatures, Discord/Slack webhooks, and automatic retry circuit breaker.
+- 🧩 **Single-Binary Standalone Option**: Run API, in-process worker (`--with-worker`), embedded SvelteKit UI, Go-native auth (`KINETIQ_AUTH_MODE=native`), and durable DiskWAL (`REDIS_URL=""`) in a single Go binary + PostgreSQL.
+- 🛡️ **Ad-Blocker Bypass & Drop-In Adapters**: Configurable `KINETIQ_INGEST_ALIAS`, first-party reverse proxy snippets, `<script src="/kinetiq.js">`, and PostHog/Segment ingestion compatibility.
 
 ---
 
@@ -184,9 +186,10 @@ kinetiq.identify("user_10293", {
 
 ## 📚 Documentation
 
-- **[Self-Hosted Quickstart](docs/quickstart.md)** — Clone, `.env` setup, Docker Compose, `kinetiq doctor`, first event, and `kinetiq import` (PostHog / Mixpanel migration).
+- **[Self-Hosted Quickstart](docs/quickstart.md)** — Clone, `.env` setup, Docker Compose, `kinetiq doctor`, `kinetiq tail`, and `kinetiq import` (PostHog / Mixpanel migration).
 - **[PaaS & One-Click Deploy](deploy/paas/README.md)** — Ready-to-use templates for **Coolify**, **Dokploy**, **Railway**, and **Fly.io**.
-- **[SDK & Ingestion API](docs/sdk.md)** — `@agpprastyo/kinetiq-sdk` usage and `POST /api/v1/ingest` reference.
+- **[SDK & Ingestion API](docs/sdk.md)** — `@agpprastyo/kinetiq-sdk`, `<script src="/kinetiq.js">`, reverse proxy snippets, and PostHog/Segment drop-in adapters.
+- **[Single-Binary Architecture (ADR-001)](docs/architecture/ADR-001-single-binary-go-native.md)** — Build a single Go binary (`make build-single-binary`) with `--with-worker`, `KINETIQ_AUTH_MODE=native`, and optional Redis (`REDIS_URL=""`).
 - **[Backup & Restore](docs/operations/backup-restore.md)** — Automated PostgreSQL backups (`scripts/backup-postgres.sh`) and point-in-time restore (`scripts/restore-postgres.sh`).
 - **[Upgrade Guide](docs/operations/upgrade.md)** — Zero-data-loss container upgrades and automatic migrations.
 - **[DR & Incident Runbook](docs/runbooks/SELF_HOSTED_DR_AND_INCIDENT_RUNBOOK.md)** — Disaster recovery and incident response procedures.
