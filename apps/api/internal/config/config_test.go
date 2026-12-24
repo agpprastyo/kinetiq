@@ -59,4 +59,3 @@ func TestConfig_RedisDisable(t *testing.T) {
 		})
 	}
 }
-
