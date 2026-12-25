@@ -42,6 +42,10 @@ func (h *Handler) RegisterRoutes(app *fiber.App) {
 	authGroup.Post("/sign-in/email", h.SignInEmail)
 	authGroup.Post("/sign-out", h.SignOut)
 	authGroup.Get("/get-session", h.GetSession)
+	authGroup.Post("/two-factor/enable", h.TwoFactorEnable)
+	authGroup.Post("/two-factor/verify-totp", h.TwoFactorVerifyTOTP)
+	authGroup.Post("/two-factor/verify-backup-code", h.TwoFactorVerifyBackupCode)
+	authGroup.Post("/two-factor/disable", h.TwoFactorDisable)
 
 	setupGroup := app.Group("/api/setup")
 	setupGroup.Get("/status", h.SetupStatus)
@@ -243,14 +247,14 @@ func (h *Handler) SignInEmail(c *fiber.Ctx) error {
 
 	ctx := c.UserContext()
 	var userID, name, role, storedHash string
-	var banned bool
+	var banned, twoFactorEnabled bool
 	err := h.pool.QueryRow(ctx, `
-		SELECT u.id, u.name, u.role, u.banned, a.password
+		SELECT u.id, u.name, u.role, u.banned, COALESCE(u."twoFactorEnabled", false), a.password
 		FROM "user" u
 		JOIN "account" a ON a."userId" = u.id AND a."providerId" = 'credential'
 		WHERE u.email = $1
 		LIMIT 1
-	`, req.Email).Scan(&userID, &name, &role, &banned, &storedHash)
+	`, req.Email).Scan(&userID, &name, &role, &banned, &twoFactorEnabled, &storedHash)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"code": "INVALID_EMAIL_OR_PASSWORD", "message": "Invalid email or password."})
@@ -260,6 +264,13 @@ func (h *Handler) SignInEmail(c *fiber.Ctx) error {
 
 	if banned || !VerifyPassword(req.Password, storedHash) {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"code": "INVALID_EMAIL_OR_PASSWORD", "message": "Invalid email or password."})
+	}
+
+	if twoFactorEnabled {
+		h.setTwoFactorCookie(c, userID)
+		return c.JSON(fiber.Map{
+			"twoFactorRedirect": true,
+		})
 	}
 
 	var activeOrgID *string
