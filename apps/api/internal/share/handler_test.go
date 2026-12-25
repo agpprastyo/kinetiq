@@ -106,6 +106,10 @@ func (s *stubAnnotationRepo) Create(_ context.Context, _ uuid.UUID, _, _ string,
 	return nil, nil
 }
 
+func (s *stubAnnotationRepo) Delete(_ context.Context, _, _ uuid.UUID) (bool, error) {
+	return false, nil
+}
+
 func newTestApp(repo *stubShareRepo, projectID uuid.UUID, userID, role string) *fiber.App {
 	app := fiber.New()
 	access := func(_ context.Context, uid string, pid uuid.UUID) (string, error) {
