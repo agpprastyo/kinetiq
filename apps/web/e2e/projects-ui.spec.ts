@@ -1,12 +1,36 @@
 import { test, expect, type Page } from "@playwright/test";
 
-const API_BASE_URL =
-	process.env.E2E_API_URL || process.env.E2E_BASE_URL || "http://localhost:18080";
+const ADMIN_NAME = "E2E Admin";
 const ADMIN_EMAIL = "e2e-admin@kinetiq.local";
 const ADMIN_PASSWORD = "E2ePassword123!";
+const WORKSPACE_NAME = "E2E Workspace";
 
 async function signIn(page: Page) {
-	await page.goto("/login");
+	await page.goto("/setup");
+	await page.waitForLoadState("networkidle");
+
+	if (page.url().includes("/setup")) {
+		const welcome = page.getByTestId("setup-welcome");
+		if (await welcome.isVisible().catch(() => false)) {
+			await welcome.getByRole("button").click();
+		}
+		const adminForm = page.getByTestId("setup-admin");
+		if (await adminForm.isVisible({ timeout: 2000 }).catch(() => false)) {
+			await adminForm.locator("#name").fill(ADMIN_NAME);
+			await adminForm.locator("#email").fill(ADMIN_EMAIL);
+			await adminForm.locator("#password").fill(ADMIN_PASSWORD);
+			await adminForm.getByRole("button", { name: /next/i }).click();
+
+			const configForm = page.getByTestId("setup-config");
+			await expect(configForm).toBeVisible();
+			await configForm.locator("#workspaceName").fill(WORKSPACE_NAME);
+			await configForm.getByRole("button", { name: /create instance/i }).click();
+			await page.waitForURL(/\/(app|login)/, { timeout: 20_000 });
+		} else {
+			await page.goto("/login");
+		}
+	}
+
 	if (page.url().includes("/login")) {
 		await page.locator('input[type="email"]').fill(ADMIN_EMAIL);
 		await page.locator('input[type="password"]').fill(ADMIN_PASSWORD);
@@ -24,10 +48,13 @@ test.describe.serial("PNTC Projects Workspace & Dashboard UI", () => {
 	}) => {
 		await signIn(page);
 
-		const createRes = await page.request.post(`${API_BASE_URL}/api/v1/projects`, {
+		const createRes = await page.request.post("/api/v1/projects", {
 			data: { name: projectName, domain: "pntc-ui.kinetiq.local" }
 		});
-		expect(createRes.ok()).toBeTruthy();
+		expect(
+			createRes.ok(),
+			`POST /api/v1/projects failed (${createRes.status()}): ${await createRes.text()}`
+		).toBeTruthy();
 		const created = await createRes.json();
 		projectId = created.id ?? created.data?.id ?? created.project?.id;
 		expect(projectId).toBeTruthy();
