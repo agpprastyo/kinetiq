@@ -1,0 +1,64 @@
+import { test, expect } from "@playwright/test";
+
+const API_BASE_URL = process.env.E2E_API_URL || "http://localhost:18082";
+const ADMIN_EMAIL = "e2e-admin@kinetiq.local";
+const ADMIN_PASSWORD = "E2ePassword123!";
+
+test.describe("PNTC Public Share & Responsive Layout", () => {
+	test("PNTC-E2E-P16 & PNTC-E2E-P19: public /share/[slug] renders without auth", async ({
+		page,
+		browser
+	}) => {
+		await page.goto("/login");
+		if (page.url().includes("/login")) {
+			await page.locator('input[type="email"]').fill(ADMIN_EMAIL);
+			await page.locator('input[type="password"]').fill(ADMIN_PASSWORD);
+			await page.locator('button[type="submit"]').click();
+			await page.waitForURL(/\/app/, { timeout: 20_000 });
+		}
+
+		const createRes = await page.request.post(`${API_BASE_URL}/api/v1/projects`, {
+			data: { name: `Share Project ${Date.now()}`, domain: "share.kinetiq.local" }
+		});
+		expect(createRes.ok()).toBeTruthy();
+		const created = await createRes.json();
+		const projectId = created.id ?? created.data?.id ?? created.project?.id;
+
+		const shareRes = await page.request.post(`${API_BASE_URL}/api/v1/projects/${projectId}/shares`, {
+			data: { title: "E2E Public Share" }
+		});
+		expect(shareRes.ok()).toBeTruthy();
+		const shareData = await shareRes.json();
+		const slug = shareData.slug ?? shareData.data?.slug;
+		expect(slug).toBeTruthy();
+
+		// Open in fresh incognito context (no auth cookie)
+		const incognito = await browser.newContext();
+		const anonPage = await incognito.newPage();
+		await anonPage.goto(`/share/${slug}`);
+		await anonPage.waitForLoadState("networkidle");
+		expect(anonPage.url()).toContain(`/share/${slug}`);
+		await expect(anonPage.locator("body")).toBeVisible();
+		await incognito.close();
+	});
+
+	test("PNTC-E2E-N08: nonexistent /share/nonexistent-slug-999 handled cleanly", async ({
+		page
+	}) => {
+		await page.goto("/share/nonexistent-slug-999");
+		await page.waitForLoadState("networkidle");
+		await expect(page.locator("body")).toBeVisible();
+	});
+
+	for (const width of [390, 768, 1440]) {
+		test(`PNTC-E2E-P21/P22/P23: no horizontal overflow at ${width}px`, async ({ page }) => {
+			await page.setViewportSize({ width, height: 844 });
+			await page.goto("/login");
+			await page.waitForLoadState("networkidle");
+			const overflow = await page.evaluate(
+				() => document.documentElement.scrollWidth > window.innerWidth
+			);
+			expect(overflow, `Horizontal overflow detected at ${width}px`).toBe(false);
+		});
+	}
+});

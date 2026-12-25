@@ -51,12 +51,21 @@ Test case IDs follow `PNTC-<AREA>-<P|N><NN>`:
 
 | Module | Positive Cases | Negative Cases | Total | Suite |
 | :--- | :---: | :---: | :---: | :--- |
-| Auth, 2FA, OAuth & RBAC | 14 | 16 | 30 | [auth-rbac.md](./auth-rbac.md) |
-| SDK, Ingestion & Adapters | 12 | 15 | 27 | [ingestion-adapters.md](./ingestion-adapters.md) |
-| Analytics, Pagination & Growth | 16 | 12 | 28 | [analytics-growth.md](./analytics-growth.md) |
-| Ops, Resilience, CLI & Security | 12 | 11 | 23 | [ops-resilience.md](./ops-resilience.md) |
-| **Total** | **54** | **54** | **108** | — |
+| Auth, 2FA, OAuth & RBAC | 27 | 26 | 53 | [auth-rbac.md](./auth-rbac.md) |
+| SDK, Ingestion & Adapters | 21 | 23 | 44 | [ingestion-adapters.md](./ingestion-adapters.md) |
+| Analytics, Pagination & Growth | 28 | 18 | 46 | [analytics-growth.md](./analytics-growth.md) |
+| Ops, Resilience, CLI & Security | 20 | 14 | 34 | [ops-resilience.md](./ops-resilience.md) |
+| Web UI & Playwright E2E | 23 | 11 | 34 | [web-ui-e2e.md](./web-ui-e2e.md) |
+| **Total** | **119** | **92** | **211** | — |
+
+## How to Run Playwright E2E
+
+```bash
+cd apps/web
+E2E_BASE_URL="http://localhost:18082" E2E_API_URL="http://localhost:18082" bunx playwright test
+```
 
 ## Execution Runs
+- [2026-12-25-full-v1.3.0.md](./runs/2026-12-25-full-v1.3.0.md) — Full 211-case PNTC + Playwright E2E run against single-binary `v1.3.0`
 - [2026-12-24-full-v1.3.0.md](./runs/2026-12-24-full-v1.3.0.md) — Full 108-case modular PNTC run against single-binary `v1.3.0`
 - [2026-12-24-single-binary.md](./runs/2026-12-24-single-binary.md) — Initial 35-case smoke run against single-binary `v1.3.0`
