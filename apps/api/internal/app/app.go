@@ -153,6 +153,10 @@ func SetupWithContainer(c *Container) *fiber.App {
 	app := fiber.New(fc)
 	app.Server().HeaderReceived = headerReceived
 	app.Use(recover.New())
+	app.Use(func(ctx *fiber.Ctx) error {
+		ctx.Set("X-Content-Type-Options", "nosniff")
+		return ctx.Next()
+	})
 	registerCORS(app, c.Config)
 
 	// Global tracing middleware (Request ID & W3C traceparent)
@@ -200,6 +204,7 @@ func SetupWithContainer(c *Container) *fiber.App {
 		api.Post("/projects/:projectID/annotations", c.AnnotationHandler.CreateAnnotation)
 	}
 	if c.ShareHandler != nil {
+		api.Get("/public/dashboards/:slug", c.ShareHandler.GetPublicData)
 		api.Get("/public/dashboards/:slug/data", c.ShareHandler.GetPublicData)
 	}
 
@@ -241,6 +246,7 @@ func SetupWithContainer(c *Container) *fiber.App {
 	protected.Get("/projects/:projectID/analytics/users/:distinctId/timeline", qt, c.AnalyticsHandler.GetUserTimeline)
 	if c.AnnotationHandler != nil {
 		protected.Get("/projects/:projectID/annotations", c.AnnotationHandler.ListAnnotations)
+		protected.Delete("/projects/:projectID/annotations/:annId", c.AnnotationHandler.DeleteAnnotation)
 	}
 	if c.ShareHandler != nil {
 		protected.Get("/projects/:projectID/shares", c.ShareHandler.ListShares)

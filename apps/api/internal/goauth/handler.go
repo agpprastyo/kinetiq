@@ -47,6 +47,10 @@ func (h *Handler) RegisterRoutes(app *fiber.App) {
 	setupGroup.Get("/status", h.SetupStatus)
 	setupGroup.Post("/", h.SetupInitialize)
 
+	v1SetupGroup := app.Group("/api/v1/setup")
+	v1SetupGroup.Get("/status", h.SetupStatus)
+	v1SetupGroup.Post("/", h.SetupInitialize)
+
 	app.Get("/api/v1/auth/providers", h.GetProviders)
 }
 

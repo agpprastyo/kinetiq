@@ -160,6 +160,43 @@ func (h *Handler) CreateAnnotation(c *fiber.Ctx) error {
 	return response.Success(c, fiber.StatusCreated, created)
 }
 
+func (h *Handler) DeleteAnnotation(c *fiber.Ctx) error {
+	projectID, err := uuid.Parse(c.Params("projectID"))
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Invalid project ID")
+	}
+
+	rawAnnID := c.Params("annId")
+	if rawAnnID == "" {
+		rawAnnID = c.Params("annotationID")
+	}
+	annotationID, err := uuid.Parse(rawAnnID)
+	if err != nil {
+		return response.Error(c, fiber.StatusBadRequest, "VALIDATION_ERROR", "Invalid annotation ID")
+	}
+
+	userID, ok := c.Locals("userID").(string)
+	if !ok || strings.TrimSpace(userID) == "" {
+		return response.Error(c, fiber.StatusUnauthorized, "UNAUTHORIZED", "Missing user context")
+	}
+	if _, err := h.projectAccess(c.UserContext(), userID, projectID); err != nil {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Project not found")
+	}
+
+	deleted, err := h.repo.Delete(c.UserContext(), projectID, annotationID)
+	if err != nil {
+		if h.logger != nil {
+			h.logger.ErrorContext(c.UserContext(), "failed to delete project annotation", slog.String("error", err.Error()))
+		}
+		return response.Error(c, fiber.StatusInternalServerError, "INTERNAL_ERROR", "Failed to delete annotation")
+	}
+	if !deleted {
+		return response.Error(c, fiber.StatusNotFound, "NOT_FOUND", "Annotation not found")
+	}
+
+	return response.Success(c, fiber.StatusOK, fiber.Map{"deleted": true})
+}
+
 func (h *Handler) authorizeCreate(c *fiber.Ctx, projectID uuid.UUID) (bool, error) {
 	rawKey := extractBearerOrAPIKey(c)
 	if rawKey != "" {

@@ -53,6 +53,16 @@ func (s *stubRepo) Create(_ context.Context, projectID uuid.UUID, label, categor
 	return &it, nil
 }
 
+func (s *stubRepo) Delete(_ context.Context, projectID, annotationID uuid.UUID) (bool, error) {
+	for i, it := range s.items {
+		if it.ProjectID == projectID && it.ID == annotationID {
+			s.items = append(s.items[:i], s.items[i+1:]...)
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 type stubKeyValidator struct {
 	keys map[string]uuid.UUID
 }
@@ -101,6 +111,12 @@ func newTestApp(repo *stubRepo, ownedProject uuid.UUID, keys map[string]uuid.UUI
 		}
 		return c.Next()
 	}, h.ListAnnotations)
+	app.Delete("/api/v1/projects/:projectID/annotations/:annId", func(c *fiber.Ctx) error {
+		if sessionUser != "" {
+			c.Locals("userID", sessionUser)
+		}
+		return c.Next()
+	}, h.DeleteAnnotation)
 	return app
 }
 
@@ -233,5 +249,40 @@ func TestAnnotationHandler_UnauthenticatedRejected(t *testing.T) {
 	respList, err := app.Test(reqList)
 	if err != nil || respList.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("expected 401 on list, got %v %v", respList.StatusCode, err)
+	}
+}
+
+func TestDeleteAnnotation(t *testing.T) {
+	projectID := uuid.New()
+	annID := uuid.New()
+	repo := &stubRepo{
+		items: []annotation.Annotation{
+			{
+				ID:         annID,
+				ProjectID:  projectID,
+				Label:      "deploy v1.3.0",
+				Category:   "deploy",
+				OccurredAt: time.Now().UTC(),
+			},
+		},
+	}
+	app := newTestApp(repo, projectID, nil, "user-1")
+
+	delReq := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/"+projectID.String()+"/annotations/"+annID.String(), nil)
+	delResp, err := app.Test(delReq)
+	if err != nil {
+		t.Fatalf("delete annotation request failed: %v", err)
+	}
+	if delResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on delete, got %d", delResp.StatusCode)
+	}
+
+	delMissing := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/"+projectID.String()+"/annotations/"+annID.String(), nil)
+	delMissingResp, err := app.Test(delMissing)
+	if err != nil {
+		t.Fatalf("delete missing annotation request failed: %v", err)
+	}
+	if delMissingResp.StatusCode != http.StatusNotFound {
+		t.Fatalf("expected 404 on missing annotation delete, got %d", delMissingResp.StatusCode)
 	}
 }

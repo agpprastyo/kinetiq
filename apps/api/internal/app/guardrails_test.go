@@ -174,6 +174,9 @@ func TestAllAPIRoutesRejectUnauthenticated(t *testing.T) {
 		"/api/v1/ingest":                       true,
 		"/api/v1/identify":                     true,
 		"/api/v1/alias":                        true,
+		"/api/v1/setup/status":                 true,
+		"/api/v1/setup":                        true,
+		"/api/v1/public/dashboards/:slug":      true,
 		"/api/v1/public/dashboards/:slug/data": true,
 	}
 
@@ -192,6 +195,7 @@ func TestAllAPIRoutesRejectUnauthenticated(t *testing.T) {
 		testPath = strings.ReplaceAll(testPath, ":keyID", "00000000-0000-0000-0000-000000000002")
 		testPath = strings.ReplaceAll(testPath, ":insightId", "00000000-0000-0000-0000-000000000003")
 		testPath = strings.ReplaceAll(testPath, ":ruleID", "00000000-0000-0000-0000-000000000004")
+		testPath = strings.ReplaceAll(testPath, ":annId", "00000000-0000-0000-0000-000000000005")
 		testPath = strings.ReplaceAll(testPath, ":distinctId", "user-1")
 		testPath = strings.ReplaceAll(testPath, ":distinctID", "user-1")
 		testPath = strings.ReplaceAll(testPath, ":filename", "test.sql.gz")
@@ -204,5 +208,24 @@ func TestAllAPIRoutesRejectUnauthenticated(t *testing.T) {
 		if resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusForbidden {
 			t.Errorf("%s %s: expected 401/403 without auth, got %d", r.Method, r.Path, resp.StatusCode)
 		}
+	}
+}
+
+func TestHealthzSecurityHeaders(t *testing.T) {
+	c := &Container{
+		AuthClient: unauthStubClient{},
+	}
+	fiberApp := SetupWithContainer(c)
+
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	resp, err := fiberApp.Test(req)
+	if err != nil {
+		t.Fatalf("GET /healthz failed: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK, got %d", resp.StatusCode)
+	}
+	if got := resp.Header.Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("expected X-Content-Type-Options: nosniff, got %q", got)
 	}
 }
