@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
+const API_BASE_URL = process.env.E2E_API_URL || "http://localhost:18080";
 const ADMIN_NAME = "E2E Admin";
 const ADMIN_EMAIL = "e2e-admin@kinetiq.local";
 const ADMIN_PASSWORD = "E2ePassword123!";
@@ -46,7 +47,7 @@ test.describe("PNTC Public Share & Responsive Layout", () => {
 	}) => {
 		await signIn(page);
 
-		const createRes = await page.request.post("/api/v1/projects", {
+		const createRes = await page.request.post(`${API_BASE_URL}/api/v1/projects`, {
 			data: { name: `Share Project ${Date.now()}`, domain: "share.kinetiq.local" }
 		});
 		expect(
@@ -56,7 +57,7 @@ test.describe("PNTC Public Share & Responsive Layout", () => {
 		const created = await createRes.json();
 		const projectId = created.id ?? created.data?.id ?? created.project?.id;
 
-		const shareRes = await page.request.post(`/api/v1/projects/${projectId}/shares`, {
+		const shareRes = await page.request.post(`${API_BASE_URL}/api/v1/projects/${projectId}/shares`, {
 			data: { title: "E2E Public Share" }
 		});
 		expect(
