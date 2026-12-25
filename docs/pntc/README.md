@@ -65,7 +65,16 @@ cd apps/web
 E2E_BASE_URL="http://localhost:18082" E2E_API_URL="http://localhost:18082" bunx playwright test
 ```
 
+## How to Run High-Risk PNTC Automation
+
+```bash
+E2E_BASE_URL="http://localhost:18085" \
+DATABASE_URL="postgres://kinetiq:kinetiq_pntc_pass@localhost:15435/kinetiq?sslmode=disable" \
+bun run scripts/pntc-high-risk.ts
+```
+
 ## Execution Runs
+- [2026-12-25-high-risk-v1.3.0.md](./runs/2026-12-25-high-risk-v1.3.0.md) — Automated 4 high-risk areas (2FA/TOTP, RBAC/IDOR, adapters/ingestion, DiskWAL/DLQ) against single-binary `v1.3.0` (24/25 passed)
 - [2026-12-25-full-v1.3.0.md](./runs/2026-12-25-full-v1.3.0.md) — Full 211-case PNTC + Playwright E2E run against single-binary `v1.3.0`
 - [2026-12-24-full-v1.3.0.md](./runs/2026-12-24-full-v1.3.0.md) — Full 108-case modular PNTC run against single-binary `v1.3.0`
 - [2026-12-24-single-binary.md](./runs/2026-12-24-single-binary.md) — Initial 35-case smoke run against single-binary `v1.3.0`
