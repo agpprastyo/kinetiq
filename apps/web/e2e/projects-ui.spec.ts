@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
-const API_BASE_URL = process.env.E2E_API_URL || "http://localhost:18082";
+const API_BASE_URL =
+	process.env.E2E_API_URL || process.env.E2E_BASE_URL || "http://localhost:18080";
 const ADMIN_EMAIL = "e2e-admin@kinetiq.local";
 const ADMIN_PASSWORD = "E2ePassword123!";
 
