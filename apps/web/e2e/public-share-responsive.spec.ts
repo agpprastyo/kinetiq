@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { existsSync } from "node:fs";
 
 const API_BASE_URL = process.env.E2E_API_URL || "http://localhost:18080";
 const ADMIN_NAME = "E2E Admin";
@@ -36,10 +37,16 @@ async function signIn(page: Page) {
 
 test.describe("PNTC Public Share & Responsive Layout", () => {
 	test("PNTC-E2E-P16 & PNTC-E2E-P19: public /share/[slug] renders without auth", async ({
-		page,
 		browser
 	}) => {
-		await signIn(page);
+		const authState = "/tmp/kinetiq-e2e-auth.json";
+		const authedCtx = existsSync(authState)
+			? await browser.newContext({ storageState: authState })
+			: await browser.newContext();
+		const page = await authedCtx.newPage();
+		if (!existsSync(authState)) {
+			await signIn(page);
+		}
 
 		const createRes = await page.request.post(`${API_BASE_URL}/api/v1/projects`, {
 			data: { name: `Share Project ${Date.now()}`, domain: "share.kinetiq.local" }
@@ -70,6 +77,7 @@ test.describe("PNTC Public Share & Responsive Layout", () => {
 		expect(anonPage.url()).toContain(`/share/${slug}`);
 		await expect(anonPage.locator("body")).toBeVisible();
 		await incognito.close();
+		await authedCtx.close();
 	});
 
 	test("PNTC-E2E-N08: nonexistent /share/nonexistent-slug-999 handled cleanly", async ({

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { existsSync } from "node:fs";
 
 const API_BASE_URL = process.env.E2E_API_URL || "http://localhost:18080";
 const ADMIN_NAME = "E2E Admin";
@@ -37,13 +38,25 @@ async function signIn(page: Page) {
 test.describe.serial("PNTC Projects Workspace & Dashboard UI", () => {
 	let projectId: string;
 	const projectName = `PNTC UI Project ${Date.now()}`;
+	let sharedPage: Page;
 
-	test("PNTC-E2E-P04 & PNTC-E2E-P11: create project via API and render /app/projects/[id]", async ({
-		page
-	}) => {
-		await signIn(page);
+	test.beforeAll(async ({ browser }) => {
+		const authState = "/tmp/kinetiq-e2e-auth.json";
+		const context = existsSync(authState)
+			? await browser.newContext({ storageState: authState })
+			: await browser.newContext();
+		sharedPage = await context.newPage();
+		if (!existsSync(authState)) {
+			await signIn(sharedPage);
+		}
+	});
 
-		const createRes = await page.request.post(`${API_BASE_URL}/api/v1/projects`, {
+	test.afterAll(async () => {
+		await sharedPage.context().close();
+	});
+
+	test("PNTC-E2E-P04 & PNTC-E2E-P11: create project via API and render /app/projects/[id]", async () => {
+		const createRes = await sharedPage.request.post(`${API_BASE_URL}/api/v1/projects`, {
 			data: { name: projectName, domain: "pntc-ui.kinetiq.local" }
 		});
 		expect(
@@ -54,20 +67,18 @@ test.describe.serial("PNTC Projects Workspace & Dashboard UI", () => {
 		projectId = created.id ?? created.data?.id ?? created.project?.id;
 		expect(projectId).toBeTruthy();
 
-		await page.goto(`/app/projects/${projectId}`);
-		await page.waitForLoadState("networkidle");
-		await expect(page.locator("body")).toContainText(/Sequential Conversion Funnel|Total sessions/i);
+		await sharedPage.goto(`/app/projects/${projectId}`);
+		await sharedPage.waitForLoadState("networkidle");
+		await expect(sharedPage.locator("body")).toContainText(/Sequential Conversion Funnel|Total sessions/i);
 	});
 
-	test("PNTC-E2E-P05 & PNTC-E2E-N04: /app workspace renders project list", async ({ page }) => {
-		await signIn(page);
-		await page.goto("/app");
-		await page.waitForLoadState("networkidle");
-		await expect(page.locator("body")).toContainText(/All Projects|Your Projects/i);
+	test("PNTC-E2E-P05 & PNTC-E2E-N04: /app workspace renders project list", async () => {
+		await sharedPage.goto("/app");
+		await sharedPage.waitForLoadState("networkidle");
+		await expect(sharedPage.locator("body")).toContainText(/All Projects|Your Projects/i);
 	});
 
-	test("PNTC-E2E-P13, P14, P15, P18: project sub-routes render cleanly", async ({ page }) => {
-		await signIn(page);
+	test("PNTC-E2E-P13, P14, P15, P18: project sub-routes render cleanly", async () => {
 		const subRoutes = [
 			`/app/projects/${projectId}/live`,
 			`/app/projects/${projectId}/users`,
@@ -77,18 +88,15 @@ test.describe.serial("PNTC Projects Workspace & Dashboard UI", () => {
 		];
 
 		for (const route of subRoutes) {
-			await page.goto(route);
-			await page.waitForLoadState("domcontentloaded");
-			await expect(page.locator("body")).toBeVisible();
+			await sharedPage.goto(route);
+			await sharedPage.waitForLoadState("domcontentloaded");
+			await expect(sharedPage.locator("body")).toBeVisible();
 		}
 	});
 
-	test("PNTC-E2E-N06: nonexistent project ID shows error/not-found without crash", async ({
-		page
-	}) => {
-		await signIn(page);
-		await page.goto("/app/projects/00000000-0000-0000-0000-000000000000");
-		await page.waitForLoadState("networkidle");
-		await expect(page.locator("body")).toBeVisible();
+	test("PNTC-E2E-N06: nonexistent project ID shows error/not-found without crash", async () => {
+		await sharedPage.goto("/app/projects/00000000-0000-0000-0000-000000000000");
+		await sharedPage.waitForLoadState("networkidle");
+		await expect(sharedPage.locator("body")).toBeVisible();
 	});
 });
