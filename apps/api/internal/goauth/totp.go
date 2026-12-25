@@ -5,7 +5,7 @@ import (
 	"crypto/cipher"
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha1"
+	"crypto/sha1" //nolint:gosec // RFC 6238 TOTP requires HMAC-SHA1 for authenticator app compatibility
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base32"

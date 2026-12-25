@@ -228,7 +228,9 @@ func (h *Handler) TwoFactorVerifyBackupCode(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"code": "INVALID_CODE", "message": "Invalid backup code."})
 	}
 
-	remaining := append(codes[:matchedIdx], codes[matchedIdx+1:]...)
+	remaining := make([]string, 0, len(codes)-1)
+	remaining = append(remaining, codes[:matchedIdx]...)
+	remaining = append(remaining, codes[matchedIdx+1:]...)
 	updatedJSON, _ := json.Marshal(remaining)
 	encUpdated, err := encryptSecret(string(updatedJSON))
 	if err != nil {
