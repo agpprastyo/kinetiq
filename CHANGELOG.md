@@ -8,7 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+---
+
+## [v1.3.0] — 2026-12-27
+
 ### Added
+- **Single-Binary Go-Native Architecture (`kinetiq-server`, ~56 MB — ADR-001, #174–#178, PR #179, #182–#185, #188)**:
+  - **In-Process Worker (`--with-worker` / `KINETIQ_WITH_WORKER=true`)**: Runs the event batch consumer inside the main server process.
+  - **Embedded SvelteKit UI (`-tags embed_web`)**: Bundles the static web dashboard and first-party SDK (`/kinetiq.js`) directly inside the Go binary.
+  - **Optional Redis-Free Mode (`REDIS_URL=""` / `none` / `off` / `disabled`)**: Replaces Redis with Go-native in-memory cache/pubsub/rate-limiter (`internal/memstore`) and durable `DiskWAL` (`KINETIQ_WAL_DIR`).
+  - **Go-Native Auth (`KINETIQ_AUTH_MODE=native`)**: Replaces the Better Auth Bun sidecar with `internal/goauth` (Argon2id/scrypt, TOTP 2FA, OAuth2) while preserving `/api/auth/*` and PostgreSQL tables.
+  - **Standalone Packaging & Release**: Added `Dockerfile.standalone`, `docker-compose.standalone.yml`, `.dockerignore`, and GitHub Release binary builds (`linux/amd64`, `linux/arm64`).
+- **Ad-Blocker Bypass & Drop-In Adapters (PR #163–#165)**:
+  - Configurable neutral ingest path via `KINETIQ_INGEST_ALIAS`, reverse proxy snippets (`docs/reverse-proxy/`), and PostHog (`/capture`, `/batch`) + Segment (`/v1/t`, `/v1/i`, `/v1/batch`) ingestion adapters.
+- **Analytics & DX Polish**:
+  - `kinetiq tail` live event stream CLI (PR #167), Deploy & Campaign Annotations (PR #151), Public Shareable Dashboards (PR #154), Period-over-Period comparison (PR #148), and PaaS deploy templates (PR #166).
+  - Expanded PNTC verification suite to 211+ cases with Playwright E2E and high-risk automation (PR #190, #200, #205, #206).
 - **OpenTelemetry Instrumentation & Monitoring Stack (Fase 24 — #93, PR #141)**:
   - Opt-in OTel config (`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `OTEL_TRACES_SAMPLER_ARG`).
   - `http_request_duration_seconds` histogram for p95/p99; `/metrics` Bearer protection via `METRICS_AUTH_TOKEN`.
