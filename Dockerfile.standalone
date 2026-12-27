@@ -22,7 +22,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -tags embed_web -ldflags="-s -w" -o /out/k
 
 FROM alpine:3.25 AS runtime
 
-RUN apk add --no-cache ca-certificates postgresql16-client tzdata \
+RUN apk add --no-cache ca-certificates postgresql-client tzdata \
     && adduser -D -u 65532 nonroot \
     && mkdir -p /app/data/wal /app/backups \
     && chown -R nonroot:nonroot /app
